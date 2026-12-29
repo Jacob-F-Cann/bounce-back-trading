@@ -9,19 +9,40 @@ from ui import theme
 from ui.flags import FROTH_NOTE, FROTH_TAG, WARNINGS, active_warnings
 
 
-def _share_bar(label: str):
-    return st.column_config.ProgressColumn(label, min_value=0, max_value=1, format="%.2f")
+def _share_bar(label: str, help: str | None = None):
+    return st.column_config.ProgressColumn(
+        label, min_value=0, max_value=1, format="%.2f", help=help
+    )
+
+
+def _percent(label: str, help: str | None = None):
+    """A whole-number percentage; `_for_display` turns the fractions into percentages."""
+    return st.column_config.NumberColumn(label, format="%.0f%%", help=help)
+
+
+# Fractions in the data, shown as whole percentages.
+PERCENT_COLUMNS = {
+    "jump_prob": _percent("5% day chance", "The model's chance of a 5% day next week."),
+    "risk_prob": _percent(
+        "High volatility chance", "The model's chance of being in the most volatile fifth."
+    ),
+    "ret_63": _percent("3M return"),
+    "vol_63": _percent("Volatility", "How much the price has swung in 3 months, annualised."),
+    "mom_12_1": _percent("Past-year return", "Skips the last month, as momentum studies do."),
+    "predicted": _percent("Model said"),
+    "observed": _percent("Happened"),
+}
 
 
 COLUMNS = {
     "rank": st.column_config.NumberColumn("Rank", width="small"),
     "ticker": st.column_config.TextColumn("Ticker", pinned=True),
     "group": "Group",
-    "final_score": _share_bar("Score"),
+    "final_score": _share_bar(
+        "Score", "The formula's score plus likeness to your watchlist. Not a forecast."
+    ),
     "correlation": _share_bar("Correlation"),
-    "ret_63": st.column_config.NumberColumn("3M return", format="percent"),
-    "vol_63": st.column_config.NumberColumn("Volatility", format="percent"),
-    "mom_12_1": st.column_config.NumberColumn("12-1M momentum", format="percent"),
+    "n": st.column_config.NumberColumn("Cases", format="%,d"),
     "warnings": st.column_config.TextColumn("Warnings", width="medium"),
     "similar_to": "Moves like",
     "reasons": st.column_config.TextColumn("Reasons", width="large"),
@@ -29,6 +50,7 @@ COLUMNS = {
     "title": st.column_config.TextColumn("Headline", width="large"),
     "score": st.column_config.NumberColumn("Tone", format="%+.2f", width="small"),
     "url": st.column_config.LinkColumn("Link", display_text="open", width="small"),
+    **PERCENT_COLUMNS,
 }
 
 
@@ -40,9 +62,9 @@ class Figure(NamedTuple):
     help: str | None = None
 
 
-def figures(*items: Figure) -> None:
-    """A row of headline numbers."""
-    with st.container(horizontal=True, key="figures"):
+def figures(*items: Figure, key: str = "headline") -> None:
+    """A row of headline numbers. A page with two rows gives each its own `key`."""
+    with st.container(horizontal=True, key=f"figures_{key}"):
         for item in items:
             st.metric(item.label, item.value, help=item.help, width=170)
 
@@ -72,13 +94,21 @@ def chart(fig, key: str, alt: str, values=None, **selection):
     event = st.plotly_chart(fig, theme=None, config=theme.CONFIG, key=key, alt=alt, **selection)
     if values is not None:
         with st.popover("Values", icon=":material/table_view:", type="tertiary"):
-            st.dataframe(values, width=560, column_config=COLUMNS)
+            st.dataframe(_for_display(values), width=560, column_config=COLUMNS)
     return event
+
+
+def _for_display(values):
+    """The same table with PERCENT_COLUMNS times 100."""
+    if not isinstance(values, pd.DataFrame):
+        return values
+    shares = [column for column in PERCENT_COLUMNS if column in values]
+    return values.assign(**{column: 100 * values[column] for column in shares})
 
 
 def table_of(frame: pd.DataFrame, **options):
     """st.dataframe with the app's column names and formats."""
-    return st.dataframe(frame, column_config=COLUMNS, **options)
+    return st.dataframe(_for_display(frame), column_config=COLUMNS, **options)
 
 
 def download(label: str, frame: pd.DataFrame, file_name: str, *, index: bool = True) -> None:

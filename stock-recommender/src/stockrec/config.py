@@ -24,6 +24,7 @@ class Config:
     jump_horizon: int = 5
     jump_min_tstat: float = 3.0
     jump_from: str = "2025-01-01"  # the jump model was designed on earlier dates
+    jump_to: str | None = "2026-12-16"  # last date of the one-time jump test; None: no end
     news_lookback_days: int = 7
     min_headlines: int = 3
 
@@ -46,7 +47,7 @@ FEATURE_NAMES: dict[str, str] = {
     "ret_5": "5-day return",
     "ret_21": "1-month return",
     "ret_63": "3-month return",
-    "mom_12_1": "12-1 month momentum",
+    "mom_12_1": "past-year return",
     "vol_21": "1-month volatility",
     "vol_63": "3-month volatility",
     "dist_sma_200": "price vs 200-day average",
@@ -54,6 +55,17 @@ FEATURE_NAMES: dict[str, str] = {
     "rsi_14": "RSI",
     "volume_trend": "volume trend",
     "beta_126": "beta",
+}
+# Display wording of the jump model's inputs, for the charts that explain it.
+JUMP_FEATURE_NAMES: dict[str, str] = {
+    "vol_63": "3-month volatility",
+    "vol_252": "1-year volatility",
+    "range_21": "daily high-low range",
+    "max5": "biggest move this week",
+    "esize": "usual earnings move",
+    "due5": "earnings report due",
+    "due5size": "size of the move due",
+    "since": "days since last report",
 }
 RISK_FEATURES: list[str] = ["vol_21", "vol_63", "vol_252", "range_21"]
 JUMP_FEATURES: list[str] = [

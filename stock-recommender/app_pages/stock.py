@@ -6,7 +6,8 @@ import streamlit as st
 
 from app_pages import headlines, loading
 from app_pages.view import SPANS, View, cut_to_span
-from stockrec import earnings, views
+from stockrec import diagnostics, earnings, views
+from stockrec.config import JUMP_FEATURE_NAMES
 from ui import charts
 from ui.components import Figure, badges, chart, download, figures, go_to, pick, table_of
 from ui.flags import FROTH_NOTE, WARNINGS, active_warnings
@@ -31,7 +32,7 @@ def render(view: View) -> None:
     with beside_picker:
         badges(row)
     _key_figures(view, row, close)
-    _explain_warnings(view, row)
+    _model_answers(view, ticker, row)
 
     bars = view.data.prices.xs(ticker, level="ticker").sort_index()
     _price_chart(view, ticker, bars, close)
@@ -90,10 +91,10 @@ def _warning_source(view: View, column: str) -> str:
     analysis = view.data.analysis
     if column == "risk_flag":
         if analysis.risk.reliable:
-            return "the risk model"
+            return "the high volatility model"
         return "a simple rule (3-month volatility)"
     if analysis.jump is not None and analysis.jump.reliable:
-        return "the jump model"
+        return "the 5% day model"
     return "a simple rule (3-month volatility, doubled when a filing is due)"
 
 
@@ -102,6 +103,74 @@ def _explain_warnings(view: View, row: pd.Series) -> None:
         warning = WARNINGS[column]
         source = _warning_source(view, column)
         st.markdown(f"{warning.icon} **{warning.label}.** {warning.explanation} From {source}.")
+
+
+def _chance(row: pd.Series, column: str) -> str:
+    return _formatted(row.get(column, np.nan), "{:.0%}")
+
+
+def _model_answers(view: View, ticker: str, row: pd.Series) -> None:
+    """The three models' answers for this stock, any warnings, and why."""
+    analysis = view.data.analysis
+    st.subheader("What the models say")
+    typical_jump = "" if analysis.jump is None else f" Typical: {analysis.jump.chance:.0%}."
+    figures(
+        Figure(
+            "5% day next week",
+            _chance(row, "jump_prob"),
+            f"Chance of a move of 5% or more in one day, up or down.{typical_jump}",
+        ),
+        Figure(
+            "High volatility next month",
+            _chance(row, "risk_prob"),
+            "Chance of being among the fifth of stocks that swing most. "
+            f"Typical: {analysis.risk.chance:.0%}.",
+        ),
+        Figure(
+            "Beats the market",
+            _chance(row, "prob_beat") if analysis.report.has_edge else "Can't tell",
+            "Shown only if the model has passed its test.",
+        ),
+        key="answers",
+    )
+    _explain_warnings(view, row)
+    _jump_track_record(analysis.jump, row)
+    _jump_reasons(view, ticker)
+
+
+def _jump_track_record(jumps, row: pd.Series) -> None:
+    """What happened in past tests when the model gave a chance like this one."""
+    prob = row.get("jump_prob", np.nan)
+    if pd.isna(prob):
+        st.caption("No 5% day chance: the model needs earnings dates and a passed test.")
+        return
+    past = diagnostics.calibration(jumps.scored["model"], jumps.scored["jump"])
+    bin_number = diagnostics.calibration_bin(pd.Series([prob])).iloc[0]
+    text = f"A typical stock has a {jumps.chance:.0%} chance of a 5% day."
+    if bin_number in past.index:
+        cases = past.loc[bin_number]
+        text += (
+            f" In past tests, when the model said {10 * bin_number}% to {10 * bin_number + 10}%, "
+            f"it happened {cases['observed']:.0%} of the time ({cases['n']:,.0f} cases)."
+        )
+    else:
+        text += " Chances this high or low were too rare in past tests to check."
+    st.markdown(text)
+
+
+def _jump_reasons(view: View, ticker: str) -> None:
+    drivers = view.data.analysis.jump_drivers
+    if drivers is None or ticker not in drivers.contributions.index:
+        return
+    contributions = drivers.contributions.loc[ticker].rename(JUMP_FEATURE_NAMES)
+    steps = views.probability_steps(drivers.baseline, contributions)
+    fig = charts.shap_waterfall(steps, mode=view.mode, synthetic=view.data.synthetic)
+    biggest = steps.index[0]
+    chart(fig, "why", f"What moves the 5% day chance of {ticker}; most of all, {biggest}")
+    st.caption(
+        "Numbers are percentage points. The start is the model's average score. It is below the "
+        "typical chance because a few stocks with very high chances pull that up."
+    )
 
 
 def _price_controls() -> tuple[str, list[int], bool]:

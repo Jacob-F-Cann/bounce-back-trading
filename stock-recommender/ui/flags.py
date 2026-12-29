@@ -22,7 +22,8 @@ WARNINGS = {
         label="5% day likely next week",
         explanation=(
             "One of the fifth of stocks most likely to move 5% or more, up or down, in a day "
-            "next week. It says nothing about direction."
+            "next week. It covers the second to sixth trading day after the last price, "
+            "not the very next one. It says nothing about direction."
         ),
         icon=":material/bolt:",
     ),

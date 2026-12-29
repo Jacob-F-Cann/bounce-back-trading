@@ -66,6 +66,18 @@ def percentile_fingerprint(features_now: pd.DataFrame, ticker: str) -> pd.Series
     return features_now[FINGERPRINT].rank(pct=True).loc[ticker] * 100
 
 
+def probability_steps(baseline: float, contributions: pd.Series) -> pd.DataFrame:
+    """One stock's log-odds contributions as steps in probability, largest effect first.
+
+    Index as `contributions`; columns before and after. The last `after` is the model's
+    probability. Step sizes depend on the order, because log-odds do not add up as percentages.
+    """
+    ordered = contributions.sort_values(key=abs, ascending=False)
+    after = baseline + ordered.cumsum()
+    before = after - ordered
+    return pd.DataFrame({"before": 1 / (1 + np.exp(-before)), "after": 1 / (1 + np.exp(-after))})
+
+
 def group_index(close: pd.DataFrame, group: list[str], benchmark: str) -> pd.DataFrame:
     """Equal-weight indexes, 100 on the first row, rebalanced daily."""
     stocks = [t for t in close.columns if t != benchmark]

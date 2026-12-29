@@ -8,14 +8,16 @@ stock-recommender/
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root
-  docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md
+  docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
-    loading.py  view.py  market.py  screener.py  stock.py  headlines.py  compare.py  evidence.py
+    loading.py  view.py  guide.py  market.py  screener.py  stock.py  headlines.py  compare.py
+    models.py  evidence.py
   ui/
-    theme.py  colour tokens and the shared chart look
+    theme.py  colour schemes and the shared chart look
+    appearance.py  dark mode and colour scheme controls
     styles.py  components.py  flags.py   page CSS, widgets and warning labels
-    charts/   common.py  market.py  price.py  stock.py  evidence.py
+    charts/   common.py  market.py  price.py  stock.py  models.py  evidence.py
   notebooks/eda.ipynb                 one notebook, outputs stripped
   src/stockrec/
     __init__.py
@@ -28,7 +30,8 @@ stock-recommender/
     evaluate.py  return-model metrics, gate and report text; helpers shared by all gates
     risk.py  volatility-risk gate, report and flags
     earnings.py  SEC filing dates and earnings features
-    jump.py  one-day-move gate, report and flags
+    jump.py  one-day-move gate, report, flags and SHAP values
+    diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
     reasons.py  the reasons text of the recommendations
     recommend.py  interest, ranking, the pipeline
@@ -72,11 +75,13 @@ class Config:
     jump_horizon: int = 5
     jump_min_tstat: float = 3.0
     jump_from: str = "2025-01-01"   # jump gate dates; do not move earlier
+    jump_to: str | None = "2026-12-16"  # last jump gate date, inclusive; None: no end
     news_lookback_days: int = 7
     min_headlines: int = 3
 
 FEATURES: list[str]            # the 11 return-model features, in the order below
 FEATURE_NAMES: dict[str, str]  # display wording of each
+JUMP_FEATURE_NAMES: dict[str, str]  # the same for JUMP_FEATURES
 RISK_FEATURES: list[str] = ["vol_21", "vol_63", "vol_252", "range_21"]
 JUMP_FEATURES: list[str] = ["vol_63", "vol_252", "range_21", "max5", "esize", "due5", "due5size", "since"]
 ```
@@ -186,6 +191,7 @@ class EvalReport:
     brier: float
     brier_base: float
     checks: dict[str, bool] # enough_dates, ic_significant, beats_baselines, positive_net
+    scored: pd.DataFrame    # evaluated rows (date, ticker): model, momentum, screen, beat
     @property
     def has_edge(self) -> bool   # all(checks.values())
 def evaluate(oos, labels, features, screen, cfg, model_name="logit") -> EvalReport
@@ -210,6 +216,7 @@ class RiskReport:
     checks: dict[str, bool] # enough_dates, beats_vol_63, beats_vol_252, drops_more
     by_fifth: pd.DataFrame  # index fifth 1..5; cols n (stock-dates), high_vol, dropped
                             # (per-date means, averaged), for the scorer in use
+    scored: pd.DataFrame    # evaluated rows: model, vol_63, vol_252, high_vol, dropped
     reliable: bool          # property: all(checks.values())
     scorer: str             # property: "model" if reliable else "vol_63"
 def predict_risk(features, labels, calendar, cfg) -> pd.DataFrame   # oos schema
@@ -234,13 +241,25 @@ class JumpReport:
     by_date: pd.DataFrame   # index: date; cols: n_names, auc_<scorer> for each scorer
     chance: float
     checks: dict[str, bool] # enough_dates, beats_vol_63, beats_hand2, beats_hand3, beats_hand_max
+    scored: pd.DataFrame    # evaluated rows: one column per scorer, and jump
     reliable: bool          # property: all checks
     scorer: str             # property: "model" if reliable else "hand2"
 def jump_features(prices, earnings, cfg) -> pd.DataFrame
 def predict_jump(features, labels, calendar, cfg) -> pd.DataFrame          # oos schema
-def evaluate_jump(oos, labels, features, cfg) -> JumpReport                # dates >= jump_from only
-def current_jump(features, labels, calendar, cfg, report) -> pd.DataFrame  # ticker; jump_prob, jump_flag
+def evaluate_jump(oos, labels, features, cfg) -> JumpReport                # jump_from to jump_to only
+def fit_today(features, labels, calendar, cfg) -> HistGradientBoostingClassifier
+def current_jump(features, calendar, cfg, model) -> pd.DataFrame           # ticker; jump_prob, jump_flag
+    # model None: flags from hand2, jump_prob NaN
+class JumpDrivers(NamedTuple): contributions, ranks, baseline
+    # ticker x JUMP_FEATURES SHAP values and input ranks; log-odds
+def explain_jump(model, features, calendar) -> JumpDrivers                 # last date only
 def format_jump(report, cfg, source, n_trials=None) -> str
+
+# diagnostics.py   (describe a finished test; never used to choose or tune a model)
+def threshold_sweep(scored, target, scorers) -> pd.DataFrame
+    # index (scorer, share flagged per date); cols precision, recall, false_alarms
+def calibration(prob, outcome) -> pd.DataFrame     # index bin 0..9; cols predicted, observed, n (>= 30)
+def calibration_bin(prob) -> pd.Series
 
 # news.py
 def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
@@ -255,7 +274,8 @@ def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> p
 @dataclass(frozen=True)
 class RunResult: source, asof, report, recommendations, risk, jump=None
 @dataclass(frozen=True)
-class Analysis: source, asof, report, risk, features, screen, today_risk, prob, contributions, jump=None, today_jump=None
+class Analysis: source, asof, report, risk, features, screen, today_risk, prob, contributions, jump=None, today_jump=None,
+    jump_drivers=None   # None unless the jump model passed its gate
 def interest_scores(prices, watchlist: list[str], benchmark: str, window: int = 126) -> pd.DataFrame
 def rank_candidates(features_now, screen_now, interest, cfg, prob=None, contributions=None,
                     sentiment=None, risk=None, jump=None) -> pd.DataFrame
@@ -270,6 +290,7 @@ def close_table(prices, benchmark) -> pd.DataFrame                  # benchmark 
 def window_returns(close, days) -> pd.Series                        # all NaN if history is too short
 def market_summary(returns, benchmark, distance_from_average, frothy_above) -> MarketSummary
 def percentile_fingerprint(features_now, ticker) -> pd.Series       # 0 to 100, index FINGERPRINT
+def probability_steps(baseline, contributions) -> pd.DataFrame      # cols before, after; probability
 def group_index(close, group, benchmark) -> pd.DataFrame            # "AI group", "Rest", benchmark; 100 on row 0
 def drawdown(close)                                                 # close / running max - 1
 def weekly_bars(bars) -> pd.DataFrame                               # indexed by each week's last real date
@@ -332,17 +353,20 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 - Added inputs: `max5` = largest absolute daily return of 5 days / std of 63; `due5size` = due5 x esize / vol_63.
 - Rivals: `vol_63`; `hand2` = vol_63 x (1 + due5); `hand3` = vol_63 x (1 + 2 due5); `hand_max` = max(2.5 vol_63/sqrt(252), due5 x esize).
 - Model: HistGradientBoostingClassifier (depth 3, rate 0.05, 150 rounds, leaf 200, seed 0) on per-date ranks minus 0.5 of rows with all inputs. Test every `jump_horizon` days from `min_train`, refit every `test_size`; training rows every `train_step` days, at positions <= s - embargo - jump_horizon - 2.
+- Gate dates: `jump_from` to `jump_to`, the window of the one-time test. Later dates get predictions and today's flags but no score. The next window is set by `docs/JUMP_TEST_2027.md`; do not change the dates before that test is due.
 - Gate: at least `min_test_dates` dates and paired per-date AUC gain over every rival with t >= `jump_min_tstat`. On failure flags use `hand2` and the text says so.
 - Flags: top fifth today. `jump_prob` is NaN if the gate fails.
 
-**Synthetic.** `make_prices("jump")` ends on 2026-12-31, so it has dates after `jump_from`; each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI counts every synthetic test date for the jump gate.
+**Synthetic.** `make_prices("jump")` ends on 2026-12-31, so it has dates after `jump_from`; each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI and the app's demo count every synthetic test date for the jump gate (`jump_to=None`).
 
 ## Presentation
 
-**ui/theme.py:** colour tokens (light, dark), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
+**ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone`. Empty input gives a figure with one sentence, never an exception.
+**ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
+
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_summary, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Screener, Stock, Compare, Evidence; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Screener, Stock, Compare, Models, Evidence; demo data by default; `analyse` is cached and `recommend` reruns without refitting.

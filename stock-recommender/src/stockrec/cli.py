@@ -36,7 +36,7 @@ def _load(args) -> Inputs:
     """Prices, names and config for the run. Synthetic runs read no files."""
     if args.synthetic:
         # Nothing was designed on fake data, so every test date counts for the jump gate.
-        cfg = replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start)
+        cfg = replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start, jump_to=None)
         prices = synthetic.make_prices(args.synthetic)
         stocks = sorted(set(prices.index.get_level_values("ticker")) - {cfg.benchmark})
         return Inputs(prices, stocks[:3], stocks, cfg, "synthetic")

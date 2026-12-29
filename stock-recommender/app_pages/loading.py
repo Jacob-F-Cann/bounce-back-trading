@@ -17,7 +17,7 @@ REFRESH_AGE_HOURS = 12
 
 # As in the CLI: nothing was designed on fake data, so every demo date counts for the jump gate.
 CONFIGS = {
-    DEMO: replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start),
+    DEMO: replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start, jump_to=None),
     REAL: Config(),
 }
 

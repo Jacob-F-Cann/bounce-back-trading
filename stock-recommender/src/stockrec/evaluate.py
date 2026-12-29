@@ -25,6 +25,7 @@ class EvalReport:
     brier: float
     brier_base: float
     checks: dict[str, bool]
+    scored: pd.DataFrame  # the evaluated rows: one column per scorer, and beat
 
     @property
     def has_edge(self) -> bool:
@@ -148,7 +149,9 @@ def evaluate(
 
     checks = _edge_checks(len(daily), summary, cfg)
     by_date = daily[["ic_model", "ic_momentum", "ic_screen", "net_model", "n_names"]]
-    return EvalReport(model_name, len(daily), summary, by_date, brier, brier_base, checks)
+    names = {column: name for name, column in SCORERS.items()}
+    scored = data[[*names, "beat"]].rename(columns=names)
+    return EvalReport(model_name, len(daily), summary, by_date, brier, brier_base, checks, scored)
 
 
 def report_header(source: str, verdict: str) -> list[str]:

@@ -14,7 +14,8 @@ FIFTH_NOTES = {1: " (calmest)", 5: " (riskiest)"}
 
 
 def fingerprint(percentiles: pd.Series, *, mode="light", synthetic=False) -> go.Figure:
-    title, sub = "Fingerprint", "Position among all names. High is not the same as good."
+    title = "How it compares with the other stocks"
+    sub = "80 means higher than 80% of them. High is not the same as good."
     values = percentiles.dropna()
     if values.empty:
         return empty_figure("No features for this stock yet.", mode, title, synthetic)

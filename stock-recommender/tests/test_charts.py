@@ -4,9 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stockrec import views
+from stockrec import diagnostics, views
 from stockrec.synthetic import BENCHMARK, make_prices
 from ui import charts
+from ui.theme import TOKENS
 
 PRICES = make_prices("noise", n_tickers=26, n_days=400)
 CLOSE = views.close_table(PRICES, BENCHMARK)
@@ -56,8 +57,29 @@ NEWS = pd.DataFrame(
 RATES = pd.Series({"Model": 0.4, "3-month volatility": 0.35, "1-year volatility": 0.3})
 FINGERPRINT = pd.Series({"ret_21": 80.0, "rsi_14": 10.0, "new_feature": 50.0})
 CORR = views.cluster_corr(CLOSE, STOCKS[:12], BENCHMARK)
+SCORED = pd.DataFrame(
+    {"model": np.tile(np.linspace(0, 1, 100), 5), "rule": np.tile(np.linspace(1, 0, 100), 5)},
+    index=pd.MultiIndex.from_product([BARS.index[:5], range(100)], names=["date", "ticker"]),
+)
+SCORED["hit"] = (np.arange(500) % 100 > 60).astype(float)
+SWEEP = diagnostics.threshold_sweep(SCORED, "hit", ["model", "rule"])
+SCORER_LABELS = {"model": "Model", "rule": "Rule"}
+SHAP = pd.DataFrame({"a": np.linspace(-1, 1, 26), "b": 0.0}, index=INDEX)
+SHAP_RANKS = SHAP / 2
+SHAP_NAMES = {"a": "First", "b": "Second"}
 
 BUILDERS = {
+    "roc": (lambda d, **k: charts.roc(d, SCORER_LABELS, **k), SWEEP),
+    "precision_recall": (
+        lambda d, **k: charts.precision_recall(d, 0.4, SCORER_LABELS, **k),
+        SWEEP,
+    ),
+    "calibration": (charts.calibration, diagnostics.calibration(SCORED["model"], SCORED["hit"])),
+    "shap_summary": (lambda d, **k: charts.shap_summary(d, SHAP_RANKS, SHAP_NAMES, **k), SHAP),
+    "shap_waterfall": (
+        charts.shap_waterfall,
+        views.probability_steps(-1.0, pd.Series({"a": 0.5, "b": -0.2})),
+    ),
     "treemap": (lambda d, **k: charts.treemap(d, "1-month", **k), TABLE),
     "price": (lambda d, **k: charts.price(d, AVERAGES, CONE, EARNINGS, **k), BARS),
     "weekly": (lambda d, **k: charts.price(d, AVERAGES, CONE, weekly=True, **k), BARS),
@@ -90,7 +112,7 @@ def stamps(fig):
     return sum(a.text == "SYNTHETIC DATA" for a in fig.layout.annotations)
 
 
-@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("mode", TOKENS)
 @pytest.mark.parametrize("name", BUILDERS)
 def test_builder(name, mode):
     build, data = BUILDERS[name]

@@ -12,7 +12,16 @@ from stockrec.features import (
     make_jump_labels,
     make_labels,
 )
-from stockrec.jump import JumpReport, current_jump, evaluate_jump, jump_features, predict_jump
+from stockrec.jump import (
+    JumpDrivers,
+    JumpReport,
+    current_jump,
+    evaluate_jump,
+    explain_jump,
+    fit_today,
+    jump_features,
+    predict_jump,
+)
 from stockrec.model import explain, fit_final, predict_oos, rank_features
 from stockrec.news import summarise_sentiment
 from stockrec.reasons import write_reasons
@@ -46,6 +55,7 @@ class Analysis:
     contributions: pd.DataFrame | None
     jump: JumpReport | None = None  # jump and today_jump are None without earnings data
     today_jump: pd.DataFrame | None = None
+    jump_drivers: JumpDrivers | None = None  # also None if the jump model failed its gate
 
 
 def interest_scores(
@@ -142,13 +152,19 @@ def _assess_risk(features, labels, calendar, cfg: Config) -> tuple[RiskReport, p
     return report, current_risk(features, labels, calendar, cfg, report)
 
 
-def _assess_jumps(prices, earnings, calendar, cfg: Config) -> tuple[JumpReport, pd.DataFrame]:
-    """The jump gate's report and today's jump flags."""
+def _assess_jumps(
+    prices, earnings, calendar, cfg: Config
+) -> tuple[JumpReport, pd.DataFrame, JumpDrivers | None]:
+    """The jump gate's report, today's jump flags and what drives them."""
     features = jump_features(prices, earnings, cfg)
     labels = make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
     oos = predict_jump(features, labels, calendar, cfg)
     report = evaluate_jump(oos, labels, features, cfg)
-    return report, current_jump(features, labels, calendar, cfg, report)
+    model = drivers = None
+    if report.reliable:
+        model = fit_today(features, labels, calendar, cfg)
+        drivers = explain_jump(model, features, calendar)
+    return report, current_jump(features, calendar, cfg, model), drivers
 
 
 def analyse(
@@ -168,9 +184,9 @@ def analyse(
         prob, contributions = _score_returns(features, labels, calendar, cfg)
 
     risk_report, today_risk = _assess_risk(features, labels, calendar, cfg)
-    jump_report = today_jump = None
+    jump_report = today_jump = drivers = None
     if earnings is not None and len(earnings):
-        jump_report, today_jump = _assess_jumps(prices, earnings, calendar, cfg)
+        jump_report, today_jump, drivers = _assess_jumps(prices, earnings, calendar, cfg)
 
     return Analysis(
         source=source,
@@ -184,6 +200,7 @@ def analyse(
         contributions=contributions,
         jump=jump_report,
         today_jump=today_jump,
+        jump_drivers=drivers,
     )
 
 

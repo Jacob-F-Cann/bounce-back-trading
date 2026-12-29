@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from app_pages import guide
 from app_pages.view import View
 from stockrec import earnings, views
 from ui import charts
@@ -20,6 +21,7 @@ HINDSIGHT_NOTE = (
 
 
 def render(view: View) -> None:
+    guide.start_here(view)
     window = pick("Return window", list(WINDOW_DAYS), "1M", "window")
     returns = views.window_returns(view.data.close, WINDOW_DAYS[window])
     _headline_figures(view, returns, window)
@@ -36,10 +38,18 @@ def _headline_figures(view: View, returns: pd.Series, window: str) -> None:
     figures(
         Figure("As of", f"{analysis.asof:%d %b %y}", "Last price date."),
         Figure("Rising", f"{summary.rising:.0%}", f"Share of stocks up over {window}."),
-        Figure("Median stock", f"{summary.median_return:+.1%}", f"Median {window} return."),
+        Figure(
+            "Median stock",
+            f"{summary.median_return:+.1%}",
+            f"The middle stock's {window} return: half did better.",
+        ),
         Figure("Benchmark", f"{summary.benchmark_return:+.1%}", f"{benchmark}, {window} return."),
         Figure("With a warning", f"{warned}", "Names with any warning."),
-        Figure("Frothy", f"{summary.frothy_share:.0%}", f"Share of stocks {FROTH_TAG}."),
+        Figure(
+            "Frothy",
+            f"{summary.frothy_share:.0%}",
+            f"Share of stocks {FROTH_TAG}: they have run up a lot.",
+        ),
     )
 
 

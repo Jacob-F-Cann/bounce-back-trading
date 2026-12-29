@@ -1,5 +1,6 @@
 # Colours mirror ui/theme.py TOKENS; tests/test_theme.py keeps them equal.
-# theme.base is unset so that the operating system chooses light or dark.
+# theme.base is unset so that the operating system chooses light or dark at the first load.
+# After that ui/appearance.py sets the colours from the sidebar.
 [theme]
 font = "sans-serif"
 baseFontSize = 16

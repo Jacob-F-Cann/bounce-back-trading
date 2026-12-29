@@ -22,7 +22,8 @@ Question: will a stock move 5% or more, up or down, in a single day at any close
 - Inputs: `vol_63`, `vol_252` (3- and 12-month volatility), `range_21` (average daily high-low range), `max5` (largest one-day move in 5 days, in volatility units), `esize` (typical size of the last 4 earnings-day moves), `due5` (1 if an earnings filing is expected in the window), `due5size` (due5 x esize / vol_63), `since` (trading days since the last earnings move). An expected filing date is last year's filing plus 252 trading days.
 - Rivals: `vol_63`; `vol_63 x (1 + due5)`; `vol_63 x (1 + 2 due5)`; `max(2.5 daily sigmas, usual earnings move if due)`.
 - Pass mark: the AUC gain over every rival must have t of at least 3.0. It was raised from 2.0 because many questions were tried.
-- Final test: 99 weekly test dates, January 2025 to December 2026, run once. 16 in 100 stock-weeks had a 5% day.
+- Final test: 99 weekly test dates, 2 January 2025 to 16 December 2026, run once. 16 in 100 stock-weeks had a 5% day. `Config.jump_to` ends the gate there, so later dates are not scored.
+- Next test: 2027 dates, run once in January 2028. The plan is in `docs/JUMP_TEST_2027.md`.
 
 | Scorer | AUC | Top fifth had a 5% day | Model's AUC gain (t) |
 |---|---|---|---|
@@ -89,7 +90,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Screener, Stock, Compare, Evidence. It opens on demo data. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -136,7 +137,8 @@ universe.txt + watchlist.txt
 - `model.py`: walk-forward splits, logit and gradient boosting, contributions.
 - `evaluate.py`: metrics, baselines, the four checks, report text.
 - `risk.py`: volatility warning test, report and flags.
-- `jump.py`: jump warning model, rivals, gate, report and flags.
+- `jump.py`: jump warning model, rivals, gate, report, flags and SHAP values.
+- `diagnostics.py`: ROC, precision-recall and calibration tables from finished tests.
 - `news.py`: headline fetch, VADER scoring, snapshots (display only).
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.

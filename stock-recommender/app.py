@@ -6,8 +6,9 @@ stockrec calculates, ui/ draws and app_pages/ loads and arranges.
 import pandas as pd
 import streamlit as st
 
-from app_pages import compare, evidence, loading, market, screener, stock
+from app_pages import compare, evidence, guide, loading, market, models, screener, stock
 from app_pages.view import build_view
+from ui import appearance
 from ui.styles import page_css
 
 PAGES = {
@@ -15,6 +16,7 @@ PAGES = {
     "Screener": screener.render,
     "Stock": stock.render,
     "Compare": compare.render,
+    "Models": models.render,
     "Evidence": evidence.render,
 }
 STALE_AFTER_DAYS = 7
@@ -37,8 +39,8 @@ def refresh_button(source: str, tickers: tuple[str, ...]) -> None:
             loading.refresh_prices(source, tickers)
 
 
-def load_dataset(source: str) -> loading.Dataset:
-    """Load the source, or stop with a message instead of a traceback."""
+def load_dataset(source: str) -> loading.Dataset | None:
+    """Load the source, or show a message instead of a traceback and return None."""
     try:
         watchlist, tickers = loading.read_ticker_lists(source)
         if source == loading.REAL:
@@ -46,7 +48,7 @@ def load_dataset(source: str) -> loading.Dataset:
         return loading.read_dataset(source, tickers, watchlist)
     except Exception as exc:
         st.error(f"Could not analyse these prices: {exc}")
-        st.stop()
+        return None
 
 
 def watchlist_picker(dataset: loading.Dataset) -> list[str]:
@@ -96,6 +98,22 @@ def data_warnings(dataset: loading.Dataset) -> None:
         st.warning(dataset.earnings_problem)
 
 
+def draw(source: str, mode: str) -> None:
+    """Draw the rest of the sidebar and the chosen page."""
+    dataset = load_dataset(source)
+    if dataset is None:
+        return
+    ai_group = loading.read_ai_group(source, dataset.stocks)
+    watch = watchlist_picker(dataset)
+    page = header(dataset)
+    data_warnings(dataset)
+    view = build_view(dataset, watch, ai_group, mode)
+    guide.intro(page)
+    PAGES[page](view)
+    st.divider()
+    st.caption("Research output, not financial advice. This tool does not place trades.")
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Stockrec",
@@ -103,18 +121,12 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state=280,
     )
-    mode = st.context.theme.type or "light"
-    st.html(page_css())
-    source = source_picker()
-    dataset = load_dataset(source)
-    ai_group = loading.read_ai_group(source, dataset.stocks)
-    watch = watchlist_picker(dataset)
-    page = header(dataset)
-    data_warnings(dataset)
-    view = build_view(dataset, watch, ai_group, mode)
-    PAGES[page](view)
-    st.divider()
-    st.caption("Research output, not financial advice. This tool does not place trades.")
+    mode = appearance.picker()
+    theme_changed = appearance.apply(mode)
+    st.html(page_css(mode))
+    draw(source_picker(), mode)
+    if theme_changed:
+        st.rerun()  # Last, because an earlier rerun would reset the widgets not yet drawn.
 
 
 main()

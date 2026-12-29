@@ -1,4 +1,4 @@
-"""Colours, the one chart template and the Plotly toolbar settings."""
+"""Colour schemes, the one chart template and the Plotly toolbar settings."""
 
 import html
 
@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 
 TOKENS = {
     "light": {
+        "base": "light",
         "page": "#f3f6f7",
         "surface": "#ffffff",
         "raised": "#e9eef0",
@@ -21,6 +22,7 @@ TOKENS = {
         "warn_mark": "#d99100",
     },
     "dark": {
+        "base": "dark",
         "page": "#0d1317",
         "surface": "#141b21",
         "raised": "#1b242b",
@@ -39,6 +41,60 @@ TOKENS = {
 # Series order is validated for colour-blind readers: never reorder or cycle it.
 TOKENS["light"]["series"] = ["#00897b", "#6a56d6", "#a87400", "#c2418c"]
 TOKENS["dark"]["series"] = ["#12a594", "#8f80ea", "#c08a1e", "#d9609f"]
+
+# The other schemes change the accent, the neutrals and the series. Up, down and warning
+# colours keep their meaning in every scheme.
+TOKENS["blue_light"] = TOKENS["light"] | {
+    "page": "#f2f5fa",
+    "raised": "#e6ecf5",
+    "ink": "#17233a",
+    "muted": "#52607a",
+    "grid": "#e0e7f1",
+    "axis": "#b6c1d3",
+    "accent": "#1d64c4",
+    "mid": "#e5eaf2",
+    "series": ["#1d64c4", "#a87400", "#8a3fa8", "#00897b"],
+}
+TOKENS["blue_dark"] = TOKENS["dark"] | {
+    "page": "#0c111b",
+    "surface": "#141a26",
+    "raised": "#1b2333",
+    "ink": "#e3e9f4",
+    "muted": "#9aa8c0",
+    "grid": "#262f42",
+    "axis": "#435069",
+    "accent": "#4a90e2",
+    "mid": "#2b364a",
+    "series": ["#4a90e2", "#c08a1e", "#b06fd0", "#12a594"],
+}
+TOKENS["plum_light"] = TOKENS["light"] | {
+    "page": "#f8f5f9",
+    "raised": "#f0eaf3",
+    "ink": "#2a1d30",
+    "muted": "#67586e",
+    "grid": "#ebe4ee",
+    "axis": "#c5b9ca",
+    "accent": "#8a3fa8",
+    "mid": "#ede8ef",
+    "series": ["#8a3fa8", "#00897b", "#a87400", "#1f6fb2"],
+}
+TOKENS["plum_dark"] = TOKENS["dark"] | {
+    "page": "#141017",
+    "surface": "#1c1722",
+    "raised": "#251e2c",
+    "ink": "#eee7f1",
+    "muted": "#b0a2b8",
+    "grid": "#322a3a",
+    "axis": "#54475e",
+    "accent": "#b06fd0",
+    "mid": "#393042",
+    "series": ["#b06fd0", "#12a594", "#c08a1e", "#4a90e2"],
+}
+SCHEMES = {
+    "Teal": {"light": "light", "dark": "dark"},
+    "Blue": {"light": "blue_light", "dark": "blue_dark"},
+    "Plum": {"light": "plum_light", "dark": "plum_dark"},
+}
 
 FONT = '"Source Sans", "Source Sans Pro", system-ui, sans-serif'
 CONFIG = {

@@ -133,7 +133,7 @@ def _add_stock_markers(fig: go.Figure, data: pd.DataFrame, t: dict) -> None:
             textfont={"size": 12, "color": t["ink"]},
             customdata=list(zip(part.index, warnings, strict=True)),
             hovertemplate="<b>%{customdata[0]}</b><br>Volatility %{x:.0%}<br>"
-            "12-1 month momentum %{y:+.0%}<br>%{customdata[1]}<extra></extra>",
+            "Past-year return %{y:+.0%}<br>%{customdata[1]}<extra></extra>",
         )
 
 
@@ -143,11 +143,11 @@ def _add_median_rules(fig: go.Figure, data: pd.DataFrame, t: dict) -> None:
     fig.add_vline(x=volatility, line=rule)
     fig.add_hline(y=momentum, line=rule)
     note(fig, "median volatility", t["muted"], volatility, 0, xref="x", xshift=4)
-    note(fig, "median momentum", t["muted"], 1, momentum, yref="y", xanchor="right")
+    note(fig, "median return", t["muted"], 1, momentum, yref="y", xanchor="right")
 
 
 def scatter(table: pd.DataFrame, *, mode="light", synthetic=False) -> go.Figure:
-    title = "Momentum against volatility"
+    title = "Past-year return against volatility"
     sub = "Marker area shows daily dollar volume. Lines mark the medians."
     data = table.dropna(subset=["vol_63", "mom_12_1"]) if len(table) else table
     if data.empty:
@@ -157,7 +157,7 @@ def scatter(table: pd.DataFrame, *, mode="light", synthetic=False) -> go.Figure:
     _add_stock_markers(fig, data, t)
     _add_median_rules(fig, data, t)
     fig.update_xaxes(title="3-month volatility, annualised", tickformat=".0%", showspikes=False)
-    fig.update_yaxes(title="12-1 month momentum", tickformat="+.0%")
+    fig.update_yaxes(title="past-year return, skipping the last month", tickformat="+.0%")
     fig.update_layout(hovermode="closest", legend={"itemsizing": "constant"})
     fig.update_layout(margin={"l": 72, "r": 24, "b": 56})
     return finish(fig, mode, title, sub, synthetic, height=540)

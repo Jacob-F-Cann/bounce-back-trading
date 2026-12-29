@@ -13,6 +13,8 @@ TABLE_COLUMNS = [
     "rank",
     "group",
     "final_score",
+    "jump_prob",
+    "risk_prob",
     "ret_63",
     "vol_63",
     "mom_12_1",
@@ -42,7 +44,12 @@ def _verdict_banner(view: View) -> None:
             st.badge("EDGE DETECTED (historical)", color="blue", icon=":material/science:")
         else:
             st.badge("NO EDGE", color="orange", icon=":material/science:")
-        st.markdown(f"Ranking uses the {ranker}.", width="content")
+        st.markdown(
+            f"Ranking uses the {ranker}. A high rank means strong past returns, low volatility and "
+            "a price near its high. It has not been shown to predict anything."
+            if ranker != "model"
+            else "Ranking uses the model."
+        )
 
 
 def _filtered(view: View) -> pd.DataFrame:
@@ -57,7 +64,7 @@ def _filtered(view: View) -> pd.DataFrame:
             volatility_box, "Max volatility %", table["vol_63"] * 100, f"vol_63_{source}"
         )
         keep &= _range_filter(
-            momentum_box, "Momentum range %", table["mom_12_1"] * 100, f"mom_12_1_{source}"
+            momentum_box, "Past-year return %", table["mom_12_1"] * 100, f"mom_12_1_{source}"
         )
         keep &= _min_filter(
             volume_box,
@@ -136,7 +143,7 @@ def _scatter_selection(view: View, shown: pd.DataFrame) -> pd.DataFrame:
     event = chart(
         fig,
         f"scatter_{turn}",
-        "Scatter of momentum against volatility",
+        "Past-year return against volatility for every stock shown",
         on_select="rerun",
         selection_mode=("points", "box"),
     )
@@ -154,7 +161,8 @@ def _scatter_selection(view: View, shown: pd.DataFrame) -> pd.DataFrame:
 
 
 def _ranked_table(view: View, shown: pd.DataFrame) -> None:
-    out = shown[TABLE_COLUMNS].rename_axis("ticker").reset_index()
+    present = [column for column in TABLE_COLUMNS if column in shown]
+    out = shown[present].rename_axis("ticker").reset_index()
     tickers = list(out["ticker"])
 
     def open_selected_row():

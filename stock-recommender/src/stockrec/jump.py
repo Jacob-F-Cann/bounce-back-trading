@@ -1,6 +1,7 @@
 """Jump warning: will a stock move 5% or more, either way, in one day next week?"""
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -27,6 +28,7 @@ class JumpReport:
     by_date: pd.DataFrame
     chance: float
     checks: dict[str, bool]
+    scored: pd.DataFrame  # the evaluated rows: one column per scorer, and jump
 
     @property
     def reliable(self) -> bool:
@@ -35,6 +37,14 @@ class JumpReport:
     @property
     def scorer(self) -> str:
         return "model" if self.reliable else FALLBACK
+
+
+class JumpDrivers(NamedTuple):
+    """What pushes today's model probabilities up or down, as SHAP values."""
+
+    contributions: pd.DataFrame  # ticker x JUMP_FEATURES, in log-odds
+    ranks: pd.DataFrame  # the inputs behind them: ticker x JUMP_FEATURES, -0.5 to 0.5
+    baseline: float  # log-odds before any input is known; plus a row's sum, gives its log-odds
 
 
 def jump_features(prices: pd.DataFrame, earnings: pd.DataFrame, cfg: Config) -> pd.DataFrame:
@@ -87,10 +97,14 @@ def predict_jump(features, labels, calendar, cfg: Config) -> pd.DataFrame:
 
 
 def _test_rows(oos, labels, features, cfg: Config) -> pd.DataFrame:
-    """Scores and outcomes per stock-date from `jump_from` on, without thin dates."""
+    """Scores and outcomes per stock-date from `jump_from` to `jump_to`, without thin dates."""
     data = oos[["prob"]].rename(columns={"prob": "model"})
     data = data.join(features[RULES]).join(labels["jump"]).dropna()
-    data = data[data.index.get_level_values("date") >= cfg.jump_from]
+    dates = data.index.get_level_values("date")
+    in_window = dates >= cfg.jump_from
+    if cfg.jump_to is not None:
+        in_window &= dates <= cfg.jump_to
+    data = data[in_window]
     return data[data.groupby(level="date")["jump"].transform("size") >= cfg.min_names]
 
 
@@ -111,32 +125,53 @@ def _summarise(data: pd.DataFrame, daily: pd.DataFrame, cfg: Config) -> pd.DataF
 
 
 def evaluate_jump(oos, labels, features, cfg: Config) -> JumpReport:
-    """Compare the model with the hand-made rules, date by date, from `jump_from` on."""
+    """Compare the model with the hand-made rules, date by date, from `jump_from` to `jump_to`."""
     data = _test_rows(oos, labels, features, cfg)
     daily = auc_by_date(data, "jump", SCORERS).astype("float64")
     summary = _summarise(data, daily, cfg)
     checks = {"enough_dates": len(daily) >= cfg.min_test_dates}
     for rule in RULES:  # comparisons with NaN are False
         checks[f"beats_{rule}"] = bool(summary.loc[rule, "gain_tstat"] >= cfg.jump_min_tstat)
-    return JumpReport(len(daily), summary, daily, float(data["jump"].mean()), checks)
+    return JumpReport(len(daily), summary, daily, float(data["jump"].mean()), checks, data)
 
 
-def current_jump(features, labels, calendar, cfg: Config, report: JumpReport) -> pd.DataFrame:
-    """Flags for the last date: from the model if it passed, else from the fallback rule."""
+def fit_today(features, labels, calendar, cfg: Config) -> HistGradientBoostingClassifier:
+    """The model for today's scores, trained on every labelled row of the training dates."""
+    X, y, positions = _rows(features, labels, calendar)
+    train = positions % cfg.train_step == 0
+    return _fit(X[train], y[train])
+
+
+def current_jump(
+    features, calendar, cfg: Config, model: HistGradientBoostingClassifier | None
+) -> pd.DataFrame:
+    """Flags for the last date, from `model`, or from the fallback rule if it is None."""
     today = features.loc[[calendar[-1]]]
     X_today = rank_features(today, JUMP_FEATURES)
     out = pd.DataFrame(index=today.index, columns=["jump_prob", "jump_flag"])
     out = out.astype({"jump_prob": "float64", "jump_flag": "boolean"})
     if len(X_today):
         score = today.loc[X_today.index, FALLBACK]
-        if report.reliable:
-            X, y, positions = _rows(features, labels, calendar)
-            train = positions % cfg.train_step == 0
-            prob = _fit(X[train], y[train]).predict_proba(X_today)[:, 1]
+        if model is not None:
+            prob = model.predict_proba(X_today)[:, 1]
             score = pd.Series(prob, index=X_today.index)
             out.loc[X_today.index, "jump_prob"] = score
         out.loc[X_today.index, "jump_flag"] = flag_top(score, cfg)
     return out.droplevel("date")
+
+
+def explain_jump(
+    model: HistGradientBoostingClassifier, features: pd.DataFrame, calendar: pd.DatetimeIndex
+) -> JumpDrivers:
+    """SHAP values of `model` for every stock scored on the last date."""
+    import shap  # here because it takes seconds to import and most commands never need it
+
+    ranks = rank_features(features.loc[[calendar[-1]]], JUMP_FEATURES).droplevel("date")
+    if ranks.empty:
+        return JumpDrivers(ranks, ranks, float("nan"))
+    explained = shap.TreeExplainer(model)(ranks)
+    values = pd.DataFrame(explained.values, index=ranks.index, columns=JUMP_FEATURES)
+    return JumpDrivers(values, ranks, float(np.ravel(explained.base_values)[0]))
 
 
 def _headline(report: JumpReport, cfg: Config) -> list[str]:

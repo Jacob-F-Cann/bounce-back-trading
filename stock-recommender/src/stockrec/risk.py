@@ -25,6 +25,7 @@ class RiskReport:
     chance: float
     checks: dict[str, bool]
     by_fifth: pd.DataFrame
+    scored: pd.DataFrame  # the evaluated rows: one column per scorer, high_vol and dropped
 
     @property
     def reliable(self) -> bool:
@@ -99,7 +100,7 @@ def evaluate_risk(oos, labels, features, cfg: Config) -> RiskReport:
     checks = _gate(len(daily), summary, cfg)
     chance = float(data["high_vol"].mean())
     by_fifth = _by_fifth(data, "model" if all(checks.values()) else "vol_63")
-    return RiskReport(len(daily), summary, daily, chance, checks, by_fifth)
+    return RiskReport(len(daily), summary, daily, chance, checks, by_fifth, data)
 
 
 def _headline(report: RiskReport) -> list[str]:

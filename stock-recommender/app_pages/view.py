@@ -31,7 +31,7 @@ class View:
     ai_group: list[str]  # names compared as the "AI group"; may be empty
     table: pd.DataFrame  # today's recommendations plus the columns the pages show
     headlines: pd.DataFrame | None  # invented for the demo, else those fetched this session
-    mode: str  # "light" or "dark", for the charts
+    mode: str  # key of ui.theme.TOKENS, for the charts
 
 
 def cut_to_span(frame: pd.DataFrame, span: str) -> pd.DataFrame:

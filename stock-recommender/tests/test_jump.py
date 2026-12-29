@@ -144,6 +144,25 @@ def test_only_dates_from_jump_from_count(planted, report):
     assert "NOT PROVEN" in jump.format_jump(empty, CFG, "yfinance")
 
 
+def test_dates_after_jump_to_never_count(planted):
+    features, labels, calendar = planted
+    oos = jump.predict_jump(features, labels, calendar, CFG)
+    dates = oos.index.get_level_values("date").unique()
+    last = dates[-10]
+    capped = replace(CFG, jump_to=str(last.date()))
+    result = jump.evaluate_jump(oos, labels, features, capped)
+    assert result.by_date.index.max() == last  # the end date itself counts
+
+    scrambled = oos.copy()  # later scores must not move any number in the report
+    later = scrambled.index.get_level_values("date") > last
+    scrambled.loc[later, "prob"] = 1 - scrambled.loc[later, "prob"]
+    again = jump.evaluate_jump(scrambled, labels, features, capped)
+    pd.testing.assert_frame_equal(again.summary, result.summary)
+
+    open_ended = jump.evaluate_jump(oos, labels, features, replace(CFG, jump_to=None))
+    assert open_ended.by_date.index.max() == dates[-1]
+
+
 def test_one_losing_rival_fails_the_gate(planted):
     features, labels, calendar = planted
     oos = jump.predict_jump(features, labels, calendar, CFG)
@@ -152,18 +171,28 @@ def test_one_losing_rival_fails_the_gate(planted):
     assert [k for k, v in result.checks.items() if not v] == ["beats_hand3"]
 
 
-def test_current_jump_with_model_and_fallback(planted, report):
+def test_drivers_add_up_to_the_probability(planted):
     features, labels, calendar = planted
-    now = jump.current_jump(features, labels, calendar, CFG, report)
+    model = jump.fit_today(features, labels, calendar, CFG)
+    drivers = jump.explain_jump(model, features, calendar)
+    prob = jump.current_jump(features, calendar, CFG, model)["jump_prob"]
+    log_odds = drivers.baseline + drivers.contributions.sum(axis=1)
+    np.testing.assert_allclose(1 / (1 + np.exp(-log_odds)), prob[log_odds.index], atol=1e-9)
+    assert list(drivers.contributions.columns) == list(drivers.ranks.columns) == JUMP_FEATURES
+
+
+def test_current_jump_with_model_and_fallback(planted):
+    features, labels, calendar = planted
+    model = jump.fit_today(features, labels, calendar, CFG)
+    now = jump.current_jump(features, calendar, CFG, model)
     assert now.index.name == "ticker" and list(now.columns) == ["jump_prob", "jump_flag"]
     assert now["jump_flag"].sum() == 8
     flagged = now["jump_flag"].astype(bool)
     assert now.loc[flagged, "jump_prob"].min() > now.loc[~flagged, "jump_prob"].max()
 
-    failed = replace(report, checks=report.checks | {"beats_hand2": False})
     holed = features.copy()
     holed.loc[(calendar[-1], "SYN_001"), JUMP_FEATURES[4]] = np.nan  # no earnings history
-    rule = jump.current_jump(holed, labels, calendar, CFG, failed)
+    rule = jump.current_jump(holed, calendar, CFG, None)
     assert rule["jump_prob"].isna().all() and rule.loc["SYN_001", "jump_flag"] is pd.NA
     hand = holed.loc[calendar[-1], "hand2"].drop("SYN_001")
     assert rule["jump_flag"].drop("SYN_001").to_dict() == (hand.rank(pct=True) > 0.8).to_dict()

@@ -4,12 +4,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import streamlit as st
+from streamlit import config
 from streamlit.testing.v1 import AppTest
 
-from stockrec import data, earnings, news, recommend, synthetic
+from app_pages import models
+from stockrec import data, earnings, jump, news, recommend, risk, synthetic
+from ui.theme import TOKENS
 
 APP = str(Path(__file__).parents[1] / "app.py")
-PAGES = ["Market", "Screener", "Stock", "Compare", "Evidence"]
+PAGES = ["Market", "Screener", "Stock", "Compare", "Models", "Evidence"]
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +21,15 @@ def no_network(monkeypatch):
         raise AssertionError("the app tried to use the network")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture(autouse=True)
+def theme_restored():
+    """The app sets Streamlit's theme for the whole process, so put it back."""
+    before = {k: config.get_option(k) for k in config.get_config_options() if "theme." in k}
+    yield
+    for name, value in before.items():
+        config.set_option(name, value)
 
 
 @pytest.fixture
@@ -81,6 +93,36 @@ def test_every_page(page):
     assert at.get("plotly_chart")
 
 
+@pytest.mark.parametrize("model, charts", [("5% day", 4), ("High volatility", 3)])
+def test_models_page(model, charts):
+    at = start("Models")
+    at.session_state["model"] = model
+    assert len(ok(at.run()).get("plotly_chart")) == charts
+    shown = {m.label: m.value for m in at.metric}
+    assert float(shown["Model AUC"]) > float(shown["Best simple rule"]) > 0.5
+
+
+def test_models_page_compares_with_every_rule():
+    assert set(models.MODELS["5% day"].scorers) == {"model", *jump.RULES}
+    assert set(models.MODELS["High volatility"].scorers) == {"model", *risk.RULES}
+
+
+def test_market_explains_the_app():
+    said = texts(start())
+    assert "three questions" in said and "best simple rule" in said
+    assert "No reliable edge" in said
+
+
+def test_stock_page_shows_the_chance_and_the_ranking_agrees():
+    at = start("Stock")
+    shown = {m.label: m.value for m in at.metric}
+    assert shown["Beats the market"] == "Can't tell"
+    ticker = at.selectbox(key="ticker").value
+    assert "A typical stock has a" in texts(at)
+    table = start("Screener").dataframe[0].value.set_index("ticker")
+    assert shown["5% day next week"] == f"{table.loc[ticker, 'jump_prob']:.0f}%"
+
+
 def test_evidence_has_three_verdicts():
     said = texts(start("Evidence"))
     for words in ("Returns", "Volatility", "5% days", "not flagged", "consistent but small"):
@@ -96,6 +138,21 @@ def test_watchlist_reranks_without_refitting(monkeypatch):
     assert list(before["ticker"]) != list(after["ticker"])
     at.sidebar.multiselect[0].set_value(["SYN_020", "NOPE"])
     assert "NOPE: not in the loaded data" in texts(ok(at.run()))
+
+
+def test_appearance_changes_page_and_charts_but_keeps_choices():
+    at = start("Screener")
+    at.sidebar.multiselect[0].set_value(["SYN_020"])
+    ok(at.run())
+    at.sidebar.toggle(key="dark").set_value(True)
+    at.session_state["scheme"] = "Plum"
+    ok(at.run())
+    colours = TOKENS["plum_dark"]
+    assert config.get_option("theme.backgroundColor") == colours["page"]
+    assert config.get_option("theme.dark.backgroundColor") is None
+    assert colours["surface"] in at.get("plotly_chart")[0].proto.spec
+    assert at.sidebar.multiselect[0].value == ["SYN_020"]
+    assert at.session_state["page"] == "Screener"
 
 
 def test_page_and_ticker_round_trip():
@@ -193,6 +250,8 @@ def test_bad_earnings_file(monkeypatch, real):
     at = start("Evidence", "Real prices")
     assert any("Earnings file ignored" in w.value for w in at.warning)
     assert "NOT TESTED" in texts(at)
+    assert "Not tested" in texts(start("Models", "Real prices"))
+    assert "needs earnings dates" in texts(start("Stock", "Real prices"))
 
 
 def test_news_failure_and_unsafe_link(monkeypatch, real):

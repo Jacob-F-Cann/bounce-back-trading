@@ -117,3 +117,11 @@ def test_percentile_fingerprint():
     features = pd.DataFrame({c: [1.0, 2.0, 3.0, 4.0] for c in views.FINGERPRINT}, index=names)
     out = views.percentile_fingerprint(features, "B")
     assert list(out.index) == views.FINGERPRINT and (out == 50).all()
+
+
+def test_probability_steps_reach_the_models_probability():
+    steps = views.probability_steps(-1.0, pd.Series({"small": -0.2, "big": 1.5}))
+    assert list(steps.index) == ["big", "small"]
+    assert steps["before"].iloc[0] == pytest.approx(1 / (1 + np.exp(1.0)))
+    assert steps["before"].iloc[1] == pytest.approx(steps["after"].iloc[0])
+    assert steps["after"].iloc[-1] == pytest.approx(1 / (1 + np.exp(-0.3)))
