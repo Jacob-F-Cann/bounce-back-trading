@@ -4,9 +4,10 @@ from ui.theme import TOKENS
 
 
 def page_css(mode: str) -> str:
+    # The space at the top clears the toolbar that Streamlit Community Cloud adds.
     tokens = TOKENS[mode]
     return f"""<style>
-[data-testid="stMainBlockContainer"] {{max-width:1400px; padding-top:3.5rem}}
+[data-testid="stMainBlockContainer"] {{max-width:1400px; padding-top:4.75rem}}
 [data-testid="stPlotlyChart"], [data-testid="stMetric"], [class*="st-key-card"] {{
 background:{tokens["surface"]}; border:1px solid {tokens["grid"]};
 border-radius:14px; overflow:hidden}}

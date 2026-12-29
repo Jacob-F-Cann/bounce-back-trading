@@ -1,5 +1,7 @@
 # Stock recommender
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bounce-back-trading.streamlit.app)
+
 A learning project. It screens US stocks, tests whether simple classifiers have any out-of-sample edge, and gives two warnings: a jump warning and a volatility warning. It never trades: there is no order or broker code. Output is research only.
 
 ## Results
@@ -112,7 +114,7 @@ export SEC_USER_AGENT="your name and contact"
 
 ## Host it on Streamlit Community Cloud
 
-At share.streamlit.io, choose "Create app" and enter:
+The app is live at https://bounce-back-trading.streamlit.app. To set up another copy: at share.streamlit.io, choose "Create app" and enter:
 
 - Repository `Jacob-F-Cann/bounce-back-trading`, branch `stock-recommender`, main file path `stock-recommender/app.py`.
 - Python 3.12 under "Advanced settings". `uv.lock` pins the package versions; run `uv lock` after changing dependencies.
