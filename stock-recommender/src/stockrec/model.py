@@ -110,14 +110,23 @@ def predict_oos(
     model_name: str = "logit",
     columns: list[str] = FEATURES,
     target: str = "beat",
+    saved: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Out-of-sample `prob` and `fold` for every complete row on the test dates."""
-    folds = walk_forward_splits(calendar, cfg)
-    used = calendar[:0].append([dates for fold in folds for dates in fold])
+    """Out-of-sample `prob` and `fold` for every complete row on the test dates.
+
+    `saved` holds rows from an earlier call. Their folds are kept as they are, not refitted.
+    """
+    done = set() if saved is None else set(saved["fold"])
+    folds = {
+        number: fold
+        for number, fold in enumerate(walk_forward_splits(calendar, cfg))
+        if number not in done
+    }
+    used = calendar[:0].append([dates for fold in folds.values() for dates in fold])
     X = rank_features(rows_on(features, used), columns)  # ranks never depend on other dates
     y = labels[target].reindex(X.index)
-    parts = []
-    for number, fold in enumerate(folds):
+    parts = [] if saved is None else [saved]
+    for number, fold in folds.items():
         test = rows_on(X, fold.test_dates)
         trained = rows_on(y, fold.train_dates)
         if test.empty or trained.nunique() < 2:  # one class cannot be fitted

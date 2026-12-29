@@ -69,10 +69,13 @@ def _fit(X: pd.DataFrame, y: pd.Series) -> HistGradientBoostingClassifier:
     return model.fit(X, y)
 
 
-def predict_jump(features, labels, calendar, cfg: Config) -> pd.DataFrame:
+def predict_jump(
+    features, labels, calendar, cfg: Config, saved: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Walk-forward `prob` and `fold`, one test date a week, in the oos schema.
 
-    Testing starts once `min_train` trading days of complete inputs exist.
+    Testing starts once `min_train` trading days of complete inputs exist. `saved` holds rows
+    from an earlier call. Their folds are kept as they are, not refitted.
     """
     X, y, positions = _rows(features, labels, calendar)
     parts = [pd.DataFrame({"prob": 0.0, "fold": 0}, index=X.index[:0])]
@@ -80,8 +83,14 @@ def predict_jump(features, labels, calendar, cfg: Config) -> pd.DataFrame:
         return parts[0].astype({"prob": "float64", "fold": "int64"})
     first = positions.min() + cfg.min_train
     blocks = test_blocks(calendar, first, cfg.jump_horizon, cfg)
+    done = set()
+    if saved is not None:
+        parts.append(saved)
+        done = set(saved["fold"])
     weekly = (positions - first) % cfg.jump_horizon == 0
     for fold, (start, end, last_train) in enumerate(blocks):
+        if fold in done:
+            continue
         test = weekly & (positions >= start) & (positions < end)
         train = (positions <= last_train) & (positions % cfg.train_step == 0)
         if not test.any() or y[train].nunique() < 2:  # one class cannot be fitted

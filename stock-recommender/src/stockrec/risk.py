@@ -59,9 +59,11 @@ def _by_fifth(data: pd.DataFrame, scorer: str) -> pd.DataFrame:
     return out
 
 
-def predict_risk(features, labels, calendar, cfg: Config) -> pd.DataFrame:
-    """Out-of-sample probability of `high_vol`, in the oos schema."""
-    return predict_oos(features, labels, calendar, cfg, "logit", RISK_FEATURES, "high_vol")
+def predict_risk(
+    features, labels, calendar, cfg: Config, saved: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """Out-of-sample probability of `high_vol`, in the oos schema. `saved`: see predict_oos."""
+    return predict_oos(features, labels, calendar, cfg, "logit", RISK_FEATURES, "high_vol", saved)
 
 
 def gate_rows(oos: pd.DataFrame, cfg: Config) -> pd.DataFrame:

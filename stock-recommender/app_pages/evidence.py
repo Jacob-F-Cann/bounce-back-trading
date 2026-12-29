@@ -47,6 +47,11 @@ HELD_BACK = (
 def render(view: View) -> None:
     _verdicts(view)
     st.caption("All results are historical and out of sample. None of them is a promise.")
+    if view.data.scores_saved_on:
+        st.caption(
+            f"The models' scores on past dates were saved on {view.data.scores_saved_on}. "
+            "The verdicts are worked out from them and the current prices."
+        )
     _ranking_history(view)
     _hit_rates(view)
     ai_era.section(view)
