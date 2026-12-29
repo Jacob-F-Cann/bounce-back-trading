@@ -37,6 +37,7 @@ stock-recommender/
     jump.py  one-day-move gate, report and flags
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
+    finbert.py  optional headline tone from a language model
     reasons.py  the reasons text of the recommendations
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
@@ -53,7 +54,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `finbert.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -287,6 +288,10 @@ def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
 def score_headlines(headlines: pd.DataFrame) -> pd.DataFrame        # adds `score`
 def summarise_sentiment(headlines: pd.DataFrame, asof: pd.Timestamp, cfg: Config) -> pd.DataFrame
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int
+
+# finbert.py   (optional packages and model; never downloads; display only)
+def is_installed() -> bool
+def score_titles(titles: list[str]) -> pd.DataFrame     # positive, negative, neutral, tone = positive - negative
 
 # reasons.py
 def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> pd.Series

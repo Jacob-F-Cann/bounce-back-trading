@@ -5,12 +5,12 @@ import streamlit as st
 
 from app_pages import loading
 from app_pages.view import View
-from stockrec import news
+from stockrec import finbert, news
 from ui import charts
 from ui.components import chart, table_of
 
 
-def render(view: View, ticker: str, row: pd.Series) -> None:
+def render(view: View, ticker: str) -> None:
     st.subheader("Headlines")
     if view.data.source == loading.REAL:
         if st.button(f"Fetch headlines for {ticker}", icon=":material/refresh:"):
@@ -21,11 +21,15 @@ def render(view: View, ticker: str, row: pd.Series) -> None:
     if own is None or own.empty:
         st.caption("No headlines loaded.")
         return
-    own = news.score_headlines(own).sort_values("published", ascending=False)
-    _tone_caption(view, row)
+    _tone_caption(view, ticker, own)
+    own = news.score_headlines(own)
+    if finbert.is_installed():
+        own["finbert"] = _finbert_tone(tuple(own["title"]))
+    own = own.sort_values("published", ascending=False)
     left, right = st.columns([1, 2], gap="medium")
     with left:
-        fig = charts.news_tone(own, mode=view.mode, synthetic=view.data.synthetic)
+        drawn = own.assign(score=own["finbert"]) if "finbert" in own else own
+        fig = charts.news_tone(drawn, mode=view.mode, synthetic=view.data.synthetic)
         chart(fig, "tone", f"Headline tone for {ticker}")
     with right:
         _headline_table(own)
@@ -44,11 +48,24 @@ def _fetch(ticker: str) -> None:
         st.warning(f"Headline fetch failed: {exc}")
 
 
-def _tone_caption(view: View, row: pd.Series) -> None:
+@st.cache_data(ttl=loading.KEEP_FOR, show_spinner="FinBERT is reading the headlines...")
+def _finbert_tone(titles: tuple[str, ...]) -> list[float]:
+    return finbert.score_titles(list(titles))["tone"].tolist()
+
+
+def _tone_caption(view: View, ticker: str, own: pd.DataFrame) -> None:
+    """The recent tone by word list, and what the two scores are."""
+    end = view.data.analysis.asof if view.data.synthetic else pd.Timestamp.now(tz="UTC")
+    recent = news.summarise_sentiment(own, end, view.data.cfg).loc[ticker]
     caption = (
-        f"Tone: {row['sentiment_label']}, {row['n_headlines']} recent headlines. "
-        "Display only; it never changes the ranking."
+        f"Tone by word list: {recent['sentiment_label']}, {recent['n_headlines']} recent "
+        "headlines. Display only; it never changes the ranking."
     )
+    if finbert.is_installed():
+        caption += (
+            " The chart shows FinBERT, a language model trained on financial text: -1 is "
+            "negative, +1 positive. It reads wording and does not forecast prices."
+        )
     if view.data.synthetic:
         caption = f"Invented headlines, labelled synthetic. {caption}"
     st.caption(caption)
@@ -57,5 +74,6 @@ def _tone_caption(view: View, row: pd.Series) -> None:
 def _headline_table(headlines: pd.DataFrame) -> None:
     # Feed links are untrusted: only web addresses are shown.
     safe_urls = headlines["url"].where(headlines["url"].str.match(r"(?i)https?://"), None)
-    columns = ["published", "title", "score", "url"]
-    table_of(headlines.assign(url=safe_urls)[columns], hide_index=True)
+    columns = ["published", "title", "finbert", "score", "url"]
+    shown = [column for column in columns if column in headlines]
+    table_of(headlines.assign(url=safe_urls)[shown], hide_index=True)

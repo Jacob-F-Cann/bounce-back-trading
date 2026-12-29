@@ -10,7 +10,7 @@ from streamlit import config
 from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving
-from stockrec import data, earnings, jump, news, recommend, risk, synthetic
+from stockrec import data, earnings, finbert, jump, news, recommend, risk, synthetic
 from ui.theme import TOKENS
 
 APP = str(Path(__file__).parents[1] / "app.py")
@@ -365,6 +365,19 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     assert len(ok(at.run()).get("plotly_chart")) == 3
     at.session_state["page"] = "Screener"
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_headlines_show_finbert_only_if_installed(monkeypatch, fresh, installed):
+    def read(titles):
+        return pd.DataFrame({"tone": [0.5] * len(titles)})
+
+    monkeypatch.setattr(finbert, "is_installed", lambda: installed)
+    monkeypatch.setattr(finbert, "score_titles", read)
+    at = start("Stock")
+    table = next(d.value for d in at.dataframe if "title" in d.value)
+    assert ("finbert" in table) == installed == ("FinBERT" in texts(at))
+    assert "score" in table
 
 
 def test_a_failed_save_does_not_stop_the_page(real, saved):

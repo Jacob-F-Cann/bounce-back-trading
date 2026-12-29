@@ -52,6 +52,7 @@ def _prices_only(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) 
     )
     _price_chart(view, ticker, bars, close)
     _similar_names(view, ticker)
+    headlines.render(view, ticker)
 
 
 def _tested_stock(
@@ -70,7 +71,7 @@ def _tested_stock(
 
     _ranking_charts(view, ticker)
     _similar_names(view, ticker)
-    headlines.render(view, ticker, row)
+    headlines.render(view, ticker)
 
 
 def _ticker_picker(view: View):

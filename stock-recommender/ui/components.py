@@ -48,7 +48,8 @@ COLUMNS = {
     "reasons": st.column_config.TextColumn("Reasons", width="large"),
     "published": st.column_config.DateColumn("Date", format="D MMM", width="small"),
     "title": st.column_config.TextColumn("Headline", width="large"),
-    "score": st.column_config.NumberColumn("Tone", format="%+.2f", width="small"),
+    "score": st.column_config.NumberColumn("Word list", format="%+.2f", width="small"),
+    "finbert": st.column_config.NumberColumn("FinBERT", format="%+.2f", width="small"),
     "url": st.column_config.LinkColumn("Link", display_text="open", width="small"),
     **PERCENT_COLUMNS,
 }

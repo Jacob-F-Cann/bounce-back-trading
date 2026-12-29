@@ -112,6 +112,17 @@ export SEC_USER_AGENT="your name and contact"
 .venv/bin/stockrec recommend        # ranks names; also fetches news into data/headlines.csv
 ```
 
+## FinBERT headline tone (optional)
+
+[FinBERT](https://huggingface.co/ProsusAI/finbert) is a language model trained on financial text. The Stock page shows its reading of each headline, from -1 (negative) to +1 (positive), beside the simpler word-list score. It is about 600 MB with PyTorch, so it is not a dependency and the public site does not use it:
+
+```
+uv pip install torch transformers
+.venv/bin/hf download ProsusAI/finbert config.json tokenizer_config.json special_tokens_map.json vocab.txt model.safetensors --revision 0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031
+```
+
+It judges the wording of a headline, which may be about another company. It does not predict prices, and it never changes a rank or a model. Testing whether it could needs months of dated headlines, which `stockrec snapshot-news` collects in `data/headlines.csv` each time it runs. Its licence is non-commercial (CC BY-NC-SA 4.0).
+
 ## Query the saved data
 
 When you open the app on your own computer and load real prices, it saves to two SQLite files. The demo is never saved. Neither is anything on the public site, where it would record visitors' choices.
@@ -178,6 +189,7 @@ The app is live at https://bounce-back-trading.streamlit.app. To set up another 
 
 What to expect:
 
+- After a push, reboot the app from its menu at share.streamlit.io. Until then the host can mix new and old code and show an error.
 - Visitors start on the demo data, which needs no downloads.
 - "Real prices" downloads from Yahoo and tests every model, then loads the watchlist. Memory peaked at 2.2 GB on a Mac; the host's documented limit is about 2.7 GB, so several visitors at once may restart the app.
 - `data/` is not in git, so the 5% day model shows "Not tested" on real prices until someone uses "Get earnings dates" (about 6 minutes).
@@ -222,6 +234,7 @@ universe.txt + watchlist.txt
 - `jump.py`: jump warning model, rivals, gate, report and flags.
 - `diagnostics.py`: ROC, precision-recall and calibration tables from finished tests.
 - `news.py`: headline fetch, VADER scoring, snapshots (display only).
+- `finbert.py`: optional FinBERT tone (display only).
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.
 - `views.py`: look-back calculations for display.
@@ -268,7 +281,7 @@ Nothing was designed on fake data, so the synthetic jump runs count every test d
 
 ## Ideas for later
 
-An ensemble score (`docs/ENSEMBLE_PLAN.md`), FinBERT sentiment, point-in-time fundamentals and universe membership, sentiment as a feature once enough snapshots exist, and a new volatility design tested on new data.
+An ensemble score (`docs/ENSEMBLE_PLAN.md`), point-in-time fundamentals and universe membership, sentiment as a feature once enough snapshots exist, and a new volatility design tested on new data.
 
 ## Disclaimer
 
