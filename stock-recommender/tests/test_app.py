@@ -285,6 +285,20 @@ def test_bad_earnings_file(monkeypatch, real):
     assert "needs earnings dates" in texts(start("Stock", "Real prices"))
 
 
+@pytest.mark.parametrize("age, offered", [(5, False), (45, True), (None, True)])
+def test_earnings_update_is_offered_by_the_newest_filing(monkeypatch, fresh, age, offered):
+    days = [] if age is None else [pd.Timestamp.now().normalize() - pd.Timedelta(days=age)]
+    filed = pd.DataFrame({"ticker": ["AAPL"] * len(days), "date": pd.to_datetime(days)})
+    monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
+    assert loading.earnings_need_update() == offered
+
+
+def test_the_filing_dates_in_the_repository_cover_the_universe():
+    filed = earnings.read_earnings(loading.EARNINGS_FILE)
+    missing = set(data.read_tickers(loading.ROOT / "universe.txt")) - set(filed["ticker"])
+    assert len(missing) <= 5, f"no filing dates for {sorted(missing)}: run stockrec update-earnings"
+
+
 def test_news_failure_and_unsafe_link(monkeypatch, real):
     def fail(*args, **kwargs):
         raise OSError("offline")

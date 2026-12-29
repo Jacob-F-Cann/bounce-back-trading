@@ -25,7 +25,7 @@ def _table(rows) -> pd.DataFrame:
     return out.drop_duplicates().sort_values(["ticker", "date"], ignore_index=True)
 
 
-def read_earnings(path: str | Path = "data/earnings.csv") -> pd.DataFrame:
+def read_earnings(path: str | Path = "earnings.csv") -> pd.DataFrame:
     """Filing dates (ticker, date); empty if there is no file."""
     if not Path(path).exists():
         return _table([])
@@ -66,7 +66,7 @@ def _filing_dates(cik: int, start: str) -> list[str]:
 
 
 def update_earnings(
-    tickers: list[str], ciks_path: str | Path = "ciks.csv", path: str | Path = "data/earnings.csv"
+    tickers: list[str], ciks_path: str | Path = "ciks.csv", path: str | Path = "earnings.csv"
 ) -> pd.DataFrame:
     """Save the dates of 8-K item 2.02 filings. A ticker that fails keeps its old rows."""
     ciks = dict(pd.read_csv(ciks_path)[["ticker", "cik"]].itertuples(index=False))

@@ -1,6 +1,5 @@
 """Cached loading of prices, analysis and rankings for the demo and real sources."""
 
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,10 +17,10 @@ REFRESH_AGE_HOURS = 12
 KEEP_FOR = "12h"  # testing the models on real prices is slow
 # Full paths, because a host may start the app from the repository root.
 PRICE_CACHE = ROOT / "data" / "cache"
-EARNINGS_FILE = ROOT / "data" / "earnings.csv"
+EARNINGS_FILE = ROOT / "earnings.csv"  # in git, because fetching it takes minutes
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
 PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
-EARNINGS_AGE_DAYS = 30  # offer an update after this long
+EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 
 CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
 
@@ -137,16 +136,28 @@ def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[s
     return tuple(name for name in watchlist if name not in {*tickers, Config().benchmark})
 
 
+@st.cache_data(ttl=KEEP_FOR, show_spinner=False)
+def newest_filing() -> pd.Timestamp:
+    """The last filing date in the file; NaT if there is none or the file cannot be read."""
+    try:
+        return earnings.read_earnings(EARNINGS_FILE)["date"].max()
+    except ValueError:  # analyse reports what is wrong with the file
+        return pd.NaT
+
+
 def earnings_need_update() -> bool:
-    """True if there is no file of filing dates, or it is over a month old."""
-    if not EARNINGS_FILE.exists():
-        return True
-    return time.time() - EARNINGS_FILE.stat().st_mtime > EARNINGS_AGE_DAYS * 86400
+    """True without filing dates, or if the newest is over a month old.
+
+    The file's own time says nothing: on a host it is the time of the last restart.
+    """
+    newest = newest_filing()
+    return pd.isna(newest) or (pd.Timestamp.now() - newest).days > EARNINGS_AGE_DAYS
 
 
 def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
     """Download filing dates from the SEC and drop the results that used the old ones."""
     earnings.update_earnings(list(tickers), ROOT / "ciks.csv", EARNINGS_FILE)
+    newest_filing.clear()
     analyse.clear(source, tickers)
     ranked.clear()
 

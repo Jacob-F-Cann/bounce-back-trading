@@ -20,3 +20,4 @@ artifacts/
 
 # Needed by the app; the parent repository ignores CSV files
 !ciks.csv
+!earnings.csv
