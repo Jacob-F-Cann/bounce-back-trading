@@ -16,6 +16,11 @@ class Fold(NamedTuple):
     test_dates: pd.DatetimeIndex
 
 
+def rows_on[Table: (pd.DataFrame, pd.Series)](table: Table, dates: pd.DatetimeIndex) -> Table:
+    """The rows of a (date, ticker) table on `dates`."""
+    return table[table.index.get_level_values("date").isin(dates)]
+
+
 def rank_features(features: pd.DataFrame, columns: list[str] = FEATURES) -> pd.DataFrame:
     """Per-date percentile rank minus 0.5 of `columns`, for rows with no NaN."""
     complete = features[columns].dropna()
@@ -107,12 +112,14 @@ def predict_oos(
     target: str = "beat",
 ) -> pd.DataFrame:
     """Out-of-sample `prob` and `fold` for every complete row on the test dates."""
-    X = rank_features(features, columns)
+    folds = walk_forward_splits(calendar, cfg)
+    used = calendar[:0].append([dates for fold in folds for dates in fold])
+    X = rank_features(rows_on(features, used), columns)  # ranks never depend on other dates
     y = labels[target].reindex(X.index)
     parts = []
-    for number, fold in enumerate(walk_forward_splits(calendar, cfg)):
-        test = X[X.index.get_level_values("date").isin(fold.test_dates)]
-        trained = y[X.index.get_level_values("date").isin(fold.train_dates)]
+    for number, fold in enumerate(folds):
+        test = rows_on(X, fold.test_dates)
+        trained = rows_on(y, fold.train_dates)
         if test.empty or trained.nunique() < 2:  # one class cannot be fitted
             continue
         model = _fit(X, y, fold.train_dates, model_name)
@@ -134,7 +141,7 @@ def training_rows(
 ) -> pd.DataFrame:
     """Ranked inputs on the dates that train today's model."""
     dates = final_train_dates(calendar, horizon or cfg.horizon, cfg)
-    return rank_features(features[features.index.get_level_values("date").isin(dates)], columns)
+    return rank_features(rows_on(features, dates), columns)
 
 
 def fit_final(

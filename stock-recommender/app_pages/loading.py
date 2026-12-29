@@ -15,7 +15,7 @@ DEMO = "Demo data"
 REAL = "Real prices"
 HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
-KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+KEEP_FOR = "12h"  # testing the models on real prices is slow
 # Full paths, because a host may start the app from the repository root.
 PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "data" / "earnings.csv"
@@ -87,7 +87,9 @@ def load_extra(names, _max_age=float("inf")):
     return prices[prices.index.get_level_values("ticker").isin(names)]
 
 
-@st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
+@st.cache_data(
+    ttl=KEEP_FOR, show_spinner="Testing the models. Real prices can take several minutes..."
+)
 def analyse(source, tickers):
     """(analysis, filing dates, problem with the earnings file)."""
     prices = load(source, tickers)
