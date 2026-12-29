@@ -161,6 +161,15 @@ def _split_eras(oos: pd.DataFrame, cfg: Config) -> pd.DataFrame | None:
     return None if recent.empty else recent
 
 
+class Monthly(NamedTuple):
+    """The two one-month models, with the last date's features and screen."""
+
+    returns: Assessment
+    risk: Assessment
+    features: pd.DataFrame
+    screen: pd.DataFrame
+
+
 def _assess_returns(features, labels, screen, calendar, cfg: Config, saved) -> Assessment:
     """The return gate, and today's chance of beating the benchmark if the model is in use."""
     oos = predict_oos(features, labels, calendar, cfg, "logit", saved=saved)
@@ -213,6 +222,18 @@ def _assess_jumps(
     return Assessment(report, recent, today, explanation), froth
 
 
+def _assess_monthly(prices, calendar, cfg: Config, saved: dict) -> Monthly:
+    """Both one-month models. Their large tables are freed before the jump model needs its own."""
+    features = compute_features(prices, cfg.benchmark)
+    labels = make_labels(prices, cfg.benchmark, cfg.horizon)
+    screen = apply_screen(features, cfg)
+    returns = _assess_returns(features, labels, screen, calendar, cfg, saved.get("report"))
+    risk = _assess_risk(features, labels, calendar, cfg, saved.get("risk"))
+    # Copies, because a view of one date would keep the whole table in memory.
+    today = [table.xs(calendar[-1], level="date").copy() for table in (features, screen)]
+    return Monthly(returns, risk, *today)
+
+
 def score_past(
     prices: pd.DataFrame, cfg: Config, earnings: pd.DataFrame
 ) -> dict[str, pd.DataFrame]:
@@ -242,14 +263,9 @@ def analyse(
     With `past`, the tests before the AI era use its scores instead of refitting their models.
     """
     saved = past.tables if past else {}
-    features = compute_features(prices, cfg.benchmark)
-    labels = make_labels(prices, cfg.benchmark, cfg.horizon)
-    screen = apply_screen(features, cfg)
     calendar = get_calendar(prices, cfg.benchmark)
-    asof = calendar[-1]
-
-    returns = _assess_returns(features, labels, screen, calendar, cfg, saved.get("report"))
-    risk = _assess_risk(features, labels, calendar, cfg, saved.get("risk"))
+    monthly = _assess_monthly(prices, calendar, cfg, saved)
+    returns, risk = monthly.returns, monthly.risk
     jump, froth = None, None
     if earnings is not None and len(earnings):
         jump, froth = _assess_jumps(prices, earnings, calendar, cfg, saved.get("jump"))
@@ -257,11 +273,11 @@ def analyse(
     assessed = {"report": returns, "risk": risk} | ({"jump": jump} if jump else {})
     return Analysis(
         source=source,
-        asof=asof,
+        asof=calendar[-1],
         report=returns.report,
         risk=risk.report,
-        features=features.xs(asof, level="date"),
-        screen=screen.xs(asof, level="date"),
+        features=monthly.features,
+        screen=monthly.screen,
         today_risk=risk.today,
         prob=returns.today,
         contributions=None if returns.today is None else returns.explanation.today.values,

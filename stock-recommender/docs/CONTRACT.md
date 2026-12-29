@@ -7,6 +7,7 @@ stock-recommender/
   pyproject.toml  uv.lock  README.md  CLAUDE.md  .gitignore
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
+  earnings.csv                        ticker,date of results filings, written by update-earnings
   past_scores/                        scores.parquet and about.json, written by save-scores
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
@@ -257,8 +258,8 @@ def current_risk(features, calendar, cfg, model) -> pd.DataFrame   # model None:
     # fifth = ceil(per-date pct rank x 5 - 1e-9), from the score used for the flags
 
 # earnings.py
-def read_earnings(path="data/earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
-def update_earnings(tickers, ciks_path="ciks.csv", path="data/earnings.csv") -> pd.DataFrame
+def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
+def update_earnings(tickers, ciks_path="ciks.csv", path="earnings.csv") -> pd.DataFrame
 def earnings_features(prices, earnings, benchmark, horizon) -> pd.DataFrame  # (date, ticker): due5, esize, since
 def upcoming(earnings, calendar, days=14) -> pd.DataFrame        # ticker, date, estimated (always True)
 
@@ -383,7 +384,7 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 - `--from` drops earlier test dates only. Training still starts at the first date.
 - `--era ai` scores the AI-era dates instead of those that count, and says it is a caution.
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
-- Real `--target jump` needs `data/earnings.csv`; `recommend` shows the jump flag only if it exists.
+- Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
 
 ## Risk classifier
 
@@ -404,7 +405,7 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 
 **Question** (test plan: `docs/JUMP_TEST.md`): will a stock move more than 5%, either way, in one day at the closes t+2 to t+6?
 
-**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `data/earnings.csv` (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
+**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `earnings.csv`, which is in git (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
 
 | earnings column | definition at t (positions in the calendar; a filing counts from the first trading day on or after it) |
 |---|---|

@@ -155,8 +155,7 @@ def real_files(monkeypatch, tmp_path):
     monkeypatch.setattr(data, "load_prices", lambda tickers, cfg: renamed)
     (tmp_path / "universe.txt").write_text("SYN_001\n")
     (tmp_path / "watchlist.txt").write_text("SYN_002\n")
-    (tmp_path / "data").mkdir()
-    synthetic.make_earnings(prices).to_csv(tmp_path / "data" / "earnings.csv", index=False)
+    synthetic.make_earnings(prices).to_csv(tmp_path / "earnings.csv", index=False)
 
 
 def test_real_jump_target_is_logged(every_date_counts, monkeypatch, capsys, tmp_path):
@@ -174,7 +173,7 @@ def test_real_recommend_shows_the_jump_flag(every_date_counts, monkeypatch, caps
     assert main(["recommend", "--no-news"]) == 0
     out = capsys.readouterr().out
     assert "jump_flag" in out and "come from the jump model" in out
-    (tmp_path / "data" / "earnings.csv").unlink()
+    (tmp_path / "earnings.csv").unlink()
     assert main(["recommend", "--no-news"]) == 0
     assert "jump" not in capsys.readouterr().out.lower()
 
@@ -192,7 +191,7 @@ def test_ai_era_check_uses_only_ai_era_dates(monkeypatch, capsys, tmp_path):
 @pytest.mark.parametrize("content", [None, "ticker,when\nA,2024-01-01\n"])
 def test_jump_target_needs_earnings(content, monkeypatch, capsys, tmp_path):
     real_files(monkeypatch, tmp_path)
-    path = tmp_path / "data" / "earnings.csv"
+    path = tmp_path / "earnings.csv"
     path.unlink() if content is None else path.write_text(content)
     assert main(["evaluate", "--target", "jump"]) == 1
     err = capsys.readouterr().err
