@@ -1,0 +1,189 @@
+"""Cached loading of prices, analysis and rankings for the demo and real sources."""
+
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from stockrec import data, earnings, recommend, synthetic, views
+from stockrec.config import Config
+
+ROOT = Path(__file__).parents[1]
+DEMO = "Demo data"
+REAL = "Real prices"
+HISTORY_FROM = Config.start  # the earliest date the app shows
+REFRESH_AGE_HOURS = 12
+KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+# Full paths, because a host may start the app from the repository root.
+PRICE_CACHE = ROOT / "data" / "cache"
+EARNINGS_FILE = ROOT / "data" / "earnings.csv"
+HEADLINES_FILE = ROOT / "data" / "headlines.csv"
+EARNINGS_AGE_DAYS = 30  # offer an update after this long
+
+CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
+
+
+@dataclass(frozen=True)
+class Dataset:
+    """Everything loaded for one source, before the viewer's watchlist is applied."""
+
+    source: str  # DEMO or REAL
+    tickers: tuple[str, ...]  # names requested from the loaders; empty for the demo
+    prices: pd.DataFrame  # daily OHLCV indexed by (date, ticker)
+    analysis: recommend.Analysis  # fitted models, features and the last price date
+    close: pd.DataFrame  # close as dates x tickers, including the benchmark
+    earnings: pd.DataFrame | None  # filing dates; None if the file was rejected
+    earnings_problem: str | None  # why the earnings file was ignored
+    stocks: list[str]  # loaded stock tickers, sorted
+    default_watchlist: list[str]  # the watchlist a new session starts with
+    # Saved watchlist names outside the universe: shown, but never part of a model or ranking.
+    extra_prices: pd.DataFrame  # like `prices`
+    extra_close: pd.DataFrame  # like `close`, on the benchmark's dates
+
+    @property
+    def synthetic(self) -> bool:
+        return self.source == DEMO
+
+    @property
+    def cfg(self) -> Config:
+        return CONFIGS[self.source]
+
+    @property
+    def benchmark(self) -> str:
+        return self.cfg.benchmark
+
+    @property
+    def all_close(self) -> pd.DataFrame:
+        """Closes of every loaded name."""
+        return self.close.join(self.extra_close)
+
+    def bars(self, ticker: str) -> pd.DataFrame:
+        """One name's daily prices, by date."""
+        prices = self.extra_prices if ticker in self.extra_close else self.prices
+        return prices.xs(ticker, level="ticker").sort_index()
+
+    def closest(self, ticker: str, n: int) -> pd.Series:
+        """The `n` universe stocks that have moved most like any loaded name."""
+        close = self.close
+        if ticker in self.extra_close:
+            close = close.join(self.extra_close[ticker])
+        return views.closest(close, ticker, self.benchmark, n=n)
+
+
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Loading prices...")
+def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetch missing ones
+    if source == DEMO:
+        return synthetic.make_prices("jump")
+    return data.load_prices(list(tickers), Config(), PRICE_CACHE, max_age_hours=_max_age)
+
+
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Loading your watchlist...")
+def load_extra(names, _max_age=float("inf")):
+    """Prices of watchlist names outside the universe, without the benchmark."""
+    cfg = Config()
+    prices = data.load_prices(list(names), cfg, PRICE_CACHE, max_age_hours=_max_age)
+    return prices[prices.index.get_level_values("ticker").isin(names)]
+
+
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
+def analyse(source, tickers):
+    """(analysis, filing dates, problem with the earnings file)."""
+    prices = load(source, tickers)
+    filed, problem = None, None
+    try:
+        if source == DEMO:
+            filed = synthetic.make_earnings(prices)
+        else:
+            filed = earnings.read_earnings(EARNINGS_FILE)
+    except ValueError as exc:
+        problem = f"Earnings file ignored: {exc}"
+    kind = "synthetic" if source == DEMO else "yfinance"
+    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed)
+    return analysis, filed, problem
+
+
+@st.cache_data(ttl=KEEP_FOR)
+def closes(source, tickers):
+    return views.close_table(load(source, tickers), CONFIGS[source].benchmark)
+
+
+@st.cache_data(ttl=KEEP_FOR, show_spinner=False)
+def ranked(source, tickers, watchlist, headlines):
+    """Today's recommendations. A new watchlist re-ranks without refitting any model."""
+    prices = load(source, tickers)
+    analysis = analyse(source, tickers)[0]
+    return recommend.recommend(analysis, prices, list(watchlist), CONFIGS[source], headlines)
+
+
+def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:
+    """Drop the cached results for these names and fetch prices that have gone stale."""
+    for cached in (load, analyse, closes):
+        cached.clear(source, tickers)
+    ranked.clear()
+    load(source, tickers, _max_age=REFRESH_AGE_HOURS)
+    load_extra.clear()
+    load_extra(_outside_universe(watchlist, tickers), _max_age=REFRESH_AGE_HOURS)
+
+
+def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[str, ...]:
+    """Watchlist names to load separately. The benchmark is always loaded with the universe."""
+    return tuple(name for name in watchlist if name not in {*tickers, Config().benchmark})
+
+
+def earnings_need_update() -> bool:
+    """True if there is no file of filing dates, or it is over a month old."""
+    if not EARNINGS_FILE.exists():
+        return True
+    return time.time() - EARNINGS_FILE.stat().st_mtime > EARNINGS_AGE_DAYS * 86400
+
+
+def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
+    """Download filing dates from the SEC and drop the results that used the old ones."""
+    earnings.update_earnings(list(tickers), ROOT / "ciks.csv", EARNINGS_FILE)
+    analyse.clear(source, tickers)
+    ranked.clear()
+
+
+def read_ticker_lists(source: str) -> tuple[list[str], tuple[str, ...]]:
+    """(saved watchlist, universe that the models use). Both are empty for the demo."""
+    if source == DEMO:
+        return [], ()
+    saved = ROOT / "watchlist.txt"
+    watchlist = data.read_tickers(saved) if saved.exists() else []
+    universe = data.read_tickers(ROOT / "universe.txt")
+    return watchlist, tuple(universe)
+
+
+def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> Dataset:
+    prices = load(source, tickers)
+    analysis, filed, problem = analyse(source, tickers)
+    close = closes(source, tickers)
+    stocks = sorted(analysis.features.index)
+    if source == DEMO:
+        watchlist = stocks[:3]
+        extra = prices.iloc[:0]
+    else:
+        extra = load_extra(_outside_universe(watchlist, tickers))
+    return Dataset(
+        source=source,
+        tickers=tickers,
+        prices=prices,
+        analysis=analysis,
+        close=close,
+        earnings=filed,
+        earnings_problem=problem,
+        stocks=stocks,
+        default_watchlist=watchlist,
+        extra_prices=extra,
+        extra_close=views.close_on(extra, close.index),
+    )
+
+
+def read_ai_group(source: str, stocks: list[str]) -> list[str]:
+    """The names compared as the "AI group"; an example group for the demo."""
+    if source == DEMO:
+        return stocks[:12]
+    listed = ROOT / "ai_group.txt"
+    return data.read_tickers(listed) if listed.exists() else []

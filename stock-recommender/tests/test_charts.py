@@ -1,0 +1,202 @@
+import re
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from stockrec import diagnostics, views
+from stockrec.synthetic import BENCHMARK, make_prices
+from ui import charts
+from ui.theme import TOKENS
+
+PRICES = make_prices("noise", n_tickers=26, n_days=400)
+CLOSE = views.close_table(PRICES, BENCHMARK)
+STOCKS = [c for c in CLOSE.columns if c != BENCHMARK]
+INDEX = pd.Index(STOCKS, name="ticker")
+TABLE = pd.DataFrame(
+    {
+        "group": ["AI group" if i < 8 else "Rest" for i in range(len(STOCKS))],
+        "ret": np.linspace(-0.4, 0.6, len(STOCKS)),
+        "size": np.linspace(1e7, 9e8, len(STOCKS)),
+        "vol_63": np.linspace(0.2, 0.9, len(STOCKS)),
+        "mom_12_1": np.linspace(-0.5, 1.5, len(STOCKS)),
+        "dollar_vol_21": np.linspace(1e7, 9e8, len(STOCKS)),
+        "warnings": ["high volatility" if i % 7 == 0 else "" for i in range(len(STOCKS))],
+        "in_watchlist": [i < 2 for i in range(len(STOCKS))],
+    },
+    index=INDEX,
+)
+BARS = PRICES.xs("SYN_001", level="ticker")
+AVERAGES = pd.DataFrame({f"SMA {n}": BARS["close"].rolling(n).mean() for n in (20, 50, 200)})
+BARS = BARS.assign(drawdown=views.drawdown(BARS["close"]))
+CONE = views.spread_cone(BARS["close"])
+EARNINGS = pd.DataFrame(
+    {
+        "date": [BARS.index[-100], BARS.index[-1] + pd.Timedelta(days=7), pd.Timestamp("1999-1-1")],
+        "estimated": [False, True, False],
+    }
+)
+FIFTHS = pd.DataFrame(
+    {"n": [9] * 5, "high_vol": [0.1] * 5, "dropped": [0.02, 0.05, np.nan, 0.2, 0.3]},
+    index=pd.Index(range(1, 6), name="fifth"),
+)
+BY_DATE = pd.DataFrame(
+    {
+        f"ic_{n}": np.sin(np.arange(30) + i) / 10
+        for i, n in enumerate(["model", "momentum", "screen"])
+    },
+    index=BARS.index[::10][:30],
+)
+NEWS = pd.DataFrame(
+    {
+        "published": pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"], utc=True),
+        "title": ["<b>& up", "down " * 40, "flat"],
+        "score": [0.5, -0.5, 0.0],
+    }
+)
+RATES = pd.Series({"Model": 0.4, "3-month volatility": 0.35, "1-year volatility": 0.3})
+FINGERPRINT = pd.Series({"ret_21": 80.0, "rsi_14": 10.0, "new_feature": 50.0})
+CORR = views.cluster_corr(CLOSE, STOCKS[:12], BENCHMARK)
+SCORED = pd.DataFrame(
+    {"model": np.tile(np.linspace(0, 1, 100), 5), "rule": np.tile(np.linspace(1, 0, 100), 5)},
+    index=pd.MultiIndex.from_product([BARS.index[:5], range(100)], names=["date", "ticker"]),
+)
+SCORED["hit"] = (np.arange(500) % 100 > 60).astype(float)
+SWEEP = diagnostics.threshold_sweep(SCORED, "hit", ["model", "rule"])
+SCORER_LABELS = {"model": "Model", "rule": "Rule"}
+SHAP = pd.DataFrame({"a": np.linspace(-1, 1, 26), "b": 0.0}, index=INDEX)
+SHAP_RANKS = SHAP / 2
+SHAP_NAMES = {"a": "First", "b": "Second"}
+
+BUILDERS = {
+    "roc": (lambda d, **k: charts.roc(d, SCORER_LABELS, **k), SWEEP),
+    "precision_recall": (
+        lambda d, **k: charts.precision_recall(d, 0.4, SCORER_LABELS, **k),
+        SWEEP,
+    ),
+    "calibration": (charts.calibration, diagnostics.calibration(SCORED["model"], SCORED["hit"])),
+    "shap_beeswarm": (
+        lambda d, **k: charts.shap_beeswarm(d, SHAP_RANKS, SHAP_NAMES, "One dot.", **k),
+        SHAP,
+    ),
+    "shap_scatter": (
+        lambda d, **k: charts.shap_scatter(
+            d["a"], SHAP_RANKS["a"], SHAP_RANKS["b"], "first", "second", **k
+        ),
+        SHAP,
+    ),
+    "shap_waterfall": (
+        lambda d, **k: charts.shap_waterfall(d, "AAA: model", **k),
+        views.probability_steps(-1.0, pd.Series({"a": 0.5, "b": -0.2})),
+    ),
+    "treemap": (lambda d, **k: charts.treemap(d, "1-month", **k), TABLE),
+    "price": (lambda d, **k: charts.price(d, AVERAGES, CONE, EARNINGS, **k), BARS),
+    "weekly": (lambda d, **k: charts.price(d, AVERAGES, CONE, weekly=True, **k), BARS),
+    "lines": (
+        lambda d, **k: charts.lines(d, "T", "s", BENCHMARK, **k),
+        CLOSE[[*STOCKS[:4], BENCHMARK]],
+    ),
+    "scatter": (charts.scatter, TABLE),
+    "fingerprint": (charts.fingerprint, FINGERPRINT),
+    "heatmap": (charts.heatmap, CORR),
+    "risk_fifths": (lambda d, **k: charts.risk_fifths(d, 4, **k), FIFTHS),
+    "ic_history": (charts.ic_history, BY_DATE),
+    "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
+    "news_tone": (charts.news_tone, NEWS),
+    "daily_moves": (
+        charts.daily_moves,
+        pd.DataFrame({"change": [0.05, -0.01], "times_usual": [2.5, -0.4]}, ["AAA", "BBB"]),
+    ),
+}
+
+
+def font_sizes(node, key=""):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "size" and "font" in key:
+                yield from np.atleast_1d(v)
+            yield from font_sizes(v, k)
+    elif isinstance(node, list | tuple):
+        for v in node:
+            yield from font_sizes(v, key)
+
+
+def stamps(fig):
+    return sum(a.text == "SYNTHETIC DATA" for a in fig.layout.annotations)
+
+
+@pytest.mark.parametrize("mode", TOKENS)
+@pytest.mark.parametrize("name", BUILDERS)
+def test_builder(name, mode):
+    build, data = BUILDERS[name]
+    before = data.copy()
+    fig = build(data, mode=mode, synthetic=True)
+    assert min(font_sizes(fig.to_dict())) >= 12
+    assert stamps(fig) == 1 and stamps(build(data, mode=mode)) == 0
+    assert len(fig.data) > 0 and not any(t.type.endswith("gl") for t in fig.data)
+    assert before.equals(data)
+
+
+@pytest.mark.parametrize("name", BUILDERS)
+def test_empty_and_all_nan(name):
+    build, data = BUILDERS[name]
+    blank = data.iloc[0:0]
+    if name == "news_tone":
+        nans = data.assign(score=np.nan)
+    elif name == "treemap":
+        nans = data.assign(ret=np.nan)
+    elif name == "scatter":
+        nans = data.assign(vol_63=np.nan)
+    else:
+        nans = data * np.nan
+    for case in (blank, nans):
+        fig = build(case, synthetic=True)
+        assert not fig.data and stamps(fig) == 1 and len(fig.layout.annotations) == 2
+
+
+def test_untrusted_titles_are_escaped_and_wrapped():
+    fig = charts.news_tone(NEWS)
+    notes = [n for t in fig.data if t.hovertext for n in t.hovertext]
+    assert "&lt;b&gt;&amp; up" in notes
+    assert any("<br>" in n for n in notes) and not any("<b>" in n for n in notes)
+    assert (
+        "&lt;b&gt;&amp;"
+        in charts.lines(CLOSE[STOCKS[:1]], "<b>&", "s").layout.template.layout.title.text
+    )
+
+
+def test_limits():
+    with pytest.raises(ValueError):
+        charts.lines(CLOSE[STOCKS[:5]], "T", "s")
+    with pytest.raises(ValueError):
+        charts.heatmap(pd.DataFrame(np.eye(25)))
+
+
+def luminance(colour):
+    parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_treemap_ink_contrast_and_missing_values(mode):
+    table = TABLE.copy()
+    table.iloc[0, table.columns.get_loc("ret")] = np.nan
+    table.iloc[1, table.columns.get_loc("size")] = 0
+    tree = charts.treemap(table, "1-month", mode=mode).data[0]
+    for fill, ink in zip(tree.marker.colors, tree.textfont.color, strict=True):
+        light, dark = sorted([luminance(fill), luminance(ink)], reverse=True)
+        assert (light + 0.05) / (dark + 0.05) >= 4.5
+    assert STOCKS[0] in tree.ids and STOCKS[1] not in tree.ids
+    assert tree.customdata[list(tree.ids).index(STOCKS[0])][0] == "no data"
+
+
+def test_price_panes_cone_and_earnings():
+    fig = charts.price(BARS, AVERAGES, CONE, EARNINGS)
+    assert {t.yaxis or "y" for t in fig.data} == {"y", "y2", "y3"}
+    days = fig.layout.xaxis.categoryarray
+    assert len(days) == len(BARS) + 21 and all(re.fullmatch(r"\d{4}-\d\d-\d\d", d) for d in days)
+    marks = next(t for t in fig.data if t.name == "Earnings")
+    assert len(marks.x) == 2 and list(marks.marker.symbol) == ["triangle-up", "triangle-up-open"]
+    weekly = charts.price(views.weekly_bars(BARS).assign(drawdown=0.0), AVERAGES, CONE, weekly=True)
+    assert len(weekly.layout.xaxis.categoryarray) == len(views.weekly_bars(BARS)) + 5
