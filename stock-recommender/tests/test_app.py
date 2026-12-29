@@ -1,0 +1,216 @@
+import socket
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from stockrec import data, earnings, news, recommend, synthetic
+
+APP = str(Path(__file__).parents[1] / "app.py")
+PAGES = ["Market", "Screener", "Stock", "Compare", "Evidence"]
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the app tried to use the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture
+def fresh():
+    """For tests that change what is loaded: cached results must not leak in or out."""
+    st.cache_data.clear()
+    yield
+    st.cache_data.clear()
+
+
+@pytest.fixture
+def real(monkeypatch, fresh):
+    """The real-price path with fake loaders. Returns what analyse was given."""
+    prices = synthetic.make_prices("jump", n_tickers=15)
+    names = {"SYN_MKT": "SPY", "SYN_001": "AAPL", "SYN_002": "MSFT", "SYN_003": "COST"}
+    prices = prices.rename(index=names, level="ticker").sort_index()
+    filed = synthetic.make_earnings(prices.rename(index={"SPY": "SYN_MKT"}, level="ticker"))
+    seen, analyse = {}, recommend.analyse
+
+    def spy(loaded, cfg, source, earnings=None):
+        seen.update(first=loaded.index.get_level_values("date").min(), source=source)
+        return analyse(loaded, cfg, source, earnings)
+
+    monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
+    monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
+    monkeypatch.setattr(recommend, "analyse", spy)
+    monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
+    return seen
+
+
+def start(page="Market", source=None):
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.session_state["page"] = page
+    if source:
+        at.session_state["source"] = source
+    return ok(at.run())
+
+
+def ok(at):
+    assert not at.exception, at.exception
+    assert not at.error, [e.value for e in at.error]
+    return at
+
+
+def texts(at):
+    kinds = (at.markdown, at.caption, at.warning, at.info, at.subheader)
+    return " ".join(str(e.value) for kind in kinds for e in kind)
+
+
+def test_first_load():
+    at = ok(AppTest.from_file(APP, default_timeout=90).run())
+    assert "SYNTHETIC DATA" in at.warning[0].value
+    assert len(at.get("plotly_chart")) >= 2
+    assert {"Rising", "Frothy", "With a warning"} <= {m.label for m in at.metric}
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page(page):
+    at = start(page)
+    assert "SYNTHETIC DATA" in at.warning[0].value
+    assert at.get("plotly_chart")
+
+
+def test_evidence_has_three_verdicts():
+    said = texts(start("Evidence"))
+    for words in ("Returns", "Volatility", "5% days", "not flagged", "consistent but small"):
+        assert words in said
+
+
+def test_watchlist_reranks_without_refitting(monkeypatch):
+    at = start("Screener")
+    monkeypatch.setattr(recommend, "analyse", lambda *a, **k: pytest.fail("models refitted"))
+    before = at.dataframe[0].value
+    at.sidebar.multiselect[0].set_value(["SYN_020"])
+    after = ok(at.run()).dataframe[0].value
+    assert list(before["ticker"]) != list(after["ticker"])
+    at.sidebar.multiselect[0].set_value(["SYN_020", "NOPE"])
+    assert "NOPE: not in the loaded data" in texts(ok(at.run()))
+
+
+def test_page_and_ticker_round_trip():
+    at = start("Stock")
+    at.selectbox(key="ticker").set_value("SYN_009")
+    ok(at.run())
+    for page in ("Market", "Stock"):
+        at.session_state["page"] = page
+        ok(at.run())
+    assert at.selectbox(key="ticker").value == "SYN_009"
+
+
+def test_open_from_market_tile():
+    at = start()
+    at.button(key="open_SYN_002").click()
+    ok(at.run())
+    assert at.session_state["page"] == "Stock"
+    assert at.selectbox(key="ticker").value == "SYN_002"
+
+
+def flags(monkeypatch, value):
+    real_recommend = recommend.recommend
+
+    def forced(*args, **kwargs):
+        table = real_recommend(*args, **kwargs)
+        table.loc["SYN_001", ["risk_flag", "jump_flag"]] = value
+        return table
+
+    monkeypatch.setattr(recommend, "recommend", forced)
+
+
+@pytest.mark.parametrize(
+    "value, words",
+    [
+        (True, ["High volatility.", "5% day likely next week.", "says nothing about direction"]),
+        (False, ["This does not mean low risk."]),
+        (pd.NA, ["Not enough history to check."]),
+    ],
+)
+def test_warnings(monkeypatch, fresh, value, words):
+    flags(monkeypatch, value)
+    said = texts(start("Stock"))
+    for word in words:
+        assert word in said
+    assert ("From " in said) == (value is True)
+
+
+def test_frothy_filter_and_no_match():
+    at = start("Screener")
+    total = len(at.dataframe[0].value)
+    at.toggle(key="frothy").set_value(True)
+    frothy = len(ok(at.run()).dataframe[0].value)
+    assert 0 < frothy < total
+    assert "no model here reliably" in texts(at)
+    volatility = at.slider(key="vol_63_Demo data")
+    volatility.set_value(volatility.min)
+    assert "No names match" in texts(ok(at.run()))
+
+
+def test_short_history(monkeypatch, fresh):
+    make = synthetic.make_prices
+
+    def short(*args, **kwargs):
+        prices = make(*args, **kwargs)
+        day, ticker = (prices.index.get_level_values(k) for k in ("date", "ticker"))
+        return prices[(ticker != "SYN_001") | (day >= "2026-11-01")]
+
+    monkeypatch.setattr(synthetic, "make_prices", short)
+    at = start("Stock")
+    assert "Not enough history to check." in texts(at)
+    at.session_state["page"] = "Compare"
+    assert "too little" not in texts(ok(at.run()))
+
+
+def test_real_path(real):
+    for page in PAGES:
+        at = start(page, "Real prices")
+        assert "SYNTHETIC" not in texts(at)
+    assert real == {"first": pd.Timestamp("2022-01-03"), "source": "yfinance"}
+
+
+def test_missing_ai_file(monkeypatch, real):
+    exists = Path.exists
+    monkeypatch.setattr(Path, "exists", lambda p: p.name != "ai_group.txt" and exists(p))
+    assert (
+        "add tickers, one per line, to ai_group.txt" in texts(start(source="Real prices")).lower()
+    )
+
+
+def test_bad_earnings_file(monkeypatch, real):
+    def broken(*args, **kwargs):
+        raise ValueError("need columns ticker,date")
+
+    monkeypatch.setattr(earnings, "read_earnings", broken)
+    at = start("Evidence", "Real prices")
+    assert any("Earnings file ignored" in w.value for w in at.warning)
+    assert "NOT TESTED" in texts(at)
+
+
+def test_news_failure_and_unsafe_link(monkeypatch, real):
+    def fail(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(news, "fetch_headlines", fail)
+    at = start("Stock", "Real prices")
+    fetch = next(b for b in at.button if b.label.startswith("Fetch headlines"))
+    fetch.click()
+    assert any("Headline fetch failed" in w.value for w in ok(at.run()).warning)
+
+    now = pd.Timestamp.now(tz="UTC")
+    rows = [("AAPL", now, "bad", "x", "javascript:alert(1)")]
+    rows.append(("AAPL", now, "good", "x", "https://example.com/a"))
+    found = pd.DataFrame(rows, columns=news.COLUMNS)
+    monkeypatch.setattr(news, "fetch_headlines", lambda *a, **k: found)
+    next(b for b in at.button if b.label.startswith("Fetch headlines")).click()
+    table = ok(at.run()).dataframe[-1].value.set_index("title")
+    assert pd.isna(table.loc["bad", "url"])
+    assert table.loc["good", "url"] == "https://example.com/a"

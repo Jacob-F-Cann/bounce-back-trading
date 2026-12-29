@@ -1,0 +1,4 @@
+# Your watchlist, one ticker per line. Edit this file to change it.
+AAPL
+MSFT
+COST

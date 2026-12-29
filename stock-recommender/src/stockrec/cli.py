@@ -1,0 +1,257 @@
+"""Command line interface: evaluate, recommend, update-earnings and snapshot-news."""
+
+import argparse
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import NamedTuple
+
+import pandas as pd
+
+from stockrec import (
+    data,
+    earnings,
+    evaluate,
+    features,
+    jump,
+    model,
+    news,
+    recommend,
+    risk,
+    screen,
+    synthetic,
+)
+from stockrec.config import Config
+
+
+class Inputs(NamedTuple):
+    prices: pd.DataFrame
+    watchlist: list[str]
+    tickers: list[str]
+    cfg: Config
+    source: str
+
+
+def _load(args) -> Inputs:
+    """Prices, names and config for the run. Synthetic runs read no files."""
+    if args.synthetic:
+        # Nothing was designed on fake data, so every test date counts for the jump gate.
+        cfg = replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start)
+        prices = synthetic.make_prices(args.synthetic)
+        stocks = sorted(set(prices.index.get_level_values("ticker")) - {cfg.benchmark})
+        return Inputs(prices, stocks[:3], stocks, cfg, "synthetic")
+    universe = data.read_tickers(args.universe)
+    watchlist = data.read_tickers(args.watchlist)
+    tickers = list(dict.fromkeys(universe + watchlist))
+    cfg = Config()
+    return Inputs(data.load_prices(tickers, cfg), watchlist, tickers, cfg, "yfinance")
+
+
+def _log_trial(row: dict) -> int:
+    """Add one real-data trial to artifacts/trials.csv and return the number of trials."""
+    path = Path("artifacts/trials.csv")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    log = pd.DataFrame([row])
+    if path.exists():  # rewrite the whole file, because old rows may have fewer columns
+        old = pd.read_csv(path, dtype=str)
+        if "target" not in old:
+            old["target"] = "return"
+        log = pd.concat([old, log], ignore_index=True)
+    log.to_csv(path, index=False)
+    return len(log)
+
+
+def _earnings(args, prices: pd.DataFrame) -> pd.DataFrame:
+    """Filing dates for the jump warning; empty if there is no file."""
+    return synthetic.make_earnings(prices) if args.synthetic else earnings.read_earnings()
+
+
+def _from_start(oos: pd.DataFrame, start: pd.Timestamp | None) -> pd.DataFrame:
+    """Drop test dates before `--from`; training is unchanged."""
+    return oos if start is None else oos[oos.index.get_level_values("date") >= start]
+
+
+def _gate_result(report, rules: list[str]) -> dict:
+    """The trial log columns of a risk or jump run: model AUC and its weakest gain."""
+    gains = report.summary.loc[rules, "gain_tstat"]
+    return {
+        "auc": report.summary.loc["model", "auc"],
+        "gain_tstat": gains.min(skipna=False),
+        "reliable": report.reliable,
+    }
+
+
+def _test_returns(prices, cfg, args, filed):
+    """Report and trial log columns for --target return."""
+    feats = features.compute_features(prices, cfg.benchmark)
+    labels = features.make_labels(prices, cfg.benchmark, cfg.horizon)
+    calendar = features.get_calendar(prices, cfg.benchmark)
+    oos = model.predict_oos(feats, labels, calendar, cfg, args.model)
+    flags = screen.apply_screen(feats, cfg)
+    oos = _from_start(oos, args.start)
+    report = evaluate.evaluate(oos, labels, feats, flags, cfg, args.model)
+    result = dict(report.summary.loc["model", ["mean_ic", "ic_tstat"]])
+    result["has_edge"] = report.has_edge
+    return report, result
+
+
+def _test_risk(prices, cfg, args, filed):
+    """Report and trial log columns for --target risk."""
+    feats = features.compute_features(prices, cfg.benchmark)
+    labels = features.make_labels(prices, cfg.benchmark, cfg.horizon)
+    calendar = features.get_calendar(prices, cfg.benchmark)
+    oos = _from_start(risk.predict_risk(feats, labels, calendar, cfg), args.start)
+    report = risk.evaluate_risk(oos, labels, feats, cfg)
+    return report, _gate_result(report, risk.RULES)
+
+
+def _test_jumps(prices, cfg, args, filed):
+    """Report and trial log columns for --target jump."""
+    feats = jump.jump_features(prices, filed, cfg)
+    labels = features.make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
+    calendar = features.get_calendar(prices, cfg.benchmark)
+    oos = _from_start(jump.predict_jump(feats, labels, calendar, cfg), args.start)
+    report = jump.evaluate_jump(oos, labels, feats, cfg)
+    return report, _gate_result(report, jump.RULES)
+
+
+def _evaluate(args) -> None:
+    only = "hgb" if args.target == "jump" else "logit"
+    args.model = args.model or only
+    if args.target != "return" and args.model != only:
+        raise ValueError(f"--target {args.target} supports --model {only} only")
+    inputs = _load(args)
+    prices, cfg = inputs.prices, inputs.cfg
+    filed = None
+    if args.target == "jump":
+        filed = _earnings(args, prices)  # before --to, so that fake dates match fake prices
+        if filed.empty:
+            raise ValueError("no earnings dates in data/earnings.csv: run stockrec update-earnings")
+    if args.end is not None:  # cut first, so that no later price is used anywhere
+        prices = prices[prices.index.get_level_values("date") <= args.end]
+        if cfg.benchmark not in prices.index.get_level_values("ticker"):
+            raise ValueError(f"no prices up to {args.end:%Y-%m-%d}")
+
+    if args.target == "return":
+        test, show, horizon = _test_returns, evaluate.format_report, cfg.horizon
+    elif args.target == "risk":
+        test, show, horizon = _test_risk, risk.format_risk, cfg.horizon
+    else:
+        test, show, horizon = _test_jumps, jump.format_jump, cfg.jump_horizon
+    report, result = test(prices, cfg, args, filed)
+
+    window = {"from": args.start, "to": args.end}
+    window = {key: "" if date is None else str(date.date()) for key, date in window.items()}
+    trials = None
+    if inputs.source != "synthetic":  # log every real-data trial
+        row = {"time": pd.Timestamp.now(tz="UTC"), "model": args.model, "horizon": horizon}
+        trials = _log_trial(row | {"target": args.target} | window | result)
+    print(show(report, cfg, inputs.source, trials), end="")
+    if any(window.values()):
+        print(f"\nWindow: from {window['from'] or 'start'} to {window['to'] or 'end'}")
+
+
+def _headlines(args, inputs: Inputs) -> pd.DataFrame | None:
+    """Headlines for `recommend`, or None. A real run also saves a snapshot."""
+    if args.no_news:
+        return None
+    if inputs.source == "synthetic":
+        last_date = inputs.prices.index.get_level_values("date").max()
+        return synthetic.make_headlines(inputs.tickers, last_date)
+    headlines = None
+    try:
+        headlines = news.fetch_headlines(inputs.tickers)
+        news.save_snapshot(headlines)
+    except Exception as exc:  # news is display-only and must not stop the run
+        print(f"warning: news step failed: {exc}", file=sys.stderr)
+    return headlines
+
+
+def _print_verdicts(result: recommend.RunResult) -> None:
+    if result.source == "synthetic":
+        print("SYNTHETIC DATA")
+    print(f"As of {result.asof:%Y-%m-%d}")
+    edge = "EDGE DETECTED (historical, out of sample)" if result.report.has_edge else "NO EDGE"
+    by_model = (result.recommendations["signal_source"] == "model").any()
+    ranker = "model" if by_model else "screen only (unproven)"
+    print(f"VERDICT: {edge}\nRanking uses the {ranker}.")
+    rule = "the risk model" if result.risk.reliable else "the simple volatility rule"
+    print(f"Risk flags come from {rule}. They do not affect ranking.")
+    if result.jump is not None:
+        if result.jump.reliable:
+            rule = "the jump model"
+        else:
+            rule = "the simple rule (volatility and filing due)"
+        print(f"Jump flags (5% day within a week) come from {rule}. They do not affect ranking.")
+
+
+def _print_tables(table: pd.DataFrame, top: int) -> None:
+    """The best passed names and the watchlist, each with its reasons."""
+    columns = ["rank", "final_score", "prob_beat", "risk_flag"]
+    if "jump_flag" in table:
+        columns.append("jump_flag")
+    columns += ["sentiment_label", "n_headlines"]
+    best = table[table["passed"]].head(max(top, 0))
+    for title, rows in ((f"Top {len(best)}", best), ("Watchlist", table[table["in_watchlist"]])):
+        text = rows[columns].to_string(float_format="{:.2f}".format, na_rep="-")
+        why = "".join(f"\n  {ticker}: {reason}" for ticker, reason in rows["reasons"].items())
+        print(f"\n{title}:\n{text}{why}")
+
+
+def _recommend(args) -> None:
+    inputs = _load(args)
+    headlines = _headlines(args, inputs)
+    # Fake filing dates match only the fake "jump" prices.
+    if args.synthetic in (None, "jump"):
+        filed = _earnings(args, inputs.prices)
+    else:
+        filed = None
+    result = recommend.run_pipeline(
+        inputs.prices, inputs.watchlist, inputs.cfg, inputs.source, headlines, filed
+    )
+    _print_verdicts(result)
+    _print_tables(result.recommendations, args.top)
+    print("\nResearch output, not financial advice. This tool does not place trades.")
+
+
+def _snapshot_news(args) -> None:
+    tickers = data.read_tickers(args.universe) + data.read_tickers(args.watchlist)
+    headlines = news.fetch_headlines(list(dict.fromkeys(tickers)))
+    print(f"Fetched {len(headlines)} headlines, saved {news.save_snapshot(headlines)} new.")
+
+
+def _update_earnings(args) -> None:
+    tickers = data.read_tickers(args.universe) + data.read_tickers(args.watchlist)
+    table = earnings.update_earnings(list(dict.fromkeys(tickers)))
+    print(f"data/earnings.csv has {len(table)} filing dates, {table['ticker'].nunique()} tickers.")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
+    commands = parser.add_subparsers(required=True)
+    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news):
+        sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
+        sub.set_defaults(run=run)
+        sub.add_argument("--universe", default="universe.txt")
+        sub.add_argument("--watchlist", default="watchlist.txt")
+        if run in (_evaluate, _recommend):
+            sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
+        if run is _evaluate:
+            sub.add_argument("--model", choices=["logit", "hgb"])  # default depends on --target
+            sub.add_argument("--target", choices=["return", "risk", "jump"], default="return")
+            sub.add_argument("--from", dest="start", type=pd.Timestamp, metavar="DATE")
+            sub.add_argument("--to", dest="end", type=pd.Timestamp, metavar="DATE")
+        if run is _recommend:
+            sub.add_argument("--top", type=int, default=10)
+            sub.add_argument("--no-news", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        args.run(args)
+    except (OSError, ValueError) as exc:  # missing file, missing benchmark
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0

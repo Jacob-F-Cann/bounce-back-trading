@@ -1,0 +1,45 @@
+# Colours mirror ui/theme.py TOKENS; tests/test_theme.py keeps them equal.
+# theme.base is unset so that the operating system chooses light or dark.
+[theme]
+font = "sans-serif"
+baseFontSize = 16
+headingFontSizes = ["28px", "21px", "17px"]
+metricValueFontSize = "26px"
+baseRadius = "6px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#0b6e64"
+backgroundColor = "#f3f6f7"
+secondaryBackgroundColor = "#e9eef0"
+textColor = "#17252f"
+borderColor = "#e3e9ec"
+blueColor = "#1f6fb2"
+orangeColor = "#bf4e13"
+yellowColor = "#d99100"
+chartCategoricalColors = ["#00897b", "#6a56d6", "#a87400", "#c2418c"]
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#e9eef0"
+
+[theme.dark]
+primaryColor = "#12a594"
+backgroundColor = "#0d1317"
+secondaryBackgroundColor = "#1b242b"
+textColor = "#e4ebef"
+borderColor = "#26313a"
+blueColor = "#4a9ee0"
+orangeColor = "#e07a3f"
+yellowColor = "#f0b84b"
+chartCategoricalColors = ["#12a594", "#8f80ea", "#c08a1e", "#d9609f"]
+
+[theme.dark.sidebar]
+backgroundColor = "#141b21"
+secondaryBackgroundColor = "#1b242b"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

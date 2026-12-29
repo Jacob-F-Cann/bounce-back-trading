@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stockrec"
+version = "0.1.0"
+description = "Learning project that screens and ranks US stocks. Never trades."
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.2",
+    "numpy",
+    "scikit-learn>=1.10",
+    "scipy",
+    "pyarrow",
+    "yfinance",
+    "feedparser",
+    "vaderSentiment",
+    "streamlit",
+    "matplotlib",
+    "plotly>=7.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "nbclient",
+    "nbformat",
+    "ipykernel",
+]
+
+[project.scripts]
+stockrec = "stockrec.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stockrec"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["docs"]  # docs/CONTRACT.md code blocks are not ruff-formatted; keep the contract verbatim
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["network: needs internet"]
+addopts = "-m 'not network'"

@@ -1,0 +1,120 @@
+"""Streamlit entry point: page setup, sidebar, header and routing.
+
+stockrec calculates, ui/ draws and app_pages/ loads and arranges.
+"""
+
+import pandas as pd
+import streamlit as st
+
+from app_pages import compare, evidence, loading, market, screener, stock
+from app_pages.view import build_view
+from ui.styles import page_css
+
+PAGES = {
+    "Market": market.render,
+    "Screener": screener.render,
+    "Stock": stock.render,
+    "Compare": compare.render,
+    "Evidence": evidence.render,
+}
+STALE_AFTER_DAYS = 7
+
+
+def source_picker() -> str:
+    with st.sidebar:
+        return st.segmented_control(
+            "Source",
+            [loading.DEMO, loading.REAL],
+            default=loading.DEMO,
+            required=True,
+            key="source",
+        )
+
+
+def refresh_button(source: str, tickers: tuple[str, ...]) -> None:
+    with st.sidebar:
+        if st.button("Refresh prices", icon=":material/sync:"):
+            loading.refresh_prices(source, tickers)
+
+
+def load_dataset(source: str) -> loading.Dataset:
+    """Load the source, or stop with a message instead of a traceback."""
+    try:
+        watchlist, tickers = loading.read_ticker_lists(source)
+        if source == loading.REAL:
+            refresh_button(source, tickers)
+        return loading.read_dataset(source, tickers, watchlist)
+    except Exception as exc:
+        st.error(f"Could not analyse these prices: {exc}")
+        st.stop()
+
+
+def watchlist_picker(dataset: loading.Dataset) -> list[str]:
+    """The session's watchlist, upper-cased and without repeats."""
+    with st.sidebar:
+        chosen = st.multiselect(
+            "Watchlist",
+            list(dict.fromkeys([*dataset.stocks, *dataset.default_watchlist])),
+            default=dataset.default_watchlist,
+            key=f"watch_{dataset.source}",
+            accept_new_options=True,
+            persist_state="session",
+        )
+        watch = list(dict.fromkeys(ticker.strip().upper() for ticker in chosen))
+        st.caption("Changes last for this session only. watchlist.txt is unchanged.")
+        if missing := [ticker for ticker in watch if ticker not in dataset.stocks]:
+            st.caption(f"{', '.join(missing)}: not in the loaded data.")
+    return watch
+
+
+def header(dataset: loading.Dataset) -> str:
+    """Draw the title bar and return the chosen page."""
+    with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+        st.markdown("### :material/monitoring: Stockrec", width="content")
+        page = st.segmented_control(
+            "Page",
+            list(PAGES),
+            default="Market",
+            required=True,
+            key="page",
+            bind="query-params",
+            label_visibility="collapsed",
+        )
+        st.caption(f"As of {dataset.analysis.asof:%d %b %Y} · {dataset.source}", width="content")
+    return page
+
+
+def data_warnings(dataset: loading.Dataset) -> None:
+    """Say when the data is invented, out of date or incomplete."""
+    if dataset.synthetic:
+        st.warning("SYNTHETIC DATA: not real companies or prices", icon=":material/science:")
+    else:
+        age = (pd.Timestamp.now() - dataset.analysis.asof).days
+        if age > STALE_AFTER_DAYS:
+            st.warning(f"The last price date is {age} days old. Use Refresh prices.")
+    if dataset.earnings_problem:
+        st.warning(dataset.earnings_problem)
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title="Stockrec",
+        page_icon=":material/monitoring:",
+        layout="wide",
+        initial_sidebar_state=280,
+    )
+    mode = st.context.theme.type or "light"
+    st.html(page_css())
+    source = source_picker()
+    dataset = load_dataset(source)
+    ai_group = loading.read_ai_group(source, dataset.stocks)
+    watch = watchlist_picker(dataset)
+    page = header(dataset)
+    data_warnings(dataset)
+    view = build_view(dataset, watch, ai_group, mode)
+    PAGES[page](view)
+    st.divider()
+    st.caption("Research output, not financial advice. This tool does not place trades.")
+
+
+main()
