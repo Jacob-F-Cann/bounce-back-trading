@@ -96,6 +96,25 @@ def test_every_page(page):
     assert at.get("plotly_chart")
 
 
+def test_equations_page_has_every_section_and_the_settings_in_use():
+    at = start("Equations")
+    assert [tab.label for tab in at.tabs] == [
+        "Symbols",
+        "Inputs",
+        "Models",
+        "Testing",
+        "Explanations and charts",
+    ]
+    for tab in at.tabs:
+        text = " ".join(block.value for block in tab.markdown)
+        assert "**Assumptions" in text and "$$" in text
+        assert text.count("$$") % 2 == 0
+    settings = at.table[0].value.set_index("Setting")["Value"]
+    cfg = loading.CONFIGS[loading.DEMO]
+    assert settings["Days ahead, both monthly models"] == str(cfg.horizon)
+    assert settings["Share of stocks flagged"] == f"{cfg.top_frac:.0%}"
+
+
 @pytest.mark.parametrize("model, charts", [("5% day", 9), ("High volatility", 5)])
 def test_models_page(model, charts):
     at = start("Models")

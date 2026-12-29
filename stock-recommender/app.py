@@ -10,6 +10,7 @@ import streamlit as st
 
 from app_pages import (
     compare,
+    equations,
     evidence,
     guide,
     loading,
@@ -32,6 +33,7 @@ PAGES = {
     "Compare": compare.render,
     "Models": models.render,
     "Evidence": evidence.render,
+    "Equations": equations.render,
 }
 STALE_AFTER_DAYS = 7
 

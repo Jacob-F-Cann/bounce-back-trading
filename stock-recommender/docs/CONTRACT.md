@@ -11,10 +11,11 @@ stock-recommender/
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   docs/NEWS_TEST.md  docs/ROADMAP.md
+  docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    models.py  evidence.py
+    models.py  evidence.py  equations.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
@@ -431,4 +432,4 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Screener, Stock, Compare, Models, Evidence; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Screener, Stock, Compare, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.

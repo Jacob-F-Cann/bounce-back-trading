@@ -15,6 +15,7 @@ INTROS = {
     "Models": "How the models work and how good they are, with the standard machine learning "
     "charts.",
     "Evidence": "The pass or fail verdict on each model, with the checks behind it.",
+    "Equations": "The formula and the assumptions behind every number in the app.",
 }
 
 
