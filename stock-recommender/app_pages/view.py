@@ -34,6 +34,11 @@ class View:
     mode: str  # key of ui.theme.TOKENS, for the charts
     run_id: int | None = None  # this run in the screening database; None if it is not saved
 
+    @property
+    def prices_only(self) -> list[str]:
+        """Watchlist names that have prices but are not in the universe, so no model results."""
+        return [t for t in self.watch if t in self.data.all_close and t not in self.table.index]
+
 
 def cut_to_span(frame: pd.DataFrame, span: str) -> pd.DataFrame:
     """The rows of a date-indexed frame that fall in the named window."""

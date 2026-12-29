@@ -38,6 +38,9 @@ class Dataset:
     earnings_problem: str | None  # why the earnings file was ignored
     stocks: list[str]  # loaded stock tickers, sorted
     default_watchlist: list[str]  # the watchlist a new session starts with
+    # Saved watchlist names outside the universe: shown, but never part of a model or ranking.
+    extra_prices: pd.DataFrame  # like `prices`
+    extra_close: pd.DataFrame  # like `close`, on the benchmark's dates
 
     @property
     def synthetic(self) -> bool:
@@ -51,12 +54,37 @@ class Dataset:
     def benchmark(self) -> str:
         return self.cfg.benchmark
 
+    @property
+    def all_close(self) -> pd.DataFrame:
+        """Closes of every loaded name."""
+        return self.close.join(self.extra_close)
+
+    def bars(self, ticker: str) -> pd.DataFrame:
+        """One name's daily prices, by date."""
+        prices = self.extra_prices if ticker in self.extra_close else self.prices
+        return prices.xs(ticker, level="ticker").sort_index()
+
+    def closest(self, ticker: str, n: int) -> pd.Series:
+        """The `n` universe stocks that have moved most like any loaded name."""
+        close = self.close
+        if ticker in self.extra_close:
+            close = close.join(self.extra_close[ticker])
+        return views.closest(close, ticker, self.benchmark, n=n)
+
 
 @st.cache_data(ttl=KEEP_FOR, show_spinner="Loading prices...")
 def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetch missing ones
     if source == DEMO:
         return synthetic.make_prices("jump")
     return data.load_prices(list(tickers), Config(), PRICE_CACHE, max_age_hours=_max_age)
+
+
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Loading your watchlist...")
+def load_extra(names, _max_age=float("inf")):
+    """Prices of watchlist names outside the universe, without the benchmark."""
+    cfg = Config()
+    prices = data.load_prices(list(names), cfg, PRICE_CACHE, max_age_hours=_max_age)
+    return prices[prices.index.get_level_values("ticker").isin(names)]
 
 
 @st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
@@ -89,12 +117,19 @@ def ranked(source, tickers, watchlist, headlines):
     return recommend.recommend(analysis, prices, list(watchlist), CONFIGS[source], headlines)
 
 
-def refresh_prices(source: str, tickers: tuple[str, ...]) -> None:
+def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:
     """Drop the cached results for these names and fetch prices that have gone stale."""
     for cached in (load, analyse, closes):
         cached.clear(source, tickers)
     ranked.clear()
     load(source, tickers, _max_age=REFRESH_AGE_HOURS)
+    load_extra.clear()
+    load_extra(_outside_universe(watchlist, tickers), _max_age=REFRESH_AGE_HOURS)
+
+
+def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[str, ...]:
+    """Watchlist names to load separately. The benchmark is always loaded with the universe."""
+    return tuple(name for name in watchlist if name not in {*tickers, Config().benchmark})
 
 
 def earnings_need_update() -> bool:
@@ -112,13 +147,13 @@ def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
 
 
 def read_ticker_lists(source: str) -> tuple[list[str], tuple[str, ...]]:
-    """(saved watchlist, names to load). Both are empty for the demo."""
+    """(saved watchlist, universe that the models use). Both are empty for the demo."""
     if source == DEMO:
         return [], ()
     saved = ROOT / "watchlist.txt"
     watchlist = data.read_tickers(saved) if saved.exists() else []
     universe = data.read_tickers(ROOT / "universe.txt")
-    return watchlist, tuple(dict.fromkeys(universe + watchlist))
+    return watchlist, tuple(universe)
 
 
 def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> Dataset:
@@ -128,6 +163,9 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
     stocks = sorted(analysis.features.index)
     if source == DEMO:
         watchlist = stocks[:3]
+        extra = prices.iloc[:0]
+    else:
+        extra = load_extra(_outside_universe(watchlist, tickers))
     return Dataset(
         source=source,
         tickers=tickers,
@@ -138,6 +176,8 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
         earnings_problem=problem,
         stocks=stocks,
         default_watchlist=watchlist,
+        extra_prices=extra,
+        extra_close=views.close_on(extra, close.index),
     )
 
 

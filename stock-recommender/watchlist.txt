@@ -1,4 +1,85 @@
-# Your watchlist, one ticker per line. Edit this file to change it.
-AAPL
-MSFT
+# Your watchlist, one Yahoo symbol per line. Edit this file to change it.
+# Names that are also in universe.txt get model results. The rest show prices only
+# and never train, test or rank anything. ".TO" is Toronto, ".V" is TSX Venture.
+
+# Red list
+ANT
+T.TO     # TELUS, not AT&T
+ASTS
+RKLB
+RDW
+VGT
+JUGR.V
+MRU.TO
+SLVP
+SILJ
+GDXJ
+GDX
+RY.TO
+XEF.TO
+^DJI     # Dow Jones Industrial Average
+SPCX
+VTI
+VSP.TO
+ZEB.TO
+ZDV.TO
+AGQ
+TLT
+WMT
+KR
 COST
+DEO
+LIME
+IREN
+CATL
+SLDP
+
+# Stocks
+NKE
+LULU
+UVXY
+NFLX
+BCE.TO
+QQQ
+GLW
+QSR.TO
+SHOP.TO
+RDDT
+ABNB
+AMZN
+POW.TO
+AAPL
+KEYS
+BLDP.TO
+AEM.TO
+GOOG
+META
+MMM
+MSFT
+NVDA
+TSLA
+UBER
+SN
+YETI
+SBUX
+TOU.TO
+CNR.TO
+CP.TO
+PLTR
+
+# Metals: Yahoo has no spot prices, so these are the futures
+GC=F     # gold
+SI=F     # silver
+
+# Currency
+CAD=X    # US dollar in Canadian dollars
+
+# Indices
+VFV.TO
+SPY
+QQC.TO
+
+# Crypto
+XRP-USD
+ETH-USD
+BTC-USD

@@ -7,7 +7,7 @@ import pandas as pd
 from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import squareform
 
-from stockrec.features import MAX_FILL, get_calendar, wide_close
+from stockrec.features import ANNUAL, MAX_FILL, get_calendar, wide_close
 
 Z80, Z50 = 1.2816, 0.6745  # two-sided normal quantiles
 CONE = {"lo80": -Z80, "lo50": -Z50, "mid": 0.0, "hi50": Z50, "hi80": Z80}
@@ -32,7 +32,12 @@ class MarketSummary(NamedTuple):
 
 def close_table(prices: pd.DataFrame, benchmark: str) -> pd.DataFrame:
     """Close as dates x tickers on the benchmark calendar; short gaps filled forward only."""
-    return wide_close(prices, get_calendar(prices, benchmark)).ffill(limit=MAX_FILL)
+    return close_on(prices, get_calendar(prices, benchmark))
+
+
+def close_on(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame:
+    """Close as dates x tickers on another market's calendar; short gaps filled forward only."""
+    return wide_close(prices, calendar).ffill(limit=MAX_FILL)
 
 
 def window_returns(close: pd.DataFrame, days: int) -> pd.Series:
@@ -40,6 +45,12 @@ def window_returns(close: pd.DataFrame, days: int) -> pd.Series:
     if len(close) <= days:
         return pd.Series(np.nan, index=close.columns)
     return close.iloc[-1] / close.iloc[-1 - days] - 1
+
+
+def recent_volatility(close: pd.DataFrame, days: int = 63) -> pd.Series:
+    """Annualised volatility over the last `days` returns; NaN if any is missing."""
+    returns = close.pct_change(fill_method=None).tail(days)
+    return (returns.std() * ANNUAL).where(returns.notna().sum() == days)
 
 
 def market_summary(

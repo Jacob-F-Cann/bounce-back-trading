@@ -23,18 +23,47 @@ MAX_DAILY_BARS = 504  # longer windows are drawn as weekly bars
 
 def render(view: View) -> None:
     ticker, beside_picker = _ticker_picker(view)
-    row = view.table.loc[ticker]
-    close = view.data.close[ticker].dropna()
+    close = view.data.all_close[ticker].dropna()
     if close.empty:
         st.info("No price history for this stock.")
         return
     saving.save_selection(view, [ticker], "stock page")
+    bars = view.data.bars(ticker)
+    if ticker in view.table.index:
+        _tested_stock(view, ticker, beside_picker, bars, close)
+    else:
+        _prices_only(view, ticker, bars, close)
+    history = bars.assign(data_source=view.data.source)
+    download(f"Download {ticker} prices", history, f"{ticker}.csv")
+
+
+def _prices_only(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) -> None:
+    """A watchlist name outside the universe: its prices and what moves like it."""
+    table = close.to_frame()
+    figures(
+        Figure("Last price", f"{close.iloc[-1]:,.2f}", "In the currency it trades in."),
+        Figure("1 day", _formatted(views.window_returns(table, 1)[ticker], "{:+.1%}")),
+        Figure("3 months", _formatted(views.window_returns(table, 63)[ticker], "{:+.1%}")),
+        Figure("Volatility", _formatted(views.recent_volatility(table)[ticker], "{:.0%}")),
+    )
+    st.info(
+        f"Prices only. {ticker} is on your watchlist but not among the stocks the models were "
+        "tested on, so it has no rank, chances or warnings."
+    )
+    _price_chart(view, ticker, bars, close)
+    _similar_names(view, ticker)
+
+
+def _tested_stock(
+    view: View, ticker: str, beside_picker, bars: pd.DataFrame, close: pd.Series
+) -> None:
+    """A universe stock: warnings, model answers, prices, rankings and headlines."""
+    row = view.table.loc[ticker]
     with beside_picker:
         badges(row)
     _key_figures(view, row, close)
     _model_answers(view, ticker, row)
 
-    bars = view.data.prices.xs(ticker, level="ticker").sort_index()
     _price_chart(view, ticker, bars, close)
     if row["frothy"]:
         st.caption(FROTH_NOTE)
@@ -42,14 +71,13 @@ def render(view: View) -> None:
     _ranking_charts(view, ticker)
     _similar_names(view, ticker)
     headlines.render(view, ticker, row)
-    history = bars.assign(data_source=view.data.source)
-    download(f"Download {ticker} prices", history, f"{ticker}.csv")
 
 
 def _ticker_picker(view: View):
     """Return the chosen ticker and the empty column beside the picker."""
-    tickers = list(view.table.index.sort_values())
-    first = next((ticker for ticker in view.watch if ticker in tickers), tickers[0])
+    stocks = list(view.table.index.sort_values())
+    tickers = sorted({*stocks, *view.prices_only})
+    first = next((ticker for ticker in view.watch if ticker in stocks), stocks[0])
     if st.session_state.get("ticker", first) not in tickers:
         st.session_state["ticker"] = first
     left, right = st.columns([1, 3], vertical_alignment="bottom")
@@ -249,7 +277,7 @@ def _ranking_charts(view: View, ticker: str) -> None:
 
 def _similar_names(view: View, ticker: str) -> None:
     st.subheader("Moves most like it")
-    nearest = views.closest(view.data.close, ticker, view.data.benchmark, n=6)
+    nearest = view.data.closest(ticker, 6)
     if nearest.empty:
         st.caption("Not enough shared history.")
         return

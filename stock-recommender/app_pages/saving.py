@@ -52,7 +52,7 @@ def _save_run(shown: str, watch: tuple[str, ...], ai_group: tuple[str, ...], _vi
         SCREENING_DB,
         data.analysis,
         _view.table,
-        data.prices,
+        pd.concat([data.prices, data.extra_prices]),
         list(watch),
         list(ai_group),
         FROTH,

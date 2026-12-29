@@ -9,7 +9,7 @@ import streamlit as st
 from streamlit import config
 from streamlit.testing.v1 import AppTest
 
-from app_pages import models, saving
+from app_pages import loading, models, saving
 from stockrec import data, earnings, jump, news, recommend, risk, synthetic
 from ui.theme import TOKENS
 
@@ -52,7 +52,8 @@ def real(monkeypatch, fresh):
     seen, analyse = {}, recommend.analyse
 
     def spy(loaded, cfg, source, earnings=None):
-        seen.update(first=loaded.index.get_level_values("date").min(), source=source)
+        dates, tickers = (loaded.index.get_level_values(level) for level in ("date", "ticker"))
+        seen.update(first=dates.min(), source=source, tickers=set(tickers))
         return analyse(loaded, cfg, source, earnings)
 
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
@@ -271,6 +272,8 @@ def test_news_failure_and_unsafe_link(monkeypatch, real):
 
     monkeypatch.setattr(news, "fetch_headlines", fail)
     at = start("Stock", "Real prices")
+    at.selectbox(key="ticker").set_value("AAPL")
+    ok(at.run())
     fetch = next(b for b in at.button if b.label.startswith("Fetch headlines"))
     fetch.click()
     assert any("Headline fetch failed" in w.value for w in ok(at.run()).warning)
@@ -331,6 +334,37 @@ def test_real_runs_and_choices_are_saved_once(real, saved):
     settings, matching = rows(path, "SELECT settings, n_matching FROM filters")[0]
     assert '"frothy_only": true' in settings
     assert matching == rows(path, "SELECT SUM(frothy) FROM screened_stocks")[0][0]
+
+
+def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch):
+    names, universe = (
+        ["NEW.TO", "AAPL", "SPY"],
+        tuple(data.read_tickers(loading.ROOT / "universe.txt")),
+    )
+    monkeypatch.setattr(loading, "read_ticker_lists", lambda source: (names, universe))
+    fetch, asked = data.load_prices, []
+
+    def load(tickers, *args, **kwargs):
+        asked.append(tickers)
+        prices = fetch()
+        if tickers != ["NEW.TO"]:
+            return prices
+        return prices.rename(index={"MSFT": "NEW.TO"}, level="ticker").sort_index()
+
+    monkeypatch.setattr(data, "load_prices", load)
+    at = start("Market", "Real prices")
+    assert asked == [list(universe), ["NEW.TO"]]
+    assert "NEW.TO" not in real["tickers"]  # it never reached the models
+    assert {"NEW.TO", "AAPL", "SPY"} <= {m.label for m in at.metric}
+    assert "Prices only" in texts(at)
+
+    at.session_state["page"], at.session_state["ticker"] = "Stock", "NEW.TO"
+    ok(at.run())
+    assert "no rank, chances or warnings" in texts(at)
+    at.session_state["page"], at.session_state["compare"] = "Compare", ["NEW.TO", "SPY"]
+    assert len(ok(at.run()).get("plotly_chart")) == 3
+    at.session_state["page"] = "Screener"
+    assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
 
 
 def test_a_failed_save_does_not_stop_the_page(real, saved):

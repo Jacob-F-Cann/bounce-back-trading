@@ -45,10 +45,10 @@ def source_picker() -> str:
         )
 
 
-def refresh_buttons(source: str, tickers: tuple[str, ...]) -> None:
+def refresh_buttons(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:
     with st.sidebar:
         if st.button("Refresh prices", icon=":material/sync:"):
-            loading.refresh_prices(source, tickers)
+            loading.refresh_prices(source, tickers, watchlist)
         if loading.earnings_need_update() and st.button(
             "Get earnings dates",
             icon=":material/event:",
@@ -63,7 +63,7 @@ def load_dataset(source: str) -> loading.Dataset | None:
     try:
         watchlist, tickers = loading.read_ticker_lists(source)
         if source == loading.REAL:
-            refresh_buttons(source, tickers)
+            refresh_buttons(source, tickers, watchlist)
         return loading.read_dataset(source, tickers, watchlist)
     except Exception as exc:
         st.error(f"Could not analyse these prices: {exc}")
@@ -83,7 +83,8 @@ def watchlist_picker(dataset: loading.Dataset) -> list[str]:
         )
         watch = list(dict.fromkeys(ticker.strip().upper() for ticker in chosen))
         st.caption("Changes last for this session only. watchlist.txt is unchanged.")
-        if missing := [ticker for ticker in watch if ticker not in dataset.stocks]:
+        loaded = {*dataset.close, *dataset.extra_close}
+        if missing := [ticker for ticker in watch if ticker not in loaded]:
             st.caption(f"{', '.join(missing)}: not in the loaded data.")
     return watch
 

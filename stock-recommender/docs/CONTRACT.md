@@ -310,6 +310,8 @@ def run_pipeline(prices, watchlist, cfg, source, headlines=None, earnings=None) 
 FINGERPRINT: list[str]                                   # features shown per stock
 class MarketSummary(NamedTuple): rising, median_return, benchmark_return, frothy_share
 def close_table(prices, benchmark) -> pd.DataFrame                  # benchmark calendar, ffill <= MAX_FILL
+def close_on(prices, calendar) -> pd.DataFrame                       # the same, on another calendar
+def recent_volatility(close, days=63) -> pd.Series                  # annualised
 def window_returns(close, days) -> pd.Series                        # all NaN if history is too short
 def market_summary(returns, benchmark, distance_from_average, frothy_above) -> MarketSummary
 def percentile_fingerprint(features_now, ticker) -> pd.Series       # 0 to 100, index FINGERPRINT
@@ -352,7 +354,7 @@ No test label crosses into the AI era. The AI era is one block, whose model lear
 stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|jump] [--from DATE]
                    [--era history|ai] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
-stockrec update-earnings [--universe F] [--watchlist F]
+stockrec update-earnings [--universe F]
 stockrec snapshot-news [--universe F] [--watchlist F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -416,6 +418,8 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
 **ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
+
+**watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 

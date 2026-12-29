@@ -11,6 +11,7 @@ from ui.components import Figure, chart, figures, pick
 
 MAX_COMPARED = 4
 MAX_HEATMAP_NAMES = 24
+NEIGHBOURS = 5  # similar stocks shown for each chosen name
 
 
 def render(view: View) -> None:
@@ -29,8 +30,9 @@ def render(view: View) -> None:
 
 
 def _controls(view: View) -> tuple[list[str], str]:
-    tickers = list(view.table.index.sort_values())
-    default = [ticker for ticker in view.watch if ticker in tickers][:3] or tickers[:2]
+    stocks = list(view.table.index.sort_values())
+    tickers = sorted({*stocks, *view.prices_only})
+    default = [ticker for ticker in view.watch if ticker in stocks][:3] or stocks[:2]
     # Drop names that are not in this source, for example after switching sources.
     wanted = st.session_state.get("compare", default)
     st.session_state["compare"] = [ticker for ticker in wanted if ticker in tickers]
@@ -49,7 +51,8 @@ def _controls(view: View) -> tuple[list[str], str]:
 
 def _shared_history(view: View, chosen: list[str], span: str) -> pd.DataFrame:
     """Closes of the chosen names and benchmark, from the first date they all have one."""
-    close = cut_to_span(view.data.close[[*chosen, view.data.benchmark]], span)
+    names = list(dict.fromkeys([*chosen, view.data.benchmark]))
+    close = cut_to_span(view.data.all_close[names], span)
     return close.loc[close.notna().all(axis=1).idxmax() :]
 
 
@@ -84,11 +87,12 @@ def _falls(view: View, close: pd.DataFrame) -> pd.DataFrame:
 
 
 def _correlations(view: View, chosen: list[str]) -> pd.DataFrame:
-    """Draw and return correlations of the chosen names, the watchlist and close neighbours."""
-    close, benchmark = view.data.close, view.data.benchmark
-    cluster = [*chosen, *view.watch]
+    """Draw and return correlations of the chosen names, close neighbours and the watchlist."""
+    close, benchmark = view.data.all_close, view.data.benchmark
+    cluster = [*chosen]
     for ticker in chosen:
-        cluster.extend(views.closest(close, ticker, benchmark, n=8).index)
+        cluster.extend(view.data.closest(ticker, NEIGHBOURS).index)
+    cluster.extend(view.watch)
     cluster = [ticker for ticker in dict.fromkeys(cluster) if ticker in close.columns]
     corr = views.cluster_corr(close, cluster[:MAX_HEATMAP_NAMES], benchmark)
     fig = charts.heatmap(corr, mode=view.mode, synthetic=view.data.synthetic)

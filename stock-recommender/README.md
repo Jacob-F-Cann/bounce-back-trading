@@ -100,7 +100,7 @@ Streamlit app (run it yourself; it starts a local web server):
 
 Pages: Market, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The first load of real prices takes about a minute, because every model is tested again. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
-Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
+Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices only. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
 ```
 export SEC_USER_AGENT="your name and contact"
@@ -179,7 +179,7 @@ The app is live at https://bounce-back-trading.streamlit.app. To set up another 
 What to expect:
 
 - Visitors start on the demo data, which needs no downloads.
-- "Real prices" downloads from Yahoo and tests every model. Memory peaked at 2.2 GB on a Mac; the host's documented limit is about 2.7 GB, so several visitors at once may restart the app.
+- "Real prices" downloads from Yahoo and tests every model, then loads the watchlist. Memory peaked at 2.2 GB on a Mac; the host's documented limit is about 2.7 GB, so several visitors at once may restart the app.
 - `data/` is not in git, so the 5% day model shows "Not tested" on real prices until someone uses "Get earnings dates" (about 6 minutes).
 - The app sleeps after 12 hours without visitors. Anyone can wake it from the link.
 

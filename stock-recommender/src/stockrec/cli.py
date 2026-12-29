@@ -40,9 +40,9 @@ def _load(args) -> Inputs:
         return Inputs(prices, stocks[:3], stocks, cfg, "synthetic")
     universe = data.read_tickers(args.universe)
     watchlist = data.read_tickers(args.watchlist)
-    tickers = list(dict.fromkeys(universe + watchlist))
     cfg = Config()
-    return Inputs(data.load_prices(tickers, cfg), watchlist, tickers, cfg, "yfinance")
+    # The watchlist never adds names, so that it cannot change what trains or tests a model.
+    return Inputs(data.load_prices(universe, cfg), watchlist, universe, cfg, "yfinance")
 
 
 def _log_trial(row: dict) -> int:
@@ -229,8 +229,7 @@ def _snapshot_news(args) -> None:
 
 
 def _update_earnings(args) -> None:
-    tickers = data.read_tickers(args.universe) + data.read_tickers(args.watchlist)
-    table = earnings.update_earnings(list(dict.fromkeys(tickers)))
+    table = earnings.update_earnings(data.read_tickers(args.universe))
     print(f"data/earnings.csv has {len(table)} filing dates, {table['ticker'].nunique()} tickers.")
 
 
@@ -241,7 +240,8 @@ def _parser() -> argparse.ArgumentParser:
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        sub.add_argument("--watchlist", default="watchlist.txt")
+        if run is not _update_earnings:
+            sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
         if run is _evaluate:

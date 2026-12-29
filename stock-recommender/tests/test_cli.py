@@ -211,5 +211,5 @@ def test_update_earnings_command(monkeypatch, capsys, tmp_path):
     (tmp_path / "universe.txt").write_text("AAA\nBBB\n")
     (tmp_path / "watchlist.txt").write_text("BBB\nCCC\n")
     assert main(["update-earnings"]) == 0
-    assert seen == ["AAA", "BBB", "CCC"]
+    assert seen == ["AAA", "BBB"]  # the watchlist adds nothing
     assert "2 tickers" in capsys.readouterr().out

@@ -14,6 +14,7 @@ from ui.flags import FROTH, FROTH_TAG
 WINDOW_DAYS = {"1D": 1, "1W": 5, "1M": 21, "3M": 63, "1Y": 252}
 GROUP_HISTORY_FROM = "2023-01-01"
 MAX_TILES = 6
+PRICES_ONLY = "Prices only"
 HINDSIGHT_NOTE = (
     "The AI group was chosen today, with hindsight. Its past lead is partly a result "
     "of how it was picked."
@@ -25,7 +26,7 @@ def render(view: View) -> None:
     window = pick("Return window", list(WINDOW_DAYS), "1M", "window")
     returns = views.window_returns(view.data.close, WINDOW_DAYS[window])
     _headline_figures(view, returns, window)
-    _watchlist_tiles(view, returns, window)
+    _watchlist(view, window)
     _market_map(view, returns, window)
     _group_comparison(view)
     _upcoming_filings(view)
@@ -53,31 +54,42 @@ def _headline_figures(view: View, returns: pd.Series, window: str) -> None:
     )
 
 
-def _watchlist_tiles(view: View, returns: pd.Series, window: str) -> None:
-    """A tile for each of the first few watchlist names and a table for the rest."""
+def _watchlist(view: View, window: str) -> None:
+    """A tile for each of the first few watchlist names and a table of the rest."""
     st.subheader("Your watchlist")
-    mine = view.table.loc[[ticker for ticker in view.watch if ticker in view.table.index]]
-    if mine.empty:
+    close = view.data.all_close
+    mine = [ticker for ticker in view.watch if ticker in close]
+    if not mine:
         st.info("Add names to the watchlist in the sidebar to see them here.")
+        return
+    returns = views.window_returns(close[mine], WINDOW_DAYS[window])
     with st.container(horizontal=True, key="tiles"):
-        for ticker, row in mine.head(MAX_TILES).iterrows():
-            _tile(ticker, row, view.data.close[ticker], returns[ticker], window)
+        for ticker in mine[:MAX_TILES]:
+            _tile(view, ticker, close[ticker].dropna(), returns[ticker], window)
     if len(mine) > MAX_TILES:
-        table_of(mine.iloc[MAX_TILES:][["ret_63", "warnings"]])
+        _watchlist_table(view, close[mine[MAX_TILES:]], returns, window)
+    if view.prices_only:
+        st.caption(
+            '"Prices only" names are outside the stocks the models were tested on. They never '
+            "affect the models or the ranking. Prices are in each name's own currency."
+        )
 
 
-def _tile(ticker: str, row: pd.Series, close: pd.Series, change: float, window: str) -> None:
+def _tile(view: View, ticker: str, close: pd.Series, change: float, window: str) -> None:
     with st.container(key=f"card_tile_{ticker}", width="stretch"):
         st.metric(
             ticker,
-            f"{close.iloc[-1]:,.2f}",
+            f"{close.iloc[-1]:,.2f}" if len(close) else "n/a",
             f"{change:+.1%} {window}" if pd.notna(change) else None,
             delta_color="blue" if change >= 0 else "orange",
-            chart_data=close.tail(63).dropna().tolist(),
+            chart_data=close.tail(63).tolist(),
             chart_type="area",
         )
         with st.container(height=84, border=False):
-            badges(row)
+            if ticker in view.table.index:
+                badges(view.table.loc[ticker])
+            else:
+                st.caption(PRICES_ONLY)
         st.button(
             f"Open {ticker}",
             key=f"open_{ticker}",
@@ -87,6 +99,34 @@ def _tile(ticker: str, row: pd.Series, close: pd.Series, change: float, window: 
             args=("Stock",),
             kwargs={"ticker": ticker},
         )
+
+
+def _watchlist_table(view: View, close: pd.DataFrame, returns: pd.Series, window: str) -> None:
+    """One row per name; selecting a row opens it."""
+    tickers = list(close.columns)
+    rows = pd.DataFrame({"Last price": close.ffill().iloc[-1]})
+    rows["1D %"] = 100 * views.window_returns(close, 1)
+    rows[f"{window} %"] = 100 * returns
+    rows["Volatility %"] = 100 * views.recent_volatility(close)
+    rows["Warnings"] = view.table["warnings"].reindex(tickers).fillna(PRICES_ONLY)
+
+    def open_selected_row():
+        if chosen := st.session_state["watch_rows"].selection.rows:
+            go_to("Stock", ticker=tickers[chosen[0]])
+
+    number = st.column_config.NumberColumn
+    formats = {name: number(format="%+.1f") for name in ("1D %", f"{window} %")}
+    formats |= {"Last price": number(format="%,.2f"), "Volatility %": number(format="%.0f")}
+    st.dataframe(
+        rows.rename_axis("Ticker").reset_index(),
+        hide_index=True,
+        column_config=formats,
+        key="watch_rows",
+        on_select=open_selected_row,
+        selection_mode="single-row",
+        alt="The rest of your watchlist",
+    )
+    st.caption("Select a row to open it.")
 
 
 def _market_map(view: View, returns: pd.Series, window: str) -> None:
