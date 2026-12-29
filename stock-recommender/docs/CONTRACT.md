@@ -4,7 +4,7 @@
 
 ```
 stock-recommender/
-  pyproject.toml  README.md  CLAUDE.md  .gitignore
+  pyproject.toml  uv.lock  README.md  CLAUDE.md  .gitignore
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root

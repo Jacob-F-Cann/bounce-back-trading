@@ -110,6 +110,20 @@ export SEC_USER_AGENT="your name and contact"
 .venv/bin/stockrec recommend        # ranks names; also fetches news into data/headlines.csv
 ```
 
+## Host it on Streamlit Community Cloud
+
+At share.streamlit.io, choose "Create app" and enter:
+
+- Repository `Jacob-F-Cann/bounce-back-trading`, branch `stock-recommender`, main file path `stock-recommender/app.py`.
+- Python 3.12 under "Advanced settings". `uv.lock` pins the package versions; run `uv lock` after changing dependencies.
+
+What to expect:
+
+- Visitors start on the demo data, which needs no downloads.
+- "Real prices" downloads from Yahoo and tests every model. Memory peaked at 2.2 GB on a Mac; the host's documented limit is about 2.7 GB, so several visitors at once may restart the app.
+- `data/` is not in git, so the 5% day model shows "Not tested" on real prices until someone uses "Get earnings dates" (about 6 minutes).
+- The app sleeps after 12 hours without visitors. Anyone can wake it from the link.
+
 ## How it works
 
 ```

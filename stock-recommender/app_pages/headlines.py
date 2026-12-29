@@ -37,7 +37,7 @@ def _fetch(ticker: str) -> None:
         found = news.fetch_headlines([ticker])
         if found.empty:
             raise ValueError("no headlines came back")
-        news.save_snapshot(found)
+        news.save_snapshot(found, loading.HEADLINES_FILE)
         st.session_state.setdefault("news", {})[ticker] = found
         st.rerun()
     except Exception as exc:  # display-only: the page must still work

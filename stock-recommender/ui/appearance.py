@@ -51,7 +51,8 @@ def apply(mode: str) -> bool:
     """Set Streamlit's theme. True if it changed: the browser gets it on the next rerun.
 
     st.set_option refuses theme settings, so this uses Streamlit's internal config. The theme
-    belongs to the server, not the browser tab, which suits an app that one person runs locally.
+    belongs to the server, not the browser tab. With several visitors, each run sets its own
+    visitor's colours again and reruns if another visitor had changed them.
     """
     # The light and dark sections of config.toml would override the chosen colours.
     sections = ("theme.light.", "theme.dark.")

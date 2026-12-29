@@ -16,7 +16,10 @@ REAL = "Real prices"
 HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
 KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+# Full paths, because a host may start the app from the repository root.
+PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "data" / "earnings.csv"
+HEADLINES_FILE = ROOT / "data" / "headlines.csv"
 EARNINGS_AGE_DAYS = 30  # offer an update after this long
 
 CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
@@ -53,7 +56,7 @@ class Dataset:
 def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetch missing ones
     if source == DEMO:
         return synthetic.make_prices("jump")
-    return data.load_prices(list(tickers), Config(), max_age_hours=_max_age)
+    return data.load_prices(list(tickers), Config(), PRICE_CACHE, max_age_hours=_max_age)
 
 
 @st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
