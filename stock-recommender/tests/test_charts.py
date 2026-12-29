@@ -103,6 +103,10 @@ BUILDERS = {
     "ic_history": (charts.ic_history, BY_DATE),
     "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
     "news_tone": (charts.news_tone, NEWS),
+    "daily_moves": (
+        charts.daily_moves,
+        pd.DataFrame({"change": [0.05, -0.01], "times_usual": [2.5, -0.4]}, ["AAA", "BBB"]),
+    ),
 }
 
 

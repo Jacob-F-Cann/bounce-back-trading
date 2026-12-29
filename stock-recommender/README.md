@@ -98,7 +98,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The first load of real prices takes about a minute, because every model is tested again. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Today, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The first load of real prices takes about a minute, because every model is tested again. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices only. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -281,7 +281,7 @@ Nothing was designed on fake data, so the synthetic jump runs count every test d
 
 ## Ideas for later
 
-An ensemble score (`docs/ENSEMBLE_PLAN.md`), point-in-time fundamentals and universe membership, sentiment as a feature once enough snapshots exist, and a new volatility design tested on new data.
+`docs/ROADMAP.md` ranks the next steps, and `docs/NEWS_TEST.md` fixes the news test's rules in advance. Also: point-in-time fundamentals and universe membership, and a new volatility design tested on new data.
 
 ## Disclaimer
 

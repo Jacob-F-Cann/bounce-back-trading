@@ -9,6 +9,8 @@ from scipy.spatial.distance import squareform
 
 from stockrec.features import ANNUAL, MAX_FILL, get_calendar, wide_close
 
+YEAR = 252  # trading days
+NEW_HIGH, NEW_LOW = "1-year high", "1-year low"
 Z80, Z50 = 1.2816, 0.6745  # two-sided normal quantiles
 CONE = {"lo80": -Z80, "lo50": -Z50, "mid": 0.0, "hi50": Z50, "hi80": Z80}
 FINGERPRINT = [  # the features that describe one stock at a glance
@@ -51,6 +53,23 @@ def recent_volatility(close: pd.DataFrame, days: int = 63) -> pd.Series:
     """Annualised volatility over the last `days` returns; NaN if any is missing."""
     returns = close.pct_change(fill_method=None).tail(days)
     return (returns.std() * ANNUAL).where(returns.notna().sum() == days)
+
+
+def daily_moves(close: pd.DataFrame, days: int = 63) -> pd.DataFrame:
+    """The last day's change per name, beside its usual daily move over the `days` before it."""
+    returns = close.pct_change(fill_method=None)
+    before = returns.iloc[-1 - days : -1]
+    enough = before.notna().sum() >= days // 2
+    out = pd.DataFrame({"last": close.iloc[-1], "change": returns.iloc[-1]})
+    out["usual"] = before.std().where(enough)
+    out["times_usual"] = out["change"] / out["usual"].where(out["usual"] > 0)
+    year = close.tail(YEAR)
+    full = year.notna().sum() == YEAR
+    out["from_high"] = (close.iloc[-1] / year.max() - 1).where(full)
+    out["mark"] = ""
+    out.loc[full & (close.iloc[-1] == year.max()), "mark"] = NEW_HIGH
+    out.loc[full & (close.iloc[-1] == year.min()), "mark"] = NEW_LOW
+    return out
 
 
 def market_summary(

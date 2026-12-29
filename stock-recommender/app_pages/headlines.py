@@ -22,17 +22,22 @@ def render(view: View, ticker: str) -> None:
         st.caption("No headlines loaded.")
         return
     _tone_caption(view, ticker, own)
-    own = news.score_headlines(own)
-    if finbert.is_installed():
-        own["finbert"] = _finbert_tone(tuple(own["title"]))
-    own = own.sort_values("published", ascending=False)
+    own = scored(own).sort_values("published", ascending=False)
     left, right = st.columns([1, 2], gap="medium")
     with left:
         drawn = own.assign(score=own["finbert"]) if "finbert" in own else own
         fig = charts.news_tone(drawn, mode=view.mode, synthetic=view.data.synthetic)
         chart(fig, "tone", f"Headline tone for {ticker}")
     with right:
-        _headline_table(own)
+        table(own)
+
+
+def scored(headlines: pd.DataFrame) -> pd.DataFrame:
+    """The headlines with their word-list score, and FinBERT's if it is installed."""
+    out = news.score_headlines(headlines)
+    if finbert.is_installed():
+        out["finbert"] = _finbert_tone(tuple(out["title"]))
+    return out
 
 
 def _fetch(ticker: str) -> None:
@@ -71,9 +76,9 @@ def _tone_caption(view: View, ticker: str, own: pd.DataFrame) -> None:
     st.caption(caption)
 
 
-def _headline_table(headlines: pd.DataFrame) -> None:
+def table(headlines: pd.DataFrame, with_ticker: bool = False) -> None:
     # Feed links are untrusted: only web addresses are shown.
     safe_urls = headlines["url"].where(headlines["url"].str.match(r"(?i)https?://"), None)
     columns = ["published", "title", "finbert", "score", "url"]
-    shown = [column for column in columns if column in headlines]
+    shown = ["ticker"] * with_ticker + [column for column in columns if column in headlines]
     table_of(headlines.assign(url=safe_urls)[shown], hide_index=True)

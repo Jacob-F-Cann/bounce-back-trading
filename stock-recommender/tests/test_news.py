@@ -208,3 +208,13 @@ def test_fetch_headlines_live():
     out = news.fetch_headlines(["AAPL"])
     assert not out.empty
     assert_contract_dtypes(out)
+
+
+def test_a_saved_snapshot_reads_back(tmp_path):
+    when = pd.Timestamp("2026-01-05 14:30", tz="UTC")
+    row = ("AAA", when, "NA", "", "https://example.com")  # "NA" is text, not a gap
+    path = tmp_path / "headlines.csv"
+    news.save_snapshot(pd.DataFrame([row], columns=news.COLUMNS), path)
+    saved = news.read_snapshot(path).iloc[0]
+    assert (saved["published"], saved["title"], saved["publisher"]) == (when, "NA", "")
+    assert saved["fetched_at"] > when

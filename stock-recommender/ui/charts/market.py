@@ -283,3 +283,32 @@ def lines(table, title, subtitle, benchmark=None, percent=False, *, mode="light"
     fig.update_xaxes(hoverformat="%d %b %Y")
     fig.update_layout(margin_r=max(72, 8 * max(len(str(end.name)) for end in ends) + 20))
     return finish(fig, mode, title, subtitle, synthetic)
+
+
+def daily_moves(moves: pd.DataFrame, *, mode="light", synthetic=False) -> go.Figure:
+    """`moves`: columns change and times_usual, in the order to draw them from the top."""
+    title = "Biggest moves for their size"
+    sub = "The day's move divided by each name's usual daily move. Labels show the move itself."
+    data = moves.dropna(subset=["change", "times_usual"])
+    if data.empty:
+        return empty_figure("No moves to show.", mode, title, synthetic)
+    t = TOKENS[mode]
+    fig = go.Figure(
+        go.Bar(
+            x=data["times_usual"],
+            y=list(data.index),
+            orientation="h",
+            marker={"color": [t["up"] if x >= 0 else t["down"] for x in data["times_usual"]]},
+            text=[f"{change:+.1%}" for change in data["change"]],
+            textposition="outside",
+            textfont={"size": 12, "color": t["ink"]},
+            cliponaxis=False,
+            hovertemplate="%{y}: %{text}, %{x:.1f} times usual<extra></extra>",
+        )
+    )
+    fig.add_vline(x=0, line={"color": t["axis"], "width": 1})
+    limit = 1.25 * max(data["times_usual"].abs().max(), 1.0)
+    fig.update_xaxes(range=[-limit, limit], ticksuffix="x", showspikes=False)
+    fig.update_yaxes(autorange="reversed", showgrid=False, ticksuffix="  ", type="category")
+    fig.update_layout(bargap=0.35, hovermode="closest", showlegend=False)
+    return finish(fig, mode, title, sub, synthetic, height=140 + 28 * len(data))

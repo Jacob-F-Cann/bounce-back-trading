@@ -134,6 +134,14 @@ def summarise_sentiment(headlines: pd.DataFrame, asof: pd.Timestamp, cfg: Config
     return pd.DataFrame({"sentiment": mean, "n_headlines": count, "sentiment_label": label})
 
 
+def read_snapshot(path: str | Path) -> pd.DataFrame:
+    """Every headline saved by save_snapshot."""
+    saved = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for column in ("published", "fetched_at"):
+        saved[column] = pd.to_datetime(saved[column], utc=True, format="ISO8601")
+    return saved
+
+
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int:
     """Append unseen (ticker, title) rows with a UTC `fetched_at`; return how many."""
     path, key = Path(path), ["ticker", "title"]

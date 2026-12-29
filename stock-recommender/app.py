@@ -18,6 +18,7 @@ from app_pages import (
     saving,
     screener,
     stock,
+    today,
 )
 from app_pages.view import build_view
 from ui import appearance
@@ -25,6 +26,7 @@ from ui.styles import page_css
 
 PAGES = {
     "Market": market.render,
+    "Today": today.render,
     "Screener": screener.render,
     "Stock": stock.render,
     "Compare": compare.render,

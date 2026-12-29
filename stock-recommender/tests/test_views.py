@@ -125,3 +125,23 @@ def test_probability_steps_reach_the_models_probability():
     assert steps["before"].iloc[0] == pytest.approx(1 / (1 + np.exp(1.0)))
     assert steps["before"].iloc[1] == pytest.approx(steps["after"].iloc[0])
     assert steps["after"].iloc[-1] == pytest.approx(1 / (1 + np.exp(-0.3)))
+
+
+def test_daily_moves_compare_the_last_day_with_the_days_before():
+    days = pd.bdate_range("2024-01-01", periods=300)
+    steady = pd.Series(100 * np.cumprod(np.where(np.arange(300) % 2, 1.01, 0.995)), days)
+    jumped = steady.copy()
+    jumped.iloc[-1] = jumped.iloc[-2] * 1.10
+    recent = steady.where(np.arange(300) >= 280)
+    close = pd.DataFrame({"STEADY": steady, "JUMPED": jumped, "FALLEN": 1 / jumped, "NEW": recent})
+    out = views.daily_moves(close)
+    assert out.loc["JUMPED", "change"] == pytest.approx(0.10)
+    assert out.loc["JUMPED", "usual"] == out.loc["STEADY", "usual"]  # the jump itself is left out
+    assert out.loc["JUMPED", "times_usual"] == pytest.approx(0.10 / out.loc["JUMPED", "usual"])
+    assert out["mark"].to_dict() == {
+        "STEADY": views.NEW_HIGH,
+        "JUMPED": views.NEW_HIGH,
+        "FALLEN": views.NEW_LOW,
+        "NEW": "",
+    }
+    assert out.loc["NEW", ["times_usual", "from_high"]].isna().all()

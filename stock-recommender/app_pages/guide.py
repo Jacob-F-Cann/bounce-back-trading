@@ -6,6 +6,7 @@ import streamlit as st
 from app_pages.view import View
 
 INTROS = {
+    "Today": "What stands out in your watchlist on the last price date. Facts, not forecasts.",
     "Market": "What prices have done lately, across every stock in the list.",
     "Screener": "Every stock, ranked by a simple formula. Use it to narrow the list, "
     "not as a forecast.",

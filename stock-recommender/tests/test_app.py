@@ -14,7 +14,7 @@ from stockrec import data, earnings, finbert, jump, news, recommend, risk, synth
 from ui.theme import TOKENS
 
 APP = str(Path(__file__).parents[1] / "app.py")
-PAGES = ["Market", "Screener", "Stock", "Compare", "Models", "Evidence"]
+PAGES = ["Market", "Today", "Screener", "Stock", "Compare", "Models", "Evidence"]
 
 
 @pytest.fixture(autouse=True)
@@ -365,6 +365,14 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     assert len(ok(at.run()).get("plotly_chart")) == 3
     at.session_state["page"] = "Screener"
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
+
+
+def test_today_puts_the_most_unusual_move_first():
+    at = start("Today")
+    table = at.dataframe[0].value
+    size = table["times_usual"].abs()
+    assert size.is_monotonic_decreasing and len(table) == 3
+    assert "did not necessarily cause it" in texts(at)
 
 
 @pytest.mark.parametrize("installed", [True, False])

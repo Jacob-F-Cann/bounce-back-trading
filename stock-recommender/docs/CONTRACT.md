@@ -10,9 +10,10 @@ stock-recommender/
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
+  docs/NEWS_TEST.md  docs/ROADMAP.md
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
-    loading.py  view.py  guide.py  market.py  screener.py  stock.py  headlines.py  compare.py
+    loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
     models.py  evidence.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
@@ -286,6 +287,7 @@ def said_and_happened(prob, outcome, groups) -> pd.DataFrame  # index group; col
 # news.py
 def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
 def score_headlines(headlines: pd.DataFrame) -> pd.DataFrame        # adds `score`
+def read_snapshot(path) -> pd.DataFrame                             # with fetched_at, UTC
 def summarise_sentiment(headlines: pd.DataFrame, asof: pd.Timestamp, cfg: Config) -> pd.DataFrame
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int
 
@@ -316,6 +318,7 @@ FINGERPRINT: list[str]                                   # features shown per st
 class MarketSummary(NamedTuple): rising, median_return, benchmark_return, frothy_share
 def close_table(prices, benchmark) -> pd.DataFrame                  # benchmark calendar, ffill <= MAX_FILL
 def close_on(prices, calendar) -> pd.DataFrame                       # the same, on another calendar
+def daily_moves(close, days=63) -> pd.DataFrame                     # last, change, usual, times_usual, from_high, mark
 def recent_volatility(close, days=63) -> pd.Series                  # annualised
 def window_returns(close, days) -> pd.Series                        # all NaN if history is too short
 def market_summary(returns, benchmark, distance_from_average, frothy_above) -> MarketSummary
@@ -422,10 +425,10 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
 
 **watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Screener, Stock, Compare, Models, Evidence; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Screener, Stock, Compare, Models, Evidence; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
