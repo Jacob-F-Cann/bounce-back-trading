@@ -32,6 +32,7 @@ class View:
     table: pd.DataFrame  # today's recommendations plus the columns the pages show
     headlines: pd.DataFrame | None  # invented for the demo, else those fetched this session
     mode: str  # key of ui.theme.TOKENS, for the charts
+    run_id: int | None = None  # this run in the screening database; None if it is not saved
 
 
 def cut_to_span(frame: pd.DataFrame, span: str) -> pd.DataFrame:

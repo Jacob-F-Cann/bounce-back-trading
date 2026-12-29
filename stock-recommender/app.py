@@ -3,10 +3,22 @@
 stockrec calculates, ui/ draws and app_pages/ loads and arranges.
 """
 
+from dataclasses import replace
+
 import pandas as pd
 import streamlit as st
 
-from app_pages import compare, evidence, guide, loading, market, models, screener, stock
+from app_pages import (
+    compare,
+    evidence,
+    guide,
+    loading,
+    market,
+    models,
+    saving,
+    screener,
+    stock,
+)
 from app_pages.view import build_view
 from ui import appearance
 from ui.styles import page_css
@@ -115,6 +127,7 @@ def draw(source: str, mode: str) -> None:
     page = header(dataset)
     data_warnings(dataset)
     view = build_view(dataset, watch, ai_group, mode)
+    view = replace(view, run_id=saving.save_run(view))
     guide.intro(page)
     PAGES[page](view)
     st.divider()

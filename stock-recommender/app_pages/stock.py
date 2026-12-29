@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app_pages import ai_era, headlines, shap_views
+from app_pages import ai_era, headlines, saving, shap_views
 from app_pages.view import SPANS, View, cut_to_span
 from stockrec import diagnostics, earnings, views
 from ui import charts
@@ -28,6 +28,7 @@ def render(view: View) -> None:
     if close.empty:
         st.info("No price history for this stock.")
         return
+    saving.save_selection(view, [ticker], "stock page")
     with beside_picker:
         badges(row)
     _key_figures(view, row, close)

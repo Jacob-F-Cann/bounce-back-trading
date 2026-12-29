@@ -14,6 +14,7 @@ stock-recommender/
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  screener.py  stock.py  headlines.py  compare.py
     models.py  evidence.py
+    saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
     theme.py  colour schemes and the shared chart look
@@ -39,8 +40,11 @@ stock-recommender/
     reasons.py  the reasons text of the recommendations
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
+    database.py  SQLite helpers shared by the two databases
+    screening_db.py  ranked stocks and the viewer's choices
+    modelling_db.py  model data, tests and scores
     cli.py
-  tests/                              one test file per module
+  tests/                              one test file per module; the databases share one
 ```
 Generated and git-ignored: `data/`, `artifacts/`.
 
@@ -49,7 +53,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -318,6 +322,21 @@ def cone_coverage(close, steps=21, window=63) -> tuple[int, int]    # (inside, t
 def closest(close, ticker, benchmark, n=8, window=126) -> pd.Series
 def cluster_corr(close, tickers, benchmark, window=126) -> pd.DataFrame
 
+# database.py
+def connect(path, schema, version)      # context manager: one transaction; ValueError on another table layout
+def insert(conn, table, rows, replace=False) -> None
+def insert_one(conn, table, row: dict) -> int                      # the new row's id
+def frame_hash(frame) -> str        # also: now, settings_text, code_version, fingerprint
+
+# screening_db.py   (tables: see SCHEMA)
+def save_screen(path, analysis, ranking, prices, watchlist, ai_group, frothy_above, cfg, model_run=None) -> int   # run id
+def save_filter(path, run_id, settings: dict, tickers) -> None
+def save_comparison(path, run_id, close, falls, corr) -> None
+def save_selection(path, run_id, tickers, how) -> None
+
+# modelling_db.py   (tables: see SCHEMA)
+def save_run(path, analysis, prices, earnings, cfg) -> str         # the run's fingerprint
+
 # cli.py
 def main(argv: list[str] | None = None) -> int
 ```
@@ -380,6 +399,15 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 - Flags: top fifth today. `jump_prob` is NaN if the gate fails.
 
 **Synthetic.** In `make_prices("jump")` each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI and the app's demo use `synthetic.CONFIG`, so every synthetic test date counts.
+
+## Databases
+
+- `data/screening.db` and `data/modelling.db`. `screen_runs.model_run` is `model_runs.fingerprint`.
+- The app saves real prices only, and only when opened at a local address. `View.run_id` is None when nothing is saved.
+- An identical run is saved once. A failed save shows a warning and never stops a page.
+- `modelling_db.DETAIL_TABLES` hold only the run with `has_details = 1`. Other tables keep every run.
+- Changing a table means raising that module's `VERSION`. An older file is refused, never altered.
+- Dates are `YYYY-MM-DD`, times are UTC, true and false are 1 and 0, missing is NULL.
 
 ## Presentation
 

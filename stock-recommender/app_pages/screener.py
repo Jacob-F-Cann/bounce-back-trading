@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from app_pages import saving
 from app_pages.view import View
 from ui import charts
 from ui.components import chart, download, go_to, pick, table_of
@@ -31,7 +32,11 @@ def render(view: View) -> None:
     if matching.empty:
         st.info("No names match. Loosen a filter.")
         return
+    if len(matching) < len(view.table):
+        saving.save_filter(view, _filter_settings(view.data.source), list(matching.index))
     selected = _scatter_selection(view, matching)
+    if len(selected) < len(matching):
+        saving.save_selection(view, sorted(selected.index), "screener chart")
     _ranked_table(view, selected)
 
 
@@ -88,6 +93,20 @@ def _filtered(view: View) -> pd.DataFrame:
         keep &= table["frothy"]
         st.caption(FROTH_NOTE)
     return table[keep]
+
+
+def _filter_settings(source: str) -> dict:
+    """What the filters are set to. A slider at its limit hides nothing."""
+    widgets = {
+        "group": f"group_{source}",
+        "max_volatility_pct": f"vol_63_{source}",
+        "past_year_return_pct": f"mom_12_1_{source}",
+        "min_daily_volume_musd": f"dollar_vol_21_{source}",
+        "hide_warnings": "calm",
+        "passed_screen_only": "passed",
+        "frothy_only": "frothy",
+    }
+    return {name: st.session_state[key] for name, key in widgets.items()}
 
 
 def _slider_limits(values: pd.Series) -> tuple[float, float]:

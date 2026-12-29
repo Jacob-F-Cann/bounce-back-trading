@@ -1,4 +1,6 @@
 import socket
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pandas as pd
@@ -7,7 +9,7 @@ import streamlit as st
 from streamlit import config
 from streamlit.testing.v1 import AppTest
 
-from app_pages import models
+from app_pages import models, saving
 from stockrec import data, earnings, jump, news, recommend, risk, synthetic
 from ui.theme import TOKENS
 
@@ -282,3 +284,57 @@ def test_news_failure_and_unsafe_link(monkeypatch, real):
     table = ok(at.run()).dataframe[-1].value.set_index("title")
     assert pd.isna(table.loc["bad", "url"])
     assert table.loc["good", "url"] == "https://example.com/a"
+
+
+@pytest.fixture
+def saved(monkeypatch, tmp_path):
+    """Send both databases to a temporary folder, as if the app ran on the viewer's computer."""
+    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
+    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    monkeypatch.setattr(saving, "on_own_computer", lambda: True)
+    return tmp_path
+
+
+def rows(path, sql):
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute(sql).fetchall()
+
+
+def test_demo_data_is_never_saved(saved):
+    start("Stock")
+    assert not list(saved.iterdir())
+
+
+def test_nothing_is_saved_for_visitors_to_a_public_host(real, saved, monkeypatch):
+    monkeypatch.setattr(saving, "on_own_computer", lambda: False)
+    start("Stock", "Real prices")
+    assert not list(saved.iterdir())
+
+
+def test_real_runs_and_choices_are_saved_once(real, saved):
+    at = start("Stock", "Real prices")
+    ok(at.run())
+    path = saved / "screening.db"
+    linked = rows(path, "SELECT model_run FROM screen_runs")
+    assert linked == rows(saved / "modelling.db", "SELECT fingerprint FROM model_runs")
+    assert len(linked) == 1
+    assert len(rows(path, "SELECT * FROM selections")) == 1
+
+    at.session_state["page"] = "Compare"
+    ok(ok(at.run()).run())
+    assert len(rows(path, "SELECT * FROM comparisons")) == 1
+
+    at.session_state["page"] = "Screener"
+    ok(at.run())
+    assert rows(path, "SELECT * FROM filters") == []  # nothing is filtered yet
+    ok(at.toggle(key="frothy").set_value(True).run())
+    settings, matching = rows(path, "SELECT settings, n_matching FROM filters")[0]
+    assert '"frothy_only": true' in settings
+    assert matching == rows(path, "SELECT SUM(frothy) FROM screened_stocks")[0][0]
+
+
+def test_a_failed_save_does_not_stop_the_page(real, saved):
+    (saved / "screening.db").write_text("this is not a database, it is a text file")
+    at = start("Stock", "Real prices")
+    assert "was not saved" in texts(at)
+    assert "What the models say" in texts(at)

@@ -112,6 +112,63 @@ export SEC_USER_AGENT="your name and contact"
 .venv/bin/stockrec recommend        # ranks names; also fetches news into data/headlines.csv
 ```
 
+## Query the saved data
+
+When you open the app on your own computer and load real prices, it saves to two SQLite files. The demo is never saved. Neither is anything on the public site, where it would record visitors' choices.
+
+**`data/screening.db`: the stocks.** One run is saved for each new price date, price refresh or watchlist.
+
+| Table or view | Contents |
+|---|---|
+| `screen_runs` | Date, watchlist, settings, and whether each ranking or flag came from a model or a simple rule |
+| `screened_stocks` | Every stock in a run: rank, screen checks, scores, warnings, returns, volatility, reasons |
+| `prices` | Daily prices from the first saved run on |
+| `filters`, `filter_matches` | Screener filters you used, and the stocks that matched |
+| `comparisons`, `compared_stocks`, `compared_pairs` | Compare page: returns, worst falls, correlations |
+| `selections` | Stocks you opened or picked on the Screener chart |
+| `latest_ranking` (view) | The newest run, in rank order |
+| `performance_since` (view) | How each ranked stock has done since, against SPY. Empty until there are two later price dates |
+
+**`data/modelling.db`: the models.** `model` is `jump` (5% day), `risk` (volatility) or `return`. `era` is `history` (decides pass or fail) or `ai` (a caution only).
+
+| Table | Contents |
+|---|---|
+| `model_runs` | Data range, settings, package versions and a hash of the code |
+| `model_tests`, `test_checks`, `test_metrics` | Results of each test, next to the simple rules the model must beat |
+| `today_scores`, `shap_values` | Each model's score for each stock, and why. Includes models the app does not use |
+| `model_inputs` | Inputs and outcomes for every training and test date |
+| `training_dates` | The dates that trained today's models |
+| `predictions`, `results_by_date` | Each out-of-sample prediction with what happened, and scores per test date |
+
+The last three rows of that table cover the newest run only (`has_details = 1`), which keeps the file near 140 MB. Everything else is kept for every run. The comments in `screening_db.py` and `modelling_db.py` explain the columns.
+
+Open a file with `sqlite3 -header -column data/screening.db`, or in Python with `pandas.read_sql_query(sql, sqlite3.connect("data/screening.db"))`. Examples:
+
+```sql
+-- screening.db: best-ranked stocks without a volatility warning
+SELECT rank, ticker, final_score, vol_63 FROM latest_ranking
+WHERE passed AND NOT risk_flag LIMIT 10;
+
+-- screening.db: have the top 20 beaten SPY since each run?
+SELECT asof, until, AVG(excess_return) FROM performance_since
+WHERE rank <= 20 GROUP BY run_id;
+
+-- modelling.db: when the 5% day model said 30%, how often did it happen?
+SELECT ROUND(probability, 1) AS said, COUNT(*) AS n, AVG(happened) AS happened
+FROM predictions WHERE model = 'jump' AND era = 'history' GROUP BY said;
+
+-- modelling.db: today's ranking beside the 5% day score
+ATTACH 'data/screening.db' AS screening;
+SELECT s.ticker, s.rank, t.probability
+FROM screening.latest_ranking s
+JOIN screening.screen_runs r USING (run_id)
+JOIN model_runs m ON m.fingerprint = r.model_run
+JOIN today_scores t ON t.run_id = m.run_id AND t.ticker = s.ticker AND t.model = 'jump'
+ORDER BY t.probability DESC LIMIT 10;
+```
+
+Runs that share price dates are not independent, so many good runs in a row are not much evidence. Trying many queries until one looks good is the same trap as testing many models.
+
 ## Host it on Streamlit Community Cloud
 
 The app is live at https://bounce-back-trading.streamlit.app. To set up another copy: at share.streamlit.io, choose "Create app" and enter:
@@ -148,6 +205,8 @@ universe.txt + watchlist.txt
         |  (interest from watchlist correlation; news, risk, jump are display only)
         |
   cli.py / app.py ---- output
+        |
+  screening_db.py, modelling_db.py ---- real runs saved by the app (data/*.db)
 ```
 
 - `config.py`: settings in one frozen dataclass, and the feature lists.
@@ -166,6 +225,8 @@ universe.txt + watchlist.txt
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.
 - `views.py`: look-back calculations for display.
+- `screening_db.py`, `modelling_db.py`: tables and saving for the two SQLite files.
+- `database.py`: the SQLite helpers they share.
 - `cli.py`: the commands.
 - `app.py`: the Streamlit entry point. `app_pages/` has one module per page, plus loading and shared sections.
 - `ui/`: theme, shared components and Plotly figure builders; presentation only.

@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from app_pages import saving
 from app_pages.view import View, cut_to_span
 from stockrec import views
 from ui import charts
@@ -22,8 +23,9 @@ def render(view: View) -> None:
         st.info("These names share too little price history. Try others.")
         return
     _rebased_prices(view, chosen, close)
-    _falls(view, close)
-    _correlations(view, chosen)
+    falls = _falls(view, close)
+    corr = _correlations(view, chosen)
+    saving.save_comparison(view, close, falls, corr)
 
 
 def _controls(view: View) -> tuple[list[str], str]:
@@ -65,7 +67,8 @@ def _rebased_prices(view: View, chosen: list[str], close: pd.DataFrame) -> None:
     chart(fig, "rebased", "Rebased prices of the chosen names", rebased)
 
 
-def _falls(view: View, close: pd.DataFrame) -> None:
+def _falls(view: View, close: pd.DataFrame) -> pd.DataFrame:
+    """Draw and return each name's fall from its highest close."""
     falls = views.drawdown(close)
     fig = charts.lines(
         falls,
@@ -77,10 +80,11 @@ def _falls(view: View, close: pd.DataFrame) -> None:
         synthetic=view.data.synthetic,
     )
     chart(fig, "falls", "Drawdown of the chosen names", falls)
+    return falls
 
 
-def _correlations(view: View, chosen: list[str]) -> None:
-    """Heatmap of the chosen names, the watchlist and each chosen name's neighbours."""
+def _correlations(view: View, chosen: list[str]) -> pd.DataFrame:
+    """Draw and return correlations of the chosen names, the watchlist and close neighbours."""
     close, benchmark = view.data.close, view.data.benchmark
     cluster = [*chosen, *view.watch]
     for ticker in chosen:
@@ -89,3 +93,4 @@ def _correlations(view: View, chosen: list[str]) -> None:
     corr = views.cluster_corr(close, cluster[:MAX_HEATMAP_NAMES], benchmark)
     fig = charts.heatmap(corr, mode=view.mode, synthetic=view.data.synthetic)
     chart(fig, "heatmap", "Correlation heatmap", corr)
+    return corr
