@@ -51,10 +51,10 @@ def real(monkeypatch, fresh):
     filed = synthetic.make_earnings(prices.rename(index={"SPY": "SYN_MKT"}, level="ticker"))
     seen, analyse = {}, recommend.analyse
 
-    def spy(loaded, cfg, source, earnings=None):
+    def spy(loaded, cfg, source, earnings=None, past=None):
         dates, tickers = (loaded.index.get_level_values(level) for level in ("date", "ticker"))
         seen.update(first=dates.min(), source=source, tickers=set(tickers))
-        return analyse(loaded, cfg, source, earnings)
+        return analyse(loaded, cfg, source, earnings, past)
 
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
     monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)

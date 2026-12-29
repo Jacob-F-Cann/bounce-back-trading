@@ -98,7 +98,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Today, Screener, Stock, Compare, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Equations has the formula and assumptions behind every number. It opens on demo data. The first load of real prices takes about a minute, because every model is tested again. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Today, Screener, Stock, Compare, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Equations has the formula and assumptions behind every number. It opens on demo data. The first load of real prices takes under a minute on a laptop and longer on the live app. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices only. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -111,6 +111,12 @@ export SEC_USER_AGENT="your name and contact"
 .venv/bin/stockrec evaluate --target jump
 .venv/bin/stockrec recommend        # ranks names; also fetches news into data/headlines.csv
 ```
+
+## Saved past scores
+
+The tests use only outcomes known before 30 November 2022, so their scores do not change from day to day. `past_scores/` keeps them (model, date, ticker, chance and fold; no prices or outcomes), and the app loads them instead of refitting hundreds of models. It still works out every outcome and verdict from current prices, and it still fits today's models. `stockrec evaluate` and `stockrec recommend` never use the saved scores.
+
+After a change to `universe.txt` or to the scoring code (listed in `src/stockrec/past_scores.py`), the app ignores the file and refits everything, and a test fails until you run `.venv/bin/stockrec save-scores` and commit the result. Run it too after `update-earnings` adds older filings.
 
 ## FinBERT headline tone (optional)
 
@@ -249,6 +255,7 @@ universe.txt + watchlist.txt
 - `stockrec evaluate [--target return|risk|jump] [--era history|ai] [--from DATE] [--to DATE] [--synthetic ...]`. Jump uses the boosted-tree model; the others use the logit. `--to` cuts prices before any feature or label is built. `--from` drops earlier test dates only. `--era ai` scores the AI era, as a caution.
 - `stockrec update-earnings`: SEC filing dates. A ticker that fails keeps its old rows.
 - `stockrec recommend [--top N] [--no-news]`, `stockrec snapshot-news`.
+- `stockrec save-scores` refits every past test and writes `past_scores/`.
 - Real `evaluate` runs of any target append to `artifacts/trials.csv`.
 
 ## Synthetic check

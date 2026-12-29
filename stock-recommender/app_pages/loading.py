@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from stockrec import data, earnings, recommend, synthetic, views
+from stockrec import data, earnings, past_scores, recommend, synthetic, views
 from stockrec.config import Config
 
 ROOT = Path(__file__).parents[1]
@@ -15,11 +15,12 @@ DEMO = "Demo data"
 REAL = "Real prices"
 HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
-KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+KEEP_FOR = "12h"  # testing the models on real prices is slow
 # Full paths, because a host may start the app from the repository root.
 PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "data" / "earnings.csv"
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
+PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
 EARNINGS_AGE_DAYS = 30  # offer an update after this long
 
 CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
@@ -36,6 +37,7 @@ class Dataset:
     close: pd.DataFrame  # close as dates x tickers, including the benchmark
     earnings: pd.DataFrame | None  # filing dates; None if the file was rejected
     earnings_problem: str | None  # why the earnings file was ignored
+    scores_saved_on: str | None  # date of the saved past scores; None if all were calculated now
     stocks: list[str]  # loaded stock tickers, sorted
     default_watchlist: list[str]  # the watchlist a new session starts with
     # Saved watchlist names outside the universe: shown, but never part of a model or ranking.
@@ -87,9 +89,11 @@ def load_extra(names, _max_age=float("inf")):
     return prices[prices.index.get_level_values("ticker").isin(names)]
 
 
-@st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
+@st.cache_data(
+    ttl=KEEP_FOR, show_spinner="Scoring the stocks. Real prices can take a few minutes..."
+)
 def analyse(source, tickers):
-    """(analysis, filing dates, problem with the earnings file)."""
+    """(analysis, filing dates, problem with the earnings file, date of the saved scores)."""
     prices = load(source, tickers)
     filed, problem = None, None
     try:
@@ -100,8 +104,9 @@ def analyse(source, tickers):
     except ValueError as exc:
         problem = f"Earnings file ignored: {exc}"
     kind = "synthetic" if source == DEMO else "yfinance"
-    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed)
-    return analysis, filed, problem
+    past = None if source == DEMO else past_scores.load(PAST_SCORES, tickers)
+    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed, past=past)
+    return analysis, filed, problem, past.saved_on if past else None
 
 
 @st.cache_data(ttl=KEEP_FOR)
@@ -158,7 +163,7 @@ def read_ticker_lists(source: str) -> tuple[list[str], tuple[str, ...]]:
 
 def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> Dataset:
     prices = load(source, tickers)
-    analysis, filed, problem = analyse(source, tickers)
+    analysis, filed, problem, scores_saved_on = analyse(source, tickers)
     close = closes(source, tickers)
     stocks = sorted(analysis.features.index)
     if source == DEMO:
@@ -174,6 +179,7 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
         close=close,
         earnings=filed,
         earnings_problem=problem,
+        scores_saved_on=scores_saved_on,
         stocks=stocks,
         default_watchlist=watchlist,
         extra_prices=extra,
