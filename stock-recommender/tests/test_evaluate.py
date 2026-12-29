@@ -3,15 +3,16 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.metrics import roc_auc_score
 
 from stockrec.config import Config
 from stockrec.evaluate import auc_by_date, evaluate, flag_top, format_report
 from stockrec.features import compute_features, get_calendar, make_labels
 from stockrec.model import predict_oos
 from stockrec.screen import apply_screen
-from stockrec.synthetic import BENCHMARK, make_prices
+from stockrec.synthetic import BENCHMARK, CONFIG, make_prices
 
-CFG = Config(benchmark=BENCHMARK)
+CFG = CONFIG
 
 
 def prepare(mode, seed):
@@ -128,3 +129,16 @@ def test_flag_top_and_auc_by_date():
     assert flagged.tolist() == [False] * 4 + [True] + [False] * 5  # a flat date flags nobody
     out = auc_by_date(data, "up", ["score"])
     assert out.to_dict("list") == {"n_names": [5], "auc_score": [1.0]}  # one-class date skipped
+
+
+def test_auc_by_date_matches_sklearn_with_ties():
+    rng = np.random.default_rng(0)
+    dates = pd.bdate_range("2021-01-04", periods=30).as_unit("ns")
+    index = pd.MultiIndex.from_product([dates, range(40)], names=["date", "ticker"])
+    data = pd.DataFrame({"score": rng.integers(0, 8, 1200), "up": rng.integers(0, 2, 1200)}, index)
+    data.loc[dates[3], "up"] = 1  # one class only: no AUC for this date
+    out = auc_by_date(data, "up", ["score"])
+    assert dates[3] not in out.index and len(out) == 29
+    for date, value in out["auc_score"].items():
+        day = data.loc[date]
+        assert value == pytest.approx(roc_auc_score(day["up"], day["score"]), abs=1e-12)

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from stockrec.diagnostics import calibration, threshold_sweep
+from stockrec.diagnostics import calibration, said_and_happened, threshold_sweep
 
 
 def scores(n_dates=40, n_names=100, seed=0):
@@ -49,3 +49,14 @@ def test_calibration():
     assert (table["predicted"] - table["observed"]).abs().max() < 0.08
     few = calibration(data["good"].iloc[:20], data["hit"].iloc[:20])
     assert few.empty
+
+
+def test_said_and_happened_by_group():
+    prob = pd.Series([0.2] * 40 + [0.6] * 40 + [0.9] * 5)
+    outcome = pd.Series([0.0, 1.0] * 20 + [1.0] * 45)
+    position = prob.index.to_series()
+    groups = {"low": position < 40, "high": position.between(40, 79), "few": position >= 80}
+    table = said_and_happened(prob, outcome, groups)
+    assert list(table.index) == ["low", "high"]  # too few rows say nothing
+    assert table["n"].tolist() == [40, 40]
+    np.testing.assert_allclose(table[["predicted", "observed"]], [[0.2, 0.5], [0.6, 1.0]])

@@ -33,10 +33,17 @@ def source_picker() -> str:
         )
 
 
-def refresh_button(source: str, tickers: tuple[str, ...]) -> None:
+def refresh_buttons(source: str, tickers: tuple[str, ...]) -> None:
     with st.sidebar:
         if st.button("Refresh prices", icon=":material/sync:"):
             loading.refresh_prices(source, tickers)
+        if loading.earnings_need_update() and st.button(
+            "Get earnings dates",
+            icon=":material/event:",
+            help="The 5% day model needs them. From SEC filings; takes about 6 minutes.",
+        ):
+            with st.spinner("Getting earnings dates from the SEC, about 6 minutes..."):
+                loading.update_earnings(source, tickers)
 
 
 def load_dataset(source: str) -> loading.Dataset | None:
@@ -44,7 +51,7 @@ def load_dataset(source: str) -> loading.Dataset | None:
     try:
         watchlist, tickers = loading.read_ticker_lists(source)
         if source == loading.REAL:
-            refresh_button(source, tickers)
+            refresh_buttons(source, tickers)
         return loading.read_dataset(source, tickers, watchlist)
     except Exception as exc:
         st.error(f"Could not analyse these prices: {exc}")

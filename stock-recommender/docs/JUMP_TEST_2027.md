@@ -2,6 +2,8 @@
 
 Drafted 29 December 2026. It counts as predeclared only if it is committed before the first test date, 8 January 2027.
 
+**On hold: this plan no longer matches the code.** Since 29 December 2026 the app's model learns only from dates before 30 November 2022 (`LONG_HISTORY_TEST.md`), `jump_from` and `jump_to` are gone, and the app's AI-era check scores every new date, 2027 included. Before 8 January 2027, either rewrite this plan for the new model or drop it. If nothing is decided by then, treat it as dropped.
+
 ## Why
 
 The 2025-2026 test in `JUMP_TEST.md` was run once and passed. Those dates are used up. This is a second one-time test of the same model on dates that had not happened when this was written.

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,9 +7,9 @@ import pytest
 from stockrec import model
 from stockrec.config import FEATURES, RISK_FEATURES, Config
 from stockrec.features import compute_features, get_calendar, make_labels
-from stockrec.synthetic import BENCHMARK, make_prices
+from stockrec.synthetic import BENCHMARK, CONFIG, make_prices
 
-CFG = Config(benchmark=BENCHMARK)
+CFG = CONFIG
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +23,7 @@ def data():
 
 def test_splits_embargo_and_spacing(data):
     _, labels, calendar = data
-    CFG = Config(benchmark=BENCHMARK, min_train=756, test_size=252)  # few, long folds
+    CFG = replace(CONFIG, min_train=756, test_size=252)  # few, long folds
     folds = model.walk_forward_splits(calendar, CFG)
     assert len(folds) == 3
     ends = labels["label_end"].groupby(level="date").first()
@@ -121,13 +123,32 @@ def test_predict_oos_schema_and_empty(data):
     assert empty.index.names == ["date", "ticker"]
 
 
-def test_fit_final_and_explain(data):
+def test_ai_era_never_trains_and_no_outcome_crosses_into_it(data):
+    _, labels, calendar = data
+    era = 900
+    cfg = replace(CFG, ai_era_from=str(calendar[era].date()))
+    ends = labels["label_end"].groupby(level="date").first()
+    folds = model.walk_forward_splits(calendar, cfg)
+    for train, test in folds:
+        assert (ends[train] < calendar[era]).all()
+        crossing = (test < calendar[era]) & (ends[test] >= calendar[era])
+        assert not crossing.any()
+    recent = [fold for fold in folds if fold.test_dates[0] >= calendar[era]]
+    assert len(recent) == 1  # one block, because its model never changes
+    today = model.final_train_dates(calendar, cfg.horizon, cfg)
+    assert today.equals(recent[0].train_dates)
+    same = model.walk_forward_splits(calendar, CFG)
+    assert folds[0].train_dates.equals(same[0].train_dates)
+
+
+def test_ai_era_prices_do_not_change_todays_model(data):
     features, labels, calendar = data
-    fitted = model.fit_final(features, labels, calendar, CFG)
-    X = model.rank_features(features).tail(40)
-    parts = model.explain(fitted, X)
-    assert parts.index.equals(X.index) and list(parts.columns) == FEATURES
-    logits = parts.sum(axis=1) + fitted[-1].intercept_[0]
-    np.testing.assert_allclose(1 / (1 + np.exp(-logits)), fitted.predict_proba(X)[:, 1])
-    with pytest.raises(ValueError):
-        model.explain(model.build_model("hgb"), X)
+    cfg = replace(CFG, ai_era_from=str(calendar[900].date()))
+    clean = model.fit_final(features, labels, calendar, cfg)[-1].coef_
+    recent = features.index.get_level_values("date") >= calendar[900]
+    noise = np.random.default_rng(0).normal(size=(recent.sum(), features.shape[1]))
+    changed = features.copy()
+    changed.loc[recent] = noise
+    flipped = labels.assign(beat=labels["beat"].where(~recent, 1 - labels["beat"]))
+    np.testing.assert_array_equal(model.fit_final(changed, flipped, calendar, cfg)[-1].coef_, clean)
+    assert not np.array_equal(model.fit_final(changed, flipped, calendar, CFG)[-1].coef_, clean)

@@ -16,6 +16,7 @@ from stockrec.features import get_calendar, wide_close
 log = logging.getLogger(__name__)
 
 YEAR = 252  # trading days
+FIRST_FILING = "2004-08-23"  # 8-K item 2.02 did not exist before this date
 
 
 def _table(rows) -> pd.DataFrame:
@@ -70,7 +71,7 @@ def update_earnings(
     """Save the dates of 8-K item 2.02 filings. A ticker that fails keeps its old rows."""
     ciks = dict(pd.read_csv(ciks_path)[["ticker", "cik"]].itertuples(index=False))
     old = read_earnings(path)
-    start = Config().start
+    start = max(Config().start, FIRST_FILING)
     fresh = {}
     for ticker in dict.fromkeys(tickers):
         try:

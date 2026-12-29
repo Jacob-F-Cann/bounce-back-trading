@@ -1,11 +1,13 @@
 """Interest matching, the final ranking and the end-to-end pipeline."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import pandas as pd
 
-from stockrec.config import Config
-from stockrec.evaluate import EvalReport, evaluate
+from stockrec.config import FEATURES, JUMP_FEATURES, RISK_FEATURES, Config
+from stockrec.evaluate import EvalReport, evaluate, in_ai_era
+from stockrec.explain import Explanation, explain_linear, explain_trees
 from stockrec.features import (
     compute_features,
     get_calendar,
@@ -13,19 +15,18 @@ from stockrec.features import (
     make_labels,
 )
 from stockrec.jump import (
-    JumpDrivers,
     JumpReport,
     current_jump,
     evaluate_jump,
-    explain_jump,
     fit_today,
     jump_features,
     predict_jump,
 )
-from stockrec.model import explain, fit_final, predict_oos, rank_features
+from stockrec.model import fit_final, predict_oos, rank_features, training_rows
 from stockrec.news import summarise_sentiment
 from stockrec.reasons import write_reasons
 from stockrec.risk import RiskReport, current_risk, evaluate_risk, predict_risk
+from stockrec.risk import gate_rows as risk_gate_rows
 from stockrec.screen import apply_screen
 from stockrec.views import close_table
 
@@ -51,11 +52,24 @@ class Analysis:
     features: pd.DataFrame
     screen: pd.DataFrame
     today_risk: pd.DataFrame
-    prob: pd.Series | None  # prob and contributions are None unless the model has an edge
+    prob: pd.Series | None  # prob and contributions are None unless the model is in use
     contributions: pd.DataFrame | None
     jump: JumpReport | None = None  # jump and today_jump are None without earnings data
     today_jump: pd.DataFrame | None = None
-    jump_drivers: JumpDrivers | None = None  # also None if the jump model failed its gate
+    # Keyed by "report", "risk" and "jump". A model is explained even if it failed its gate.
+    explanations: dict[str, Explanation] = field(default_factory=dict)
+    # The same tests on AI-era dates: a caution that never decides anything. May be empty.
+    ai_era: dict[str, EvalReport | RiskReport | JumpReport] = field(default_factory=dict)
+    ai_era_froth: pd.Series | None = None  # dist_sma_200 of each row of ai_era["jump"].scored
+
+
+class Assessment(NamedTuple):
+    """One model's finished gate and what it says today."""
+
+    report: EvalReport | RiskReport | JumpReport
+    ai_era: EvalReport | RiskReport | JumpReport | None
+    today: pd.DataFrame | pd.Series | None
+    explanation: Explanation
 
 
 def interest_scores(
@@ -135,36 +149,65 @@ def rank_candidates(
     return out
 
 
-def _score_returns(features, labels, calendar, cfg: Config) -> tuple[pd.Series, pd.DataFrame]:
-    """Today's probability of beating the benchmark and what drives it. Needs an edge."""
+def _today_ranks(features, calendar, columns: list[str]) -> pd.DataFrame:
+    """The ranked inputs of every stock that can be scored on the last date."""
+    return rank_features(features.loc[[calendar[-1]]], columns).droplevel("date")
+
+
+def _split_eras(oos: pd.DataFrame, cfg: Config) -> pd.DataFrame | None:
+    """The AI-era test rows, or None if there are none."""
+    recent = oos[in_ai_era(oos, cfg)]
+    return None if recent.empty else recent
+
+
+def _assess_returns(features, labels, screen, calendar, cfg: Config) -> Assessment:
+    """The return gate, and today's chance of beating the benchmark if the model is in use."""
+    oos = predict_oos(features, labels, calendar, cfg, "logit")
+    report = evaluate(oos[~in_ai_era(oos, cfg)], labels, features, screen, cfg, "logit")
+    recent = _split_eras(oos, cfg)
+    if recent is not None:
+        recent = evaluate(recent, labels, features, screen, cfg, "logit")
+
     model = fit_final(features, labels, calendar, cfg)
-    X = rank_features(features.loc[[calendar[-1]]]).droplevel("date")
-    prob = pd.Series(model.predict_proba(X)[:, 1], index=X.index)
-    return prob, explain(model, X)
+    X = _today_ranks(features, calendar, FEATURES)
+    explanation = explain_linear(model, X, training_rows(features, calendar, cfg))
+    today = None
+    if report.has_edge and cfg.trust_return_model:
+        today = pd.Series(model.predict_proba(X)[:, 1], index=X.index)
+    return Assessment(report, recent, today, explanation)
 
 
-def _assess_risk(features, labels, calendar, cfg: Config) -> tuple[RiskReport, pd.DataFrame]:
-    """The risk gate's report and today's risk flags."""
+def _assess_risk(features, labels, calendar, cfg: Config) -> Assessment:
+    """The risk gate and today's risk flags."""
     oos = predict_risk(features, labels, calendar, cfg)
-    # Dates used to design the risk model must not help it pass its own gate.
-    oos = oos[oos.index.get_level_values("date") >= cfg.risk_from]
-    report = evaluate_risk(oos, labels, features, cfg)
-    return report, current_risk(features, labels, calendar, cfg, report)
+    report = evaluate_risk(risk_gate_rows(oos, cfg), labels, features, cfg)
+    recent = _split_eras(oos, cfg)
+    if recent is not None:
+        recent = evaluate_risk(recent, labels, features, cfg)
+
+    model = fit_final(features, labels, calendar, cfg, RISK_FEATURES, "high_vol")
+    today = current_risk(features, calendar, cfg, model if report.reliable else None)
+    past = training_rows(features, calendar, cfg, RISK_FEATURES)
+    explanation = explain_linear(model, _today_ranks(features, calendar, RISK_FEATURES), past)
+    return Assessment(report, recent, today, explanation)
 
 
-def _assess_jumps(
-    prices, earnings, calendar, cfg: Config
-) -> tuple[JumpReport, pd.DataFrame, JumpDrivers | None]:
-    """The jump gate's report, today's jump flags and what drives them."""
+def _assess_jumps(prices, earnings, calendar, cfg: Config) -> tuple[Assessment, pd.Series | None]:
+    """The jump gate and today's jump flags, and how frothy each AI-era test row was."""
     features = jump_features(prices, earnings, cfg)
     labels = make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
     oos = predict_jump(features, labels, calendar, cfg)
-    report = evaluate_jump(oos, labels, features, cfg)
-    model = drivers = None
-    if report.reliable:
-        model = fit_today(features, labels, calendar, cfg)
-        drivers = explain_jump(model, features, calendar)
-    return report, current_jump(features, calendar, cfg, model), drivers
+    report = evaluate_jump(oos[~in_ai_era(oos, cfg)], labels, features, cfg)
+    recent, froth = _split_eras(oos, cfg), None
+    if recent is not None:
+        recent = evaluate_jump(recent, labels, features, cfg)
+        froth = features["dist_sma_200"].reindex(recent.scored.index)
+
+    model = fit_today(features, labels, calendar, cfg)
+    today = current_jump(features, calendar, cfg, model if report.reliable else None)
+    past = training_rows(features, calendar, cfg, JUMP_FEATURES, cfg.jump_horizon)
+    explanation = explain_trees(model, _today_ranks(features, calendar, JUMP_FEATURES), past)
+    return Assessment(report, recent, today, explanation), froth
 
 
 def analyse(
@@ -177,30 +220,28 @@ def analyse(
     calendar = get_calendar(prices, cfg.benchmark)
     asof = calendar[-1]
 
-    oos = predict_oos(features, labels, calendar, cfg, "logit")
-    report = evaluate(oos, labels, features, screen, cfg, "logit")
-    prob = contributions = None
-    if report.has_edge:
-        prob, contributions = _score_returns(features, labels, calendar, cfg)
-
-    risk_report, today_risk = _assess_risk(features, labels, calendar, cfg)
-    jump_report = today_jump = drivers = None
+    returns = _assess_returns(features, labels, screen, calendar, cfg)
+    risk = _assess_risk(features, labels, calendar, cfg)
+    jump, froth = None, None
     if earnings is not None and len(earnings):
-        jump_report, today_jump, drivers = _assess_jumps(prices, earnings, calendar, cfg)
+        jump, froth = _assess_jumps(prices, earnings, calendar, cfg)
 
+    assessed = {"report": returns, "risk": risk} | ({"jump": jump} if jump else {})
     return Analysis(
         source=source,
         asof=asof,
-        report=report,
-        risk=risk_report,
+        report=returns.report,
+        risk=risk.report,
         features=features.xs(asof, level="date"),
         screen=screen.xs(asof, level="date"),
-        today_risk=today_risk,
-        prob=prob,
-        contributions=contributions,
-        jump=jump_report,
-        today_jump=today_jump,
-        jump_drivers=drivers,
+        today_risk=risk.today,
+        prob=returns.today,
+        contributions=None if returns.today is None else returns.explanation.today.values,
+        jump=jump.report if jump else None,
+        today_jump=jump.today if jump else None,
+        explanations={name: result.explanation for name, result in assessed.items()},
+        ai_era={name: result.ai_era for name, result in assessed.items() if result.ai_era},
+        ai_era_froth=froth,
     )
 
 

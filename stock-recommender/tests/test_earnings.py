@@ -124,7 +124,7 @@ SEC = {
             ),
             "files": [
                 {"name": "old.json", "filingTo": "2023-01-01"},
-                {"name": "ancient.json", "filingTo": "2015-01-01"},
+                {"name": "ancient.json", "filingTo": "2004-08-01"},
             ],
         }
     },
@@ -163,7 +163,13 @@ def test_update_parses_retries_and_keeps_a_failing_ticker(sec, tmp_path, caplog)
     assert "BBB" in caplog.text and "CCC" in caplog.text and "AAA" not in caplog.text
     pd.testing.assert_frame_equal(out, earnings.read_earnings(path))
     rows = [f"{t} {d:%Y-%m-%d}" for t, d in out.itertuples(index=False)]
-    expected = ["AAA 2022-02-01", "AAA 2024-05-01", "BBB 2023-02-02", "ZZZ 2023-03-03"]
+    expected = [
+        "AAA 2021-11-01",
+        "AAA 2022-02-01",
+        "AAA 2024-05-01",
+        "BBB 2023-02-02",
+        "ZZZ 2023-03-03",
+    ]
     assert rows == expected
     names = [name for name, _ in calls]
     assert names.count("old.json") == 3 and "ancient.json" not in names

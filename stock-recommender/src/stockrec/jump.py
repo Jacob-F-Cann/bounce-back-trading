@@ -1,7 +1,6 @@
 """Jump warning: will a stock move 5% or more, either way, in one day next week?"""
 
 from dataclasses import dataclass
-from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -11,7 +10,7 @@ from stockrec.config import JUMP_FEATURES, Config
 from stockrec.earnings import earnings_features
 from stockrec.evaluate import auc_by_date, check_lines, flag_top, report_header, tstat
 from stockrec.features import compute_features, get_calendar, wide_close
-from stockrec.model import last_train_position, rank_features
+from stockrec.model import rank_features, test_blocks, training_rows
 
 RULES = ["vol_63", "hand2", "hand3", "hand_max"]  # the hand-made rules the model has to beat
 SCORERS = ["model", *RULES]
@@ -37,14 +36,6 @@ class JumpReport:
     @property
     def scorer(self) -> str:
         return "model" if self.reliable else FALLBACK
-
-
-class JumpDrivers(NamedTuple):
-    """What pushes today's model probabilities up or down, as SHAP values."""
-
-    contributions: pd.DataFrame  # ticker x JUMP_FEATURES, in log-odds
-    ranks: pd.DataFrame  # the inputs behind them: ticker x JUMP_FEATURES, -0.5 to 0.5
-    baseline: float  # log-odds before any input is known; plus a row's sum, gives its log-odds
 
 
 def jump_features(prices: pd.DataFrame, earnings: pd.DataFrame, cfg: Config) -> pd.DataFrame:
@@ -79,15 +70,19 @@ def _fit(X: pd.DataFrame, y: pd.Series) -> HistGradientBoostingClassifier:
 
 
 def predict_jump(features, labels, calendar, cfg: Config) -> pd.DataFrame:
-    """Walk-forward `prob` and `fold`, one test date a week, in the oos schema."""
+    """Walk-forward `prob` and `fold`, one test date a week, in the oos schema.
+
+    Testing starts once `min_train` trading days of complete inputs exist.
+    """
     X, y, positions = _rows(features, labels, calendar)
-    end = len(calendar) - cfg.jump_horizon - 1  # later labels are not observed yet
-    tested = np.arange(cfg.min_train, end, cfg.jump_horizon)
     parts = [pd.DataFrame({"prob": 0.0, "fold": 0}, index=X.index[:0])]
-    for fold, start in enumerate(range(cfg.min_train, end, cfg.test_size)):
-        in_block = (tested >= start) & (tested < start + cfg.test_size)
-        test = np.isin(positions, tested[in_block])
-        last_train = last_train_position(start, cfg.jump_horizon, cfg)
+    if X.empty:
+        return parts[0].astype({"prob": "float64", "fold": "int64"})
+    first = positions.min() + cfg.min_train
+    blocks = test_blocks(calendar, first, cfg.jump_horizon, cfg)
+    weekly = (positions - first) % cfg.jump_horizon == 0
+    for fold, (start, end, last_train) in enumerate(blocks):
+        test = weekly & (positions >= start) & (positions < end)
         train = (positions <= last_train) & (positions % cfg.train_step == 0)
         if not test.any() or y[train].nunique() < 2:  # one class cannot be fitted
             continue
@@ -97,14 +92,9 @@ def predict_jump(features, labels, calendar, cfg: Config) -> pd.DataFrame:
 
 
 def _test_rows(oos, labels, features, cfg: Config) -> pd.DataFrame:
-    """Scores and outcomes per stock-date from `jump_from` to `jump_to`, without thin dates."""
+    """Scores and outcomes per stock-date, without thin dates."""
     data = oos[["prob"]].rename(columns={"prob": "model"})
     data = data.join(features[RULES]).join(labels["jump"]).dropna()
-    dates = data.index.get_level_values("date")
-    in_window = dates >= cfg.jump_from
-    if cfg.jump_to is not None:
-        in_window &= dates <= cfg.jump_to
-    data = data[in_window]
     return data[data.groupby(level="date")["jump"].transform("size") >= cfg.min_names]
 
 
@@ -125,7 +115,7 @@ def _summarise(data: pd.DataFrame, daily: pd.DataFrame, cfg: Config) -> pd.DataF
 
 
 def evaluate_jump(oos, labels, features, cfg: Config) -> JumpReport:
-    """Compare the model with the hand-made rules, date by date, from `jump_from` to `jump_to`."""
+    """Compare the model with the hand-made rules, date by date."""
     data = _test_rows(oos, labels, features, cfg)
     daily = auc_by_date(data, "jump", SCORERS).astype("float64")
     summary = _summarise(data, daily, cfg)
@@ -137,9 +127,9 @@ def evaluate_jump(oos, labels, features, cfg: Config) -> JumpReport:
 
 def fit_today(features, labels, calendar, cfg: Config) -> HistGradientBoostingClassifier:
     """The model for today's scores, trained on every labelled row of the training dates."""
-    X, y, positions = _rows(features, labels, calendar)
-    train = positions % cfg.train_step == 0
-    return _fit(X[train], y[train])
+    X = training_rows(features, calendar, cfg, JUMP_FEATURES, cfg.jump_horizon)
+    y = labels["jump"].reindex(X.index)
+    return _fit(X[y.notna()], y[y.notna()])
 
 
 def current_jump(
@@ -158,20 +148,6 @@ def current_jump(
             out.loc[X_today.index, "jump_prob"] = score
         out.loc[X_today.index, "jump_flag"] = flag_top(score, cfg)
     return out.droplevel("date")
-
-
-def explain_jump(
-    model: HistGradientBoostingClassifier, features: pd.DataFrame, calendar: pd.DatetimeIndex
-) -> JumpDrivers:
-    """SHAP values of `model` for every stock scored on the last date."""
-    import shap  # here because it takes seconds to import and most commands never need it
-
-    ranks = rank_features(features.loc[[calendar[-1]]], JUMP_FEATURES).droplevel("date")
-    if ranks.empty:
-        return JumpDrivers(ranks, ranks, float("nan"))
-    explained = shap.TreeExplainer(model)(ranks)
-    values = pd.DataFrame(explained.values, index=ranks.index, columns=JUMP_FEATURES)
-    return JumpDrivers(values, ranks, float(np.ravel(explained.base_values)[0]))
 
 
 def _headline(report: JumpReport, cfg: Config) -> list[str]:

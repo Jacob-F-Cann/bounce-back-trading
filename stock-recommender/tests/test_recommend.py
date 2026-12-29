@@ -5,14 +5,13 @@ import pandas as pd
 import pytest
 
 from stockrec import reasons, recommend
-from stockrec.config import Config
 from stockrec.features import compute_features
 from stockrec.recommend import analyse, interest_scores, rank_candidates, run_pipeline
 from stockrec.recommend import recommend as rerank
 from stockrec.screen import apply_screen
-from stockrec.synthetic import BENCHMARK, make_earnings, make_headlines, make_prices
+from stockrec.synthetic import BENCHMARK, CONFIG, make_earnings, make_headlines, make_prices
 
-CFG = Config(benchmark=BENCHMARK)
+CFG = CONFIG
 WATCH = ["SYN_001", "SYN_002", "SYN_003"]
 
 
@@ -54,11 +53,10 @@ def test_no_edge_falls_back_to_the_screen(prices, now, monkeypatch):
         report = real(*args)
         return replace(report, checks=dict.fromkeys(report.checks, False))
 
-    def never(*args):
-        raise AssertionError("fit_final must not be called")
-
     monkeypatch.setattr(recommend, "evaluate", no_edge)
-    monkeypatch.setattr(recommend, "fit_final", never)
+    analysis = analyse(prices, CFG, "synthetic")  # the failed model is explained, never used
+    assert analysis.prob is None and analysis.contributions is None
+    assert "report" in analysis.explanations
     cfg = replace(CFG, interest_weight=0.0)
     table = run_pipeline(prices, WATCH, cfg, "synthetic").recommendations
     assert (table["signal_source"] == "screen").all()
@@ -235,11 +233,19 @@ def test_six_reasons_keep_both_cautions(prices, now):
     assert any(r.startswith(MODEL_CAUTION) for r in reasons)
 
 
-def test_design_dates_do_not_count_towards_the_risk_gate(prices):
-    late = replace(CFG, risk_from="2024-01-01")
-    report = run_pipeline(prices, WATCH, late, "synthetic").risk
-    assert report.by_date.index.min() >= pd.Timestamp("2024-01-01")
-    assert not report.reliable  # too few dates left
+def test_the_ai_era_is_reported_but_decides_nothing(jump_prices):
+    filed = make_earnings(jump_prices)
+    cfg = replace(CFG, ai_era_from="2025-09-01")
+    analysis = analyse(jump_prices, cfg, "synthetic", filed)
+    assert set(analysis.ai_era) == set(analysis.explanations) == {"report", "risk", "jump"}
+    for name, recent in analysis.ai_era.items():
+        gate = getattr(analysis, name)
+        assert gate.by_date.index.max() < pd.Timestamp("2025-09-01") <= recent.by_date.index.min()
+    assert analysis.ai_era_froth.index.equals(analysis.ai_era["jump"].scored.index)
+    dates = jump_prices.index.get_level_values("date")
+    alone = analyse(jump_prices[dates < "2025-09-01"], CFG, "synthetic", filed)
+    pd.testing.assert_frame_equal(alone.jump.summary, analysis.jump.summary)
+    assert alone.ai_era == {}
 
 
 def test_analyse_then_recommend_equals_run_pipeline(prices, model_run, monkeypatch):
@@ -290,3 +296,11 @@ def test_empty_earnings_give_no_jump_output(prices):
     none = make_earnings(prices).iloc[:0]
     result = run_pipeline(prices, WATCH, CFG, "synthetic", earnings=none)
     assert result.jump is None and "jump_prob" not in result.recommendations
+
+
+def test_a_passing_return_model_ranks_only_if_trusted(prices):
+    trusted = analyse(prices, CFG, "synthetic")
+    held = analyse(prices, replace(CFG, trust_return_model=False), "synthetic")
+    assert trusted.report.has_edge and trusted.prob is not None
+    assert held.report.has_edge and held.prob is None and held.contributions is None
+    pd.testing.assert_frame_equal(trusted.report.summary, held.report.summary)

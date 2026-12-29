@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,9 +6,9 @@ from stockrec import risk
 from stockrec.config import RISK_FEATURES, Config
 from stockrec.features import compute_features, get_calendar, make_labels
 from stockrec.model import fit_final, rank_features
-from stockrec.synthetic import BENCHMARK, make_prices
+from stockrec.synthetic import BENCHMARK, CONFIG, make_prices
 
-CFG = Config(benchmark=BENCHMARK)
+CFG = CONFIG
 
 
 def prepare(mode, seed):
@@ -154,12 +152,12 @@ def test_dropped_is_never_trained_on(planted):
     )
 
 
-def test_current_risk_with_the_model(planted, report):
+def test_current_risk_with_the_model(planted):
     features, labels, calendar = planted
-    now = risk.current_risk(features, labels, calendar, CFG, report)
+    fitted = fit_final(features, labels, calendar, CFG, RISK_FEATURES, "high_vol")
+    now = risk.current_risk(features, calendar, CFG, fitted)
     assert now.index.name == "ticker" and len(now) == 40
     assert list(now.dtypes.astype(str)) == ["float64", "boolean", "Int64"]
-    fitted = fit_final(features, labels, calendar, CFG, RISK_FEATURES, "high_vol")
     X = rank_features(features.loc[[calendar[-1]]], RISK_FEATURES)
     np.testing.assert_allclose(now["risk_prob"], fitted.predict_proba(X)[:, 1])
     assert now["risk_flag"].sum() == 8
@@ -169,14 +167,22 @@ def test_current_risk_with_the_model(planted, report):
     )
 
 
-def test_current_risk_falls_back_to_vol_63(planted, report):
-    features, labels, calendar = planted
-    failed = replace(report, checks=report.checks | {"drops_more": False})
+def test_current_risk_falls_back_to_vol_63(planted):
+    features, _, calendar = planted
     holed = features.copy()
     holed.loc[(calendar[-1], "SYN_001"), "range_21"] = np.nan
-    now = risk.current_risk(holed, labels, calendar, CFG, failed)
+    now = risk.current_risk(holed, calendar, CFG, None)
     assert now["risk_prob"].isna().all()
     assert now.loc["SYN_001", "risk_flag"] is pd.NA
     vol = holed.loc[calendar[-1], "vol_63"].drop("SYN_001")
     expected = vol.rank(pct=True) > 0.8
     assert now["risk_flag"].drop("SYN_001").to_dict() == expected.to_dict()
+
+
+def test_design_dates_and_the_ai_era_never_count():
+    dates = pd.to_datetime(["2014-12-31", "2015-01-01", "2020-12-31", "2021-01-04", "2022-11-30"])
+    index = pd.MultiIndex.from_product([dates, ["AAA"]], names=["date", "ticker"])
+    oos = pd.DataFrame({"prob": 0.5, "fold": 0}, index=index)
+    kept = risk.gate_rows(oos, Config()).index.get_level_values("date")
+    assert list(kept) == [dates[0], dates[3]]
+    assert len(risk.gate_rows(oos, CFG)) == len(oos)  # fake data has neither

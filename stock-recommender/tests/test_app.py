@@ -93,13 +93,22 @@ def test_every_page(page):
     assert at.get("plotly_chart")
 
 
-@pytest.mark.parametrize("model, charts", [("5% day", 4), ("High volatility", 3)])
+@pytest.mark.parametrize("model, charts", [("5% day", 9), ("High volatility", 5)])
 def test_models_page(model, charts):
     at = start("Models")
     at.session_state["model"] = model
     assert len(ok(at.run()).get("plotly_chart")) == charts
     shown = {m.label: m.value for m in at.metric}
     assert float(shown["Model AUC"]) > float(shown["Best simple rule"]) > 0.5
+
+
+def test_every_model_is_explained():
+    at = start("Models")
+    for model in models.MODELS:
+        at.session_state["model"] = model
+        said = texts(ok(at.run()))
+        assert ("weighted sum" in said) == (model != "5% day")
+        assert ("does not use this model" in said) == (model == "Beats the market")
 
 
 def test_models_page_compares_with_every_rule():
@@ -231,7 +240,7 @@ def test_real_path(real):
     for page in PAGES:
         at = start(page, "Real prices")
         assert "SYNTHETIC" not in texts(at)
-    assert real == {"first": pd.Timestamp("2022-01-03"), "source": "yfinance"}
+    assert real["source"] == "yfinance"
 
 
 def test_missing_ai_file(monkeypatch, real):

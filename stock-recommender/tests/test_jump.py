@@ -5,12 +5,13 @@ import pandas as pd
 import pytest
 
 from stockrec import jump
-from stockrec.config import JUMP_FEATURES, Config
+from stockrec.config import JUMP_FEATURES
+from stockrec.evaluate import in_ai_era
 from stockrec.features import get_calendar, make_jump_labels
-from stockrec.synthetic import BENCHMARK, make_earnings, make_prices
+from stockrec.model import rank_features
+from stockrec.synthetic import BENCHMARK, CONFIG, make_earnings, make_prices
 
-CFG = Config(benchmark=BENCHMARK)
-ALL_DATES = replace(CFG, jump_from=CFG.start)  # noise data ends before the default jump_from
+CFG = CONFIG
 
 
 def prepare(mode, seed):
@@ -97,9 +98,11 @@ def test_training_rows_are_fully_observed(planted, monkeypatch):
     monkeypatch.setattr(jump, "_fit", recording)
     oos = jump.predict_jump(features, labels, calendar, CFG)
     tested = calendar.get_indexer(oos.index.get_level_values("date"))
-    assert tested.min() == CFG.min_train and (tested - CFG.min_train).max() % 5 == 0
+    complete = features[JUMP_FEATURES].dropna().index.get_level_values("date").min()
+    first = calendar.get_loc(complete) + CFG.min_train
+    assert tested.min() == first and ((tested - first) % 5 == 0).all()
     assert tested.max() < len(calendar) - CFG.jump_horizon - 1
-    starts = range(CFG.min_train, len(calendar), CFG.test_size)
+    starts = range(first, len(calendar), CFG.test_size)
     for start, trained in zip(starts, seen, strict=False):
         assert (trained % 5 == 0).all()
         assert trained.max() + 1 + CFG.jump_horizon < start - CFG.embargo
@@ -110,12 +113,11 @@ def test_planted_jumps_pass(seed):
     result = run(*prepare("jump", seed), CFG)
     assert result.reliable, result.summary
     assert result.scorer == "model"
-    assert result.by_date.index.min() >= pd.Timestamp(CFG.jump_from)
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_noise_does_not_pass(seed):
-    result = run(*prepare("noise", seed), ALL_DATES)
+    result = run(*prepare("noise", seed), CFG)
     assert result.n_test_dates >= CFG.min_test_dates and not result.reliable
     assert result.scorer == "hand2"
 
@@ -133,34 +135,37 @@ def test_report_schema_and_text(report):
     assert "Trials run so far: 2" in text and "nothing about direction" in text
 
 
-def test_only_dates_from_jump_from_count(planted, report):
+def test_too_few_dates_fail(planted):
     features, labels, calendar = planted
-    late = replace(CFG, jump_from="2026-08-01")
-    result = run(features, labels, calendar, late)
-    assert 0 < result.n_test_dates < CFG.min_test_dates < report.n_test_dates
-    assert not result.checks["enough_dates"] and not result.reliable
-    empty = run(features, labels, calendar, replace(CFG, jump_from="2030-01-01"))
+    oos = jump.predict_jump(features, labels, calendar, CFG)
+    dates = oos.index.get_level_values("date")
+    few = jump.evaluate_jump(oos[dates >= dates.unique()[-10]], labels, features, CFG)
+    assert few.n_test_dates == 10
+    assert not few.checks["enough_dates"] and not few.reliable
+    empty = jump.evaluate_jump(oos.iloc[:0], labels, features, CFG)
     assert empty.n_test_dates == 0 and not any(empty.checks.values())
     assert "NOT PROVEN" in jump.format_jump(empty, CFG, "yfinance")
 
 
-def test_dates_after_jump_to_never_count(planted):
+def test_ai_era_outcomes_never_reach_the_gate_or_the_model(planted):
     features, labels, calendar = planted
-    oos = jump.predict_jump(features, labels, calendar, CFG)
-    dates = oos.index.get_level_values("date").unique()
-    last = dates[-10]
-    capped = replace(CFG, jump_to=str(last.date()))
-    result = jump.evaluate_jump(oos, labels, features, capped)
-    assert result.by_date.index.max() == last  # the end date itself counts
+    era = calendar[1200]
+    cfg = replace(CFG, ai_era_from=str(era.date()))
+    recent = labels.index.get_level_values("date") >= calendar[1200 - CFG.jump_horizon - 1]
+    flipped = labels.assign(jump=labels["jump"].where(~recent, 1 - labels["jump"]))
 
-    scrambled = oos.copy()  # later scores must not move any number in the report
-    later = scrambled.index.get_level_values("date") > last
-    scrambled.loc[later, "prob"] = 1 - scrambled.loc[later, "prob"]
-    again = jump.evaluate_jump(scrambled, labels, features, capped)
-    pd.testing.assert_frame_equal(again.summary, result.summary)
+    def gate(outcomes):
+        oos = jump.predict_jump(features, outcomes, calendar, cfg)
+        counted = oos[~in_ai_era(oos, cfg)]
+        assert 0 < len(counted) < len(oos)
+        return oos, jump.evaluate_jump(counted, outcomes, features, cfg)
 
-    open_ended = jump.evaluate_jump(oos, labels, features, replace(CFG, jump_to=None))
-    assert open_ended.by_date.index.max() == dates[-1]
+    (oos, report), (again, same) = gate(labels), gate(flipped)
+    pd.testing.assert_frame_equal(oos, again)
+    pd.testing.assert_frame_equal(report.summary, same.summary)
+    X = rank_features(features.loc[[calendar[-1]]], JUMP_FEATURES)
+    before, after = (jump.fit_today(features, y, calendar, cfg) for y in (labels, flipped))
+    np.testing.assert_array_equal(before.predict_proba(X), after.predict_proba(X))
 
 
 def test_one_losing_rival_fails_the_gate(planted):
@@ -169,16 +174,6 @@ def test_one_losing_rival_fails_the_gate(planted):
     same = features.assign(hand3=oos["prob"].reindex(features.index))  # as good as the model
     result = jump.evaluate_jump(oos, labels, same, CFG)
     assert [k for k, v in result.checks.items() if not v] == ["beats_hand3"]
-
-
-def test_drivers_add_up_to_the_probability(planted):
-    features, labels, calendar = planted
-    model = jump.fit_today(features, labels, calendar, CFG)
-    drivers = jump.explain_jump(model, features, calendar)
-    prob = jump.current_jump(features, calendar, CFG, model)["jump_prob"]
-    log_odds = drivers.baseline + drivers.contributions.sum(axis=1)
-    np.testing.assert_allclose(1 / (1 + np.exp(-log_odds)), prob[log_odds.index], atol=1e-9)
-    assert list(drivers.contributions.columns) == list(drivers.ranks.columns) == JUMP_FEATURES
 
 
 def test_current_jump_with_model_and_fallback(planted):

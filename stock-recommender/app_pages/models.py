@@ -4,9 +4,9 @@ from typing import NamedTuple
 
 import streamlit as st
 
+from app_pages import shap_views
 from app_pages.view import View
 from stockrec import diagnostics
-from stockrec.config import JUMP_FEATURE_NAMES
 from ui import charts
 from ui.components import Figure, chart, figures, pick
 
@@ -56,6 +56,8 @@ alarms are raised. **AUC** sums it up: 0.5 is guessing and 1.0 is perfect.
 many of all the hits were caught (recall). It is the better guide when hits are rare.
 - **Calibration:** whether the stated chances can be taken at face value.
 - **SHAP:** how much each input pushed a stock's chance up or down.
+- **Beeswarm:** SHAP values of many stocks at once, one row per input.
+- **Waterfall:** SHAP values of one stock, added up step by step.
 - **Simple rules:** formulas with no machine learning. A model is only worth having if it beats \
 them.
 """
@@ -75,8 +77,7 @@ def render(view: View) -> None:
     _headline_figures(info, report)
     _curves(view, info, report)
     _calibration(view, info, report)
-    if chosen == "5% day":
-        _drivers(view)
+    _drivers(view, info.report)
     with st.expander("What do these charts mean?", icon=":material/help:"):
         st.markdown(GLOSSARY)
 
@@ -128,23 +129,15 @@ def _calibration(view: View, info: ModelInfo, report) -> None:
     chart(fig, "calibration", "How often each stated chance came true", table)
 
 
-def _drivers(view: View) -> None:
-    drivers = view.data.analysis.jump_drivers
-    if drivers is None:
-        st.caption("No SHAP chart: the model did not pass its test, so it is not used today.")
-        return
-    fig = charts.shap_summary(
-        drivers.contributions,
-        drivers.ranks,
-        JUMP_FEATURE_NAMES,
-        mode=view.mode,
-        synthetic=view.data.synthetic,
+def _drivers(view: View, model: str) -> None:
+    st.subheader("What drives the model")
+    shap_views.beeswarm(view, model)
+    shap_views.related_inputs(view, model)
+    st.subheader("One stock, step by step")
+    scored = list(view.data.analysis.explanations[model].today.values.index)
+    first = next((ticker for ticker in view.watch if ticker in scored), None)
+    ticker = st.selectbox(
+        "Stock", scored, index=scored.index(first) if first else 0, key="why", width=240
     )
-    average = drivers.contributions.abs().mean().sort_values(ascending=False)
-    main = JUMP_FEATURE_NAMES[average.index[0]]
-    values = average.rename(JUMP_FEATURE_NAMES).rename("average effect")
-    chart(fig, "shap", f"SHAP values by input; the strongest is {main}", values)
-    st.caption(
-        "SHAP explains the model, not the market: an input can matter to the model without "
-        "causing anything."
-    )
+    if ticker:
+        shap_views.waterfall(view, ticker, "models_why", model)

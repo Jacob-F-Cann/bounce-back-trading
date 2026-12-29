@@ -119,10 +119,28 @@ def _swarm_offsets(values: pd.Series) -> np.ndarray:
     return 0.38 * steps / max(np.abs(steps).max(), 8)
 
 
-def shap_summary(contributions, ranks, names: dict, *, mode="light", synthetic=False) -> go.Figure:
-    """`contributions` and `ranks`: ticker x input. Inputs are drawn most important first."""
-    title = "What drives the model today (SHAP)"
-    sub = "One dot per stock. Right pushes its chance up, left pushes it down."
+def _row_labels(index: pd.Index) -> list[str]:
+    """Hover names: the ticker, with its date if there is one."""
+    if isinstance(index, pd.MultiIndex):
+        return [f"{ticker}, {date:%d %b %Y}" for date, ticker in index]
+    return list(index)
+
+
+def shap_beeswarm(
+    contributions: pd.DataFrame,
+    ranks: pd.DataFrame,
+    names: dict,
+    dots: str,
+    *,
+    mode="light",
+    synthetic=False,
+) -> go.Figure:
+    """`contributions` and `ranks`: rows x input. Inputs are drawn most important first.
+
+    `dots` says what one dot is.
+    """
+    title = "SHAP beeswarm"
+    sub = f"{dots} Right pushes the chance up, left pushes it down."
     if contributions.empty or contributions.isna().all().all():
         return empty_figure("No model scores to explain.", mode, title, synthetic)
     t = TOKENS[mode]
@@ -135,7 +153,7 @@ def shap_summary(contributions, ranks, names: dict, *, mode="light", synthetic=F
             y=row + _swarm_offsets(values),
             mode="markers",
             marker={
-                "size": 7,
+                "size": 7 if len(contributions) < 300 else 5,
                 "color": ranks[column],
                 "colorscale": diverging(t),
                 "cmin": -0.5,
@@ -151,7 +169,7 @@ def shap_summary(contributions, ranks, names: dict, *, mode="light", synthetic=F
                 },
             },
             customdata=100 * (ranks[column] + 0.5),
-            text=values.index,
+            text=_row_labels(values.index),
             hovertemplate="<b>%{text}</b><br>" + names[column] + ": higher than "
             "%{customdata:.0f}% of stocks<extra></extra>",
             showlegend=False,
@@ -168,10 +186,10 @@ def shap_summary(contributions, ranks, names: dict, *, mode="light", synthetic=F
     return finish(fig, mode, title, sub, synthetic, height=520)
 
 
-def shap_waterfall(steps: pd.DataFrame, *, mode="light", synthetic=False) -> go.Figure:
-    """`steps`: views.probability_steps output; the chance before and after each input."""
-    title = "Why the model gives this chance"
-    sub = "From the model's starting point to this stock's chance, one input at a time."
+def shap_waterfall(steps: pd.DataFrame, who: str, *, mode="light", synthetic=False) -> go.Figure:
+    """`steps`: views.probability_steps output; `who`: the stock and model, for the title."""
+    title = f"SHAP waterfall, {who}"
+    sub = "From the average score to this stock's chance, one input at a time."
     if steps.empty or steps.isna().all().all():
         return empty_figure("The model did not score this stock.", mode, title, synthetic)
     t = TOKENS[mode]
@@ -212,3 +230,52 @@ def shap_waterfall(steps: pd.DataFrame, *, mode="light", synthetic=False) -> go.
     fig.update_yaxes(autorange="reversed", showgrid=False, ticksuffix="  ")
     fig.update_layout(bargap=0.35, hovermode="closest", showlegend=False, margin={"t": 90})
     return finish(fig, mode, title, sub, synthetic, height=440)
+
+
+def shap_scatter(
+    values: pd.Series,
+    ranks: pd.Series,
+    partner: pd.Series,
+    name: str,
+    partner_name: str,
+    *,
+    mode="light",
+    synthetic=False,
+) -> go.Figure:
+    """One input's effect against its own rank, coloured by the input it works with."""
+    title, sub = f"{name[0].upper()}{name[1:]}", f"Colour: {partner_name}."
+    if values.empty or values.isna().all():
+        return empty_figure("No model scores to explain.", mode, title, synthetic)
+    t = TOKENS[mode]
+    fig = go.Figure(
+        go.Scatter(
+            x=100 * (ranks + 0.5),
+            y=values,
+            mode="markers",
+            marker={
+                "size": 5,
+                "color": partner,
+                "colorscale": diverging(t),
+                "cmin": -0.5,
+                "cmax": 0.5,
+                "colorbar": {
+                    "tickvals": [-0.45, 0.45],
+                    "ticktext": ["low", "high"],
+                    "thickness": 10,
+                    "outlinewidth": 0,
+                },
+            },
+            customdata=100 * (partner + 0.5),
+            text=_row_labels(values.index),
+            hovertemplate="<b>%{text}</b><br>"
+            + name
+            + ": higher than %{x:.0f}% of stocks<br>"
+            + partner_name
+            + ": higher than %{customdata:.0f}%<br>effect %{y:+.2f}<extra></extra>",
+        )
+    )
+    fig.add_hline(y=0, line={"color": t["axis"], "width": 1.5}, layer="below")
+    fig.update_xaxes(title="rank among stocks that day, 0 to 100", showspikes=False)
+    fig.update_yaxes(title="effect (log-odds)")
+    fig.update_layout(hovermode="closest", margin={"l": 72, "r": 72, "b": 56})
+    return finish(fig, mode, title, sub, synthetic, height=360)

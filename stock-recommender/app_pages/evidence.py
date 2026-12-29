@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from app_pages import ai_era
 from app_pages.view import View
 from stockrec import evaluate, jump, risk
 from ui import charts
@@ -29,12 +30,18 @@ JUMP_SCORERS = {
     "vol_63": "3-month volatility",
 }
 CAVEATS = """**Read with care**
-- Survivorship: the names are today's list, so failed companies are missing.
-- Few test dates since 2023.
-- The AI group was picked with hindsight.
-- All of it comes from one market regime.
-- On real prices, the volatility model failed an earlier test on 65 stocks, and its test dates \
-here overlap that one. Its gain over a simple rule is tiny."""
+- Survivorship: the names are today's list, so failed companies are missing. The further back a \
+test goes, the more this flatters it, above all for risky stocks.
+- With hundreds of test dates, even a tiny gain passes. Look at the size of the gain, not only \
+the verdict.
+- The volatility model failed an earlier test on 65 stocks, 2021 to 2026. This test shares 2021 \
+and 2022 with it.
+- Today's models learned nothing from the AI era.
+- The AI group was picked with hindsight."""
+HELD_BACK = (
+    "It passed, narrowly, but the app does not use it. It favours volatile stocks, and on a list "
+    "of companies that all survived, those probably look better than they were."
+)
 
 
 def render(view: View) -> None:
@@ -42,6 +49,7 @@ def render(view: View) -> None:
     st.caption("All results are historical and out of sample. None of them is a promise.")
     _ranking_history(view)
     _hit_rates(view)
+    ai_era.section(view)
     with st.container(key="card_caveats"):
         st.markdown(CAVEATS)
     _full_reports(view)
@@ -51,7 +59,7 @@ def _verdicts(view: View) -> None:
     analysis = view.data.analysis
     returns_box, volatility_box, jump_box = st.columns(3, gap="medium")
     with returns_box:
-        _returns_verdict(analysis.report)
+        _returns_verdict(analysis)
     with volatility_box:
         _volatility_verdict(analysis.risk)
     with jump_box:
@@ -74,15 +82,18 @@ def _check_line(name: str, ok: bool) -> str:
     return f"{result} {CHECK_NAMES.get(name, name)}"
 
 
-def _returns_verdict(report) -> None:
-    if report.has_edge:
+def _returns_verdict(analysis) -> None:
+    report, used = analysis.report, analysis.prob is not None
+    if report.has_edge and not used:
+        label, answer = "PASSED, NOT TRUSTED", HELD_BACK
+    elif used:
         label, answer = "EDGE DETECTED (historical)", "In tests, yes."
     else:
         label, answer = "NO EDGE", "In tests, it has not shown that it can."
     question = "Can the model rank which stocks will beat the market over the next month?"
     summary = f"{question} {answer}"
     checks = report.checks.items()
-    _verdict_card("returns", "Returns", report.has_edge, label, summary, checks)
+    _verdict_card("returns", "Returns", used, label, summary, checks)
 
 
 def _volatility_verdict(fit) -> None:

@@ -4,10 +4,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app_pages import headlines, loading
+from app_pages import ai_era, headlines, shap_views
 from app_pages.view import SPANS, View, cut_to_span
 from stockrec import diagnostics, earnings, views
-from stockrec.config import JUMP_FEATURE_NAMES
 from ui import charts
 from ui.components import Figure, badges, chart, download, figures, go_to, pick, table_of
 from ui.flags import FROTH_NOTE, WARNINGS, active_warnings
@@ -42,7 +41,7 @@ def render(view: View) -> None:
     _ranking_charts(view, ticker)
     _similar_names(view, ticker)
     headlines.render(view, ticker, row)
-    history = bars[bars.index >= loading.HISTORY_FROM].assign(data_source=view.data.source)
+    history = bars.assign(data_source=view.data.source)
     download(f"Download {ticker} prices", history, f"{ticker}.csv")
 
 
@@ -128,14 +127,15 @@ def _model_answers(view: View, ticker: str, row: pd.Series) -> None:
         ),
         Figure(
             "Beats the market",
-            _chance(row, "prob_beat") if analysis.report.has_edge else "Can't tell",
-            "Shown only if the model has passed its test.",
+            "Can't tell" if analysis.prob is None else _chance(row, "prob_beat"),
+            "Shown only if the model has passed its test and is trusted.",
         ),
         key="answers",
     )
     _explain_warnings(view, row)
     _jump_track_record(analysis.jump, row)
-    _jump_reasons(view, ticker)
+    ai_era.stock_note(view, ticker, row)
+    shap_views.waterfall(view, ticker, "stock_why")
 
 
 def _jump_track_record(jumps, row: pd.Series) -> None:
@@ -156,21 +156,6 @@ def _jump_track_record(jumps, row: pd.Series) -> None:
     else:
         text += " Chances this high or low were too rare in past tests to check."
     st.markdown(text)
-
-
-def _jump_reasons(view: View, ticker: str) -> None:
-    drivers = view.data.analysis.jump_drivers
-    if drivers is None or ticker not in drivers.contributions.index:
-        return
-    contributions = drivers.contributions.loc[ticker].rename(JUMP_FEATURE_NAMES)
-    steps = views.probability_steps(drivers.baseline, contributions)
-    fig = charts.shap_waterfall(steps, mode=view.mode, synthetic=view.data.synthetic)
-    biggest = steps.index[0]
-    chart(fig, "why", f"What moves the 5% day chance of {ticker}; most of all, {biggest}")
-    st.caption(
-        "Numbers are percentage points. The start is the model's average score. It is below the "
-        "typical chance because a few stocks with very high chances pull that up."
-    )
 
 
 def _price_controls() -> tuple[str, list[int], bool]:
@@ -211,7 +196,6 @@ def _price_chart(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) 
     # Averages use the full history, so they are complete from the window's first bar.
     averages = _moving_averages(bars["close"], lengths)
     shown = cut_to_span(bars, span)
-    shown = shown[shown.index >= loading.HISTORY_FROM]
     weekly = len(shown) > MAX_DAILY_BARS
     if weekly:
         shown = views.weekly_bars(shown)

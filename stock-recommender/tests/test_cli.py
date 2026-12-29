@@ -1,9 +1,11 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 import yfinance as yf
 
-from stockrec import data, earnings, risk, synthetic
+from stockrec import cli, data, earnings, risk, synthetic
 from stockrec.cli import main
 
 
@@ -15,6 +17,12 @@ def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(yf, "download", blocked)
     monkeypatch.setattr(yf, "Ticker", blocked)
     monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture
+def every_date_counts(monkeypatch):
+    """The fake "real" prices are too short to have a history before the AI era."""
+    monkeypatch.setattr(cli, "Config", lambda: replace(synthetic.CONFIG, benchmark="SPY"))
 
 
 @pytest.mark.parametrize("mode", ["noise", "signal", "risk", "jump"])
@@ -96,7 +104,7 @@ def test_from_drops_only_earlier_test_dates(capsys, monkeypatch):
     pd.testing.assert_frame_equal(later, full.loc[later.index])
 
 
-def test_old_trials_file_migrates(capsys, monkeypatch, tmp_path):
+def test_old_trials_file_migrates(every_date_counts, capsys, monkeypatch, tmp_path):
     def fake(tickers, cfg):
         prices = synthetic.make_prices("risk")
         return prices.rename(index={synthetic.BENCHMARK: "SPY"}, level="ticker").sort_index()
@@ -151,7 +159,7 @@ def real_files(monkeypatch, tmp_path):
     synthetic.make_earnings(prices).to_csv(tmp_path / "data" / "earnings.csv", index=False)
 
 
-def test_real_jump_target_is_logged(monkeypatch, capsys, tmp_path):
+def test_real_jump_target_is_logged(every_date_counts, monkeypatch, capsys, tmp_path):
     real_files(monkeypatch, tmp_path)
     assert main(["evaluate", "--target", "jump"]) == 0
     out = capsys.readouterr().out
@@ -161,7 +169,7 @@ def test_real_jump_target_is_logged(monkeypatch, capsys, tmp_path):
     assert row[["auc", "gain_tstat", "reliable"]].notna().all()
 
 
-def test_real_recommend_shows_the_jump_flag(monkeypatch, capsys, tmp_path):
+def test_real_recommend_shows_the_jump_flag(every_date_counts, monkeypatch, capsys, tmp_path):
     real_files(monkeypatch, tmp_path)
     assert main(["recommend", "--no-news"]) == 0
     out = capsys.readouterr().out
@@ -169,6 +177,16 @@ def test_real_recommend_shows_the_jump_flag(monkeypatch, capsys, tmp_path):
     (tmp_path / "data" / "earnings.csv").unlink()
     assert main(["recommend", "--no-news"]) == 0
     assert "jump" not in capsys.readouterr().out.lower()
+
+
+def test_ai_era_check_uses_only_ai_era_dates(monkeypatch, capsys, tmp_path):
+    real_files(monkeypatch, tmp_path)
+    assert main(["evaluate", "--target", "risk", "--era", "ai"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("AI-ERA CHECK") and "never counts" in out
+    assert pd.read_csv(tmp_path / "artifacts" / "trials.csv").loc[0, "era"] == "ai"
+    first = out.split("from ")[2][:10]
+    assert "2022-11-30" <= first
 
 
 @pytest.mark.parametrize("content", [None, "ticker,when\nA,2024-01-01\n"])

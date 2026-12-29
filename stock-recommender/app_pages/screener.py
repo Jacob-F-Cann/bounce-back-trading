@@ -40,10 +40,10 @@ def _verdict_banner(view: View) -> None:
     if "model" in set(view.table["signal_source"]):
         ranker = "model"
     with st.container(horizontal=True, key="card_verdict", vertical_alignment="center"):
-        if view.data.analysis.report.has_edge:
+        if ranker == "model":
             st.badge("EDGE DETECTED (historical)", color="blue", icon=":material/science:")
         else:
-            st.badge("NO EDGE", color="orange", icon=":material/science:")
+            st.badge("NO TRUSTED EDGE", color="orange", icon=":material/science:")
         st.markdown(
             f"Ranking uses the {ranker}. A high rank means strong past returns, low volatility and "
             "a price near its high. It has not been shown to predict anything."

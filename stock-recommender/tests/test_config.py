@@ -15,10 +15,10 @@ def test_test_size_is_multiple_of_horizon():
     assert cfg.test_size % cfg.horizon == 0
 
 
-def test_only_the_ai_era_is_used():
+def test_dates_and_settings_of_the_predeclared_test():  # docs/LONG_HISTORY_TEST.md
     cfg = Config()
-    assert cfg.start == "2022-01-01" < cfg.jump_from
-    assert (cfg.jump_from, cfg.jump_to) == ("2025-01-01", "2026-12-16")  # the test that was run
+    assert (cfg.start, cfg.ai_era_from) == ("1993-01-29", "2022-11-30")
+    assert cfg.risk_design == ("2015-01-01", "2020-12-31")
     assert (cfg.min_train, cfg.test_size) == (378, 63)
     assert (cfg.jump_size, cfg.jump_horizon, cfg.jump_min_tstat) == (0.05, 5, 3.0)
     assert len(set(JUMP_FEATURES)) == 8

@@ -98,7 +98,7 @@ def test_empty_ticker_skipped(tmp_path, fake_yf, caplog):
         panel = data.load_prices(["AAA", "BAD"], CFG, tmp_path)
     assert names(panel) == ["AAA", "SPY"]
     assert "BAD" in caplog.text
-    assert not (tmp_path / "BAD.parquet").exists()
+    assert not list(tmp_path.rglob("BAD.parquet"))
 
 
 def test_missing_benchmark_raises(tmp_path, fake_yf):
@@ -116,7 +116,7 @@ def test_fresh_cache_avoids_second_download(tmp_path, fake_yf):
 
 def test_only_stale_tickers_redownloaded(tmp_path, fake_yf):
     data.load_prices(["AAA"], CFG, tmp_path)
-    make_stale(tmp_path / "AAA.parquet")
+    make_stale(tmp_path / f"from_{CFG.start}" / "AAA.parquet")
     data.load_prices(["AAA"], CFG, tmp_path)
     assert fake_yf.calls[1][0] == ["AAA"]
 
@@ -124,7 +124,7 @@ def test_only_stale_tickers_redownloaded(tmp_path, fake_yf):
 @pytest.mark.parametrize("failure", ["raises", "empty"])
 def test_stale_file_used_when_download_fails(tmp_path, fake_yf, caplog, failure):
     first = data.load_prices(["AAA"], CFG, tmp_path)
-    for path in tmp_path.glob("*.parquet"):
+    for path in tmp_path.rglob("*.parquet"):
         make_stale(path)
     if failure == "raises":
         fake_yf.error = RuntimeError("offline")
@@ -136,14 +136,10 @@ def test_stale_file_used_when_download_fails(tmp_path, fake_yf, caplog, failure)
     pd.testing.assert_frame_equal(first, second)
 
 
-@pytest.mark.parametrize("cached", [False, True])
-def test_prices_before_start_are_cut(tmp_path, fake_yf, cached):
-    fake_yf.dates = pd.DatetimeIndex(["2012-01-03", "2021-12-31", "2022-01-03", "2022-01-04"])
-    if cached:  # a cache written by an older version with an earlier start
-        data.load_prices(["AAA"], Config(start="2012-01-01"), tmp_path)
-    panel = data.load_prices(["AAA"], CFG, tmp_path)
-    assert len(fake_yf.calls) == 1
-    assert panel.index.get_level_values("date").min() == pd.Timestamp("2022-01-03")
+def test_a_cache_with_another_start_is_not_reused(tmp_path, fake_yf):
+    data.load_prices(["AAA"], Config(start="2022-01-01"), tmp_path)
+    data.load_prices(["AAA"], CFG, tmp_path)
+    assert [kwargs["start"] for _, kwargs in fake_yf.calls] == ["2022-01-01", CFG.start]
 
 
 def test_todays_bar_dropped(tmp_path, fake_yf):

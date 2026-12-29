@@ -53,6 +53,27 @@ def calibration(prob: pd.Series, outcome: pd.Series) -> pd.DataFrame:
     return out[out["n"] >= MIN_BIN]
 
 
+def said_and_happened(
+    prob: pd.Series, outcome: pd.Series, groups: dict[str, pd.Series]
+) -> pd.DataFrame:
+    """Average prediction against the observed rate in each named group of rows.
+
+    `groups` maps a name to a true-or-false Series on the same index. Groups under MIN_BIN
+    rows are dropped. Columns n, predicted, observed.
+    """
+    rows = {
+        name: {
+            "n": inside.sum(),
+            "predicted": prob[inside].mean(),
+            "observed": outcome[inside].mean(),
+        }
+        for name, inside in groups.items()
+        if inside.sum() >= MIN_BIN
+    }
+    out = pd.DataFrame.from_dict(rows, orient="index", columns=["n", "predicted", "observed"])
+    return out.astype({"n": "int64"})
+
+
 def calibration_bin(prob: pd.Series) -> pd.Series:
     """The bin number, 0 to 9, of each probability."""
     bins = np.digitize(prob, BIN_EDGES[1:-1])

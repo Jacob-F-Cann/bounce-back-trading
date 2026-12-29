@@ -39,6 +39,14 @@ def _ic(score: pd.Series, excess: pd.Series) -> float:
     return float(score.rank().corr(excess.rank()))
 
 
+def in_ai_era(table: pd.DataFrame, cfg: Config) -> np.ndarray:
+    """True for the rows of a (date, ticker) table that only serve as a caution."""
+    dates = table.index.get_level_values("date")
+    if cfg.ai_era_from is None:
+        return np.zeros(len(dates), dtype=bool)
+    return np.asarray(dates >= cfg.ai_era_from)
+
+
 def tstat(values: pd.Series) -> float:
     """t-statistic of the mean; NaN with fewer than two values or no spread."""
     std = values.std(ddof=1)
@@ -54,18 +62,23 @@ def flag_top(scores: pd.Series, cfg: Config) -> pd.Series:
 
 
 def auc_by_date(data: pd.DataFrame, target: str, scorers: list[str]) -> pd.DataFrame:
-    """`n_names` and `auc_<scorer>` for each date that has both classes of `target`."""
-    rows = []
-    for date, day in data.groupby(level="date"):
-        if day[target].nunique() < 2:
-            continue
-        row = {"date": date, "n_names": len(day)}
-        for name in scorers:
-            row[f"auc_{name}"] = roc_auc_score(day[target], day[name])
-        rows.append(row)
-    dtypes = {"date": "datetime64[ns]", "n_names": "int64"}
-    dtypes |= {f"auc_{name}": "float64" for name in scorers}
-    return pd.DataFrame(rows, columns=list(dtypes)).astype(dtypes).set_index("date")
+    """`n_names` and `auc_<scorer>` for each date that has both classes of `target`.
+
+    AUC comes from the rank sum of the hits (Mann-Whitney), which is much faster over hundreds
+    of dates than one roc_auc_score call per date and gives the same number.
+    """
+    dates = data.index.get_level_values("date")
+    hit = data[target].eq(1)
+    hits = hit.groupby(dates).sum()
+    names = hit.groupby(dates).size()
+    misses = names - hits
+    out = pd.DataFrame({"n_names": names.astype("int64")})
+    for name in scorers:
+        ranks = data[name].groupby(dates).rank()
+        rank_sum = ranks.where(hit, 0.0).groupby(dates).sum()
+        out[f"auc_{name}"] = (rank_sum - hits * (hits + 1) / 2) / (hits * misses).where(misses > 0)
+    out.index.name = "date"
+    return out[(hits > 0) & (misses > 0)].astype({f"auc_{name}": "float64" for name in scorers})
 
 
 def _comparable_rows(oos, labels, features, screen, cfg: Config) -> pd.DataFrame:
@@ -200,6 +213,12 @@ def format_report(report: EvalReport, cfg: Config, source: str, n_trials: int | 
     lines += ["", f"Brier score: {report.brier:.4f} (base rate: {report.brier_base:.4f})"]
     if n_trials is not None:
         lines.append(f"Trials run so far: {n_trials}")
+    if report.has_edge and not cfg.trust_return_model:
+        lines += [
+            "",
+            "Held back: the model is not used for ranking, because its pass may only reflect"
+            " survivorship bias.",
+        ]
     if not report.has_edge:
         lines += [
             "",

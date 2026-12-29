@@ -9,10 +9,12 @@ stock-recommender/
   ciks.csv                            ticker,cik for SEC filings
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
+  docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  screener.py  stock.py  headlines.py  compare.py
     models.py  evidence.py
+    shap_views.py  ai_era.py          sections shared by pages
   ui/
     theme.py  colour schemes and the shared chart look
     appearance.py  dark mode and colour scheme controls
@@ -26,11 +28,12 @@ stock-recommender/
     synthetic.py  fake prices, filing dates and headlines
     features.py  features and labels
     screen.py
-    model.py  ranks, splits, fit, explain
+    model.py  ranks, splits, fit
+    explain.py  SHAP values and interactions of every model
     evaluate.py  return-model metrics, gate and report text; helpers shared by all gates
     risk.py  volatility-risk gate, report and flags
     earnings.py  SEC filing dates and earnings features
-    jump.py  one-day-move gate, report, flags and SHAP values
+    jump.py  one-day-move gate, report and flags
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
     reasons.py  the reasons text of the recommendations
@@ -50,12 +53,13 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
-Only the AI era is used, and no COVID years: `start` is a lead-in, and every model is learnt and tested from 2023. `load_prices` cuts older cached rows.
+Models learn from, and are judged on, outcomes known before `ai_era_from`. Later dates are scored separately as a caution. The rules and results are in `docs/LONG_HISTORY_TEST.md`. The price cache has one folder per `start`.
 ```python
 @dataclass(frozen=True)
 class Config:
     benchmark: str = "SPY"
-    start: str = "2022-01-01"
+    start: str = "1993-01-29"       # first day of SPY
+    ai_era_from: str | None = "2022-11-30"  # None: every date counts
     horizon: int = 21
     min_train: int = 378
     test_size: int = 63         # must be a multiple of horizon
@@ -65,17 +69,16 @@ class Config:
     top_frac: float = 0.2
     min_names: int = 10         # test dates with fewer names are skipped
     min_tstat: float = 2.0
+    trust_return_model: bool = False  # whether a return model that passes may rank stocks
     min_test_dates: int = 24
     min_dollar_vol: float = 1e7
     max_vol: float = 0.80
     max_drawdown: float = -0.50
     interest_weight: float = 0.3
-    risk_from: str = "2021-01-01"   # risk gate dates; do not move earlier
+    risk_design: tuple[str, str] | None = ("2015-01-01", "2020-12-31")  # never counts for the risk gate
     jump_size: float = 0.05         # one-day move, either way
     jump_horizon: int = 5
     jump_min_tstat: float = 3.0
-    jump_from: str = "2025-01-01"   # jump gate dates; do not move earlier
-    jump_to: str | None = "2026-12-16"  # last jump gate date, inclusive; None: no end
     news_lookback_days: int = 7
     min_headlines: int = 3
 
@@ -151,6 +154,7 @@ def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/c
                 max_age_hours: float = 12) -> pd.DataFrame
 
 # synthetic.py   (benchmark "SYN_MKT", stocks "SYN_001", "SYN_002", ...)
+CONFIG: Config   # no AI era, no design dates, return model trusted
 def make_prices(mode: Literal["noise", "signal", "risk", "jump"], n_tickers: int = 40,
                 n_days: int = 1500, seed: int = 0) -> pd.DataFrame
 def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame
@@ -172,12 +176,25 @@ class Fold(NamedTuple):
     test_dates: pd.DatetimeIndex
 def rank_features(features: pd.DataFrame, columns: list[str] = FEATURES) -> pd.DataFrame
 def last_train_position(test_start: int, horizon: int, cfg: Config) -> int
+def ai_era_start(calendar, cfg) -> int                 # position; len(calendar) if there is none
+def test_blocks(calendar, first, horizon, cfg)         # (start, end, last train position) of each block
+def final_train_dates(calendar, horizon, cfg) -> pd.DatetimeIndex   # what trains today's model
+def training_rows(features, calendar, cfg, columns=FEATURES, horizon=None) -> pd.DataFrame  # ranked
 def walk_forward_splits(calendar: pd.DatetimeIndex, cfg: Config) -> list[Fold]
 def build_model(name: Literal["logit", "hgb"] = "logit") -> Pipeline
 def predict_oos(features, labels, calendar, cfg, model_name="logit",
                 columns=FEATURES, target="beat") -> pd.DataFrame
 def fit_final(features, labels, calendar, cfg, columns=FEATURES, target="beat") -> Pipeline  # logit
-def explain(model: Pipeline, X: pd.DataFrame) -> pd.DataFrame       # index of X, columns FEATURES
+
+# explain.py   (log-odds; a row's values plus the baseline give its score)
+class Explained(NamedTuple): values, inputs                  # rows x inputs; SHAP values and ranks
+class Explanation(NamedTuple): baseline, today, past, interactions
+    # today: Explained, index ticker; past: up to SAMPLE training rows, index (date, ticker)
+    # interactions: input x input, average size of each joint effect; all zero for a linear model
+def linear_values(model, X) -> pd.DataFrame                  # ValueError unless a logit
+def explain_linear(model, today, training_rows) -> Explanation
+def explain_trees(model, today, training_rows) -> Explanation
+def related_inputs(explanation, min_share=0.1, most=4) -> list[tuple[str, str]]  # strongest first
 
 # evaluate.py
 @dataclass(frozen=True)
@@ -198,6 +215,7 @@ def evaluate(oos, labels, features, screen, cfg, model_name="logit") -> EvalRepo
 def format_report(report: EvalReport, cfg: Config, source: str,
                   n_trials: int | None = None) -> str               # markdown
 # shared with the risk and jump gates
+def in_ai_era(table, cfg) -> np.ndarray                 # True for rows that only serve as a caution
 def tstat(values: pd.Series) -> float                    # NaN with no spread
 def flag_top(scores: pd.Series, cfg: Config) -> pd.Series  # per-date top_frac; flat date: nobody
 def auc_by_date(data, target: str, scorers: list[str]) -> pd.DataFrame
@@ -220,9 +238,10 @@ class RiskReport:
     reliable: bool          # property: all(checks.values())
     scorer: str             # property: "model" if reliable else "vol_63"
 def predict_risk(features, labels, calendar, cfg) -> pd.DataFrame   # oos schema
+def gate_rows(oos, cfg) -> pd.DataFrame       # before the AI era and outside risk_design
 def evaluate_risk(oos, labels, features, cfg) -> RiskReport
 def format_risk(report, cfg, source, n_trials=None) -> str          # markdown
-def current_risk(features, labels, calendar, cfg, report) -> pd.DataFrame
+def current_risk(features, calendar, cfg, model) -> pd.DataFrame   # model None: 3-month volatility
     # last date; index ticker; cols risk_prob, risk_flag, risk_fifth (Int64, NA if not scored)
     # fifth = ceil(per-date pct rank x 5 - 1e-9), from the score used for the flags
 
@@ -246,13 +265,10 @@ class JumpReport:
     scorer: str             # property: "model" if reliable else "hand2"
 def jump_features(prices, earnings, cfg) -> pd.DataFrame
 def predict_jump(features, labels, calendar, cfg) -> pd.DataFrame          # oos schema
-def evaluate_jump(oos, labels, features, cfg) -> JumpReport                # jump_from to jump_to only
+def evaluate_jump(oos, labels, features, cfg) -> JumpReport
 def fit_today(features, labels, calendar, cfg) -> HistGradientBoostingClassifier
 def current_jump(features, calendar, cfg, model) -> pd.DataFrame           # ticker; jump_prob, jump_flag
     # model None: flags from hand2, jump_prob NaN
-class JumpDrivers(NamedTuple): contributions, ranks, baseline
-    # ticker x JUMP_FEATURES SHAP values and input ranks; log-odds
-def explain_jump(model, features, calendar) -> JumpDrivers                 # last date only
 def format_jump(report, cfg, source, n_trials=None) -> str
 
 # diagnostics.py   (describe a finished test; never used to choose or tune a model)
@@ -260,6 +276,7 @@ def threshold_sweep(scored, target, scorers) -> pd.DataFrame
     # index (scorer, share flagged per date); cols precision, recall, false_alarms
 def calibration(prob, outcome) -> pd.DataFrame     # index bin 0..9; cols predicted, observed, n (>= 30)
 def calibration_bin(prob) -> pd.Series
+def said_and_happened(prob, outcome, groups) -> pd.DataFrame  # index group; cols n (>= 30), predicted, observed
 
 # news.py
 def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
@@ -275,7 +292,9 @@ def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> p
 class RunResult: source, asof, report, recommendations, risk, jump=None
 @dataclass(frozen=True)
 class Analysis: source, asof, report, risk, features, screen, today_risk, prob, contributions, jump=None, today_jump=None,
-    jump_drivers=None   # None unless the jump model passed its gate
+    explanations={}, ai_era={}, ai_era_froth=None
+    # both dicts are keyed "report", "risk", "jump"; a failed model is still explained
+    # ai_era: the same reports on AI-era dates; ai_era_froth: dist_sma_200 of its jump rows
 def interest_scores(prices, watchlist: list[str], benchmark: str, window: int = 126) -> pd.DataFrame
 def rank_candidates(features_now, screen_now, interest, cfg, prob=None, contributions=None,
                     sentiment=None, risk=None, jump=None) -> pd.DataFrame
@@ -302,15 +321,17 @@ def cluster_corr(close, tickers, benchmark, window=126) -> pd.DataFrame
 # cli.py
 def main(argv: list[str] | None = None) -> int
 ```
-`interest_scores` returns index `ticker`, columns `interest, similar_to`. `features_now` and `screen_now` are the last-date slices indexed by `ticker`. In `Analysis`, `features` and `screen` are those slices; `prob` and `contributions` are None without an edge. Without earnings (None or empty) `jump` and `today_jump` are None and the table has no jump columns. Warning reasons say " (simple rule)" (or name recent volatility) when the model failed its gate.
+`interest_scores` returns index `ticker`, columns `interest, similar_to`. `features_now` and `screen_now` are the last-date slices indexed by `ticker`. In `Analysis`, `features` and `screen` are those slices; `prob` and `contributions` are None unless the return model passes and `trust_return_model` is True. Without earnings (None or empty) `jump` and `today_jump` are None and the table has no jump columns. Warning reasons say " (simple rule)" (or name recent volatility) when the model failed its gate.
 
 ## Split arithmetic
 A test block starts at position `s` (first `s = min_train`, then `+= test_size`). Test positions are `s, s+horizon, ...` within the block, keeping only `p + 1 + horizon <= len(calendar) - 1`. The last usable train position is `s - embargo - horizon - 2`, so every training label ends more than `embargo` days before `s`. Train positions step by `train_step`.
 
+No test label crosses into the AI era. The AI era is one block, whose model learns only from labels that end before it; that is also today's model.
+
 ## CLI
 ```
 stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|jump] [--from DATE]
-                   [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
+                   [--era history|ai] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F] [--watchlist F]
 stockrec snapshot-news [--universe F] [--watchlist F]
@@ -318,12 +339,13 @@ stockrec snapshot-news [--universe F] [--watchlist F]
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
 - `--to` cuts prices before features and labels are built, so no later price is used anywhere.
 - `--from` drops earlier test dates only. Training still starts at the first date.
-- Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
+- `--era ai` scores the AI-era dates instead of those that count, and says it is a caution.
+- Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
 - Real `--target jump` needs `data/earnings.csv`; `recommend` shows the jump flag only if it exists.
 
 ## Risk classifier
 
-**Design dates do not count.** `Config.risk_from`: `run_pipeline` gates the risk model only on test dates from then on, because its features were chosen on 2015 to 2020. Do not move this date earlier.
+**Design dates do not count.** `risk.gate_rows` drops `Config.risk_design` from the gate, because the features were chosen on 2015 to 2020. Do not shorten it.
 
 **Risk gate (predeclared, logit only)**
 - Population: all names with complete RISK_FEATURES, not only screened names.
@@ -352,12 +374,12 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 - Added inputs: `max5` = largest absolute daily return of 5 days / std of 63; `due5size` = due5 x esize / vol_63.
 - Rivals: `vol_63`; `hand2` = vol_63 x (1 + due5); `hand3` = vol_63 x (1 + 2 due5); `hand_max` = max(2.5 vol_63/sqrt(252), due5 x esize).
-- Model: HistGradientBoostingClassifier (depth 3, rate 0.05, 150 rounds, leaf 200, seed 0) on per-date ranks minus 0.5 of rows with all inputs. Test every `jump_horizon` days from `min_train`, refit every `test_size`; training rows every `train_step` days, at positions <= s - embargo - jump_horizon - 2.
-- Gate dates: `jump_from` to `jump_to`, the window of the one-time test. Later dates get predictions and today's flags but no score. The next window is set by `docs/JUMP_TEST_2027.md`; do not change the dates before that test is due.
+- Model: HistGradientBoostingClassifier (depth 3, rate 0.05, 150 rounds, leaf 200, seed 0) on per-date ranks minus 0.5 of rows with all inputs. Test every `jump_horizon` days, starting `min_train` days after the first date with complete inputs, refit every `test_size`; training rows every `train_step` days, at positions <= s - embargo - jump_horizon - 2.
+- Gate dates: all test dates before the AI era.
 - Gate: at least `min_test_dates` dates and paired per-date AUC gain over every rival with t >= `jump_min_tstat`. On failure flags use `hand2` and the text says so.
 - Flags: top fifth today. `jump_prob` is NaN if the gate fails.
 
-**Synthetic.** `make_prices("jump")` ends on 2026-12-31, so it has dates after `jump_from`; each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI and the app's demo count every synthetic test date for the jump gate (`jump_to=None`).
+**Synthetic.** In `make_prices("jump")` each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI and the app's demo use `synthetic.CONFIG`, so every synthetic test date counts.
 
 ## Presentation
 
@@ -365,7 +387,7 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_summary, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 

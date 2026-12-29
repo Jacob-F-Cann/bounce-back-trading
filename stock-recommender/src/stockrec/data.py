@@ -79,7 +79,7 @@ def load_prices(
 ) -> pd.DataFrame:
     """Adjusted daily prices for `tickers` plus the benchmark, as a (date, ticker) panel."""
     wanted = list(dict.fromkeys(t.upper() for t in [*tickers, cfg.benchmark]))
-    cache = Path(cache_dir)
+    cache = Path(cache_dir) / f"from_{cfg.start}"  # files with another start would be incomplete
     cache.mkdir(parents=True, exist_ok=True)
     paths = {t: cache / f"{t}.parquet" for t in wanted}
     stale = [t for t, path in paths.items() if _is_stale(path, max_age_hours)]
@@ -102,5 +102,4 @@ def load_prices(
         raise ValueError(
             f"No price data for benchmark {benchmark}. Check the network connection and symbol."
         )
-    out = pd.concat(panels).sort_index()  # old cache files may start before cfg.start
-    return out[out.index.get_level_values("date") >= cfg.start]
+    return pd.concat(panels).sort_index()

@@ -4,13 +4,18 @@ A learning project. It screens US stocks, tests whether simple classifiers have 
 
 ## Results
 
-Scope: AI era only. Prices start in 2022 as lead-in history; models learn and are tested from 2023. COVID years are left out on purpose. The list is 240 US stocks. `ai_group.txt` holds 43 of them, picked today with hindsight, so past returns for that group are flattered.
+Scope: 240 US stocks, prices from January 1993. Models learn from, and are judged on, outcomes known before 30 November 2022, the day ChatGPT was released. Later dates, the "AI era", never train a model or count towards a pass. They are scored separately as a caution. The rules were written before the run: `docs/LONG_HISTORY_TEST.md`.
 
-- **Jump warning: PASS.** Will a stock move 5% or more, up or down, in one day during the next week? Designed on 2023-2024, tested once on 2025-2026. The gain over simple rules is consistent but small. It says nothing about direction.
-- **Return model: NO EDGE.** 41 test dates, July 2023 to November 2026: mean IC 0.061, t = 1.40, needed 2.0. The ranking uses the screen only, and the screen is not proven predictive either.
-- **Volatility warning: two results, both reported.** The app uses the model for its flags because the second result passes its gate.
-  - Earlier one-time test, 65 stocks, 2021 to 2026: NOT PROVEN against the 1-year volatility rule (AUC 0.872 vs 0.868, t = 1.38, needed 2.0). The model did beat the 3-month rule (t = 5.09).
-  - Wider 240-stock list, test dates from July 2023: passes the same gate. AUC 0.896 vs 0.890 for the 1-year rule (t = 4.77). Of 100 flagged stocks, 67 were in the most volatile fifth. 32 vs 11 in 100 (flagged vs rest) fell 10% or more. These dates overlap years already looked at, so this is weaker evidence than a one-time test. The practical gain over the simple rule is tiny.
+- **5% day warning: PASS.** Will a stock move 5% or more, up or down, in one day during the next week? 837 weekly test dates, 2006 to 2022. Of 100 flagged stocks 28 did, against 27 with the best simple rule and 7 of the stocks not flagged. The gain over simple rules is consistent but small. It says nothing about direction.
+- **Volatility warning: PASS.** Will a stock be among the fifth that swing most over the next month? 267 test dates. AUC 0.912, against 0.902 for 1-year volatility. 69 in 100 flagged stocks were, against 67 with the simple rule.
+- **Return model: passes narrowly, not used.** 339 test dates: mean IC 0.023, t = 2.23, needed 2.0, AUC 0.508. It favours volatile stocks, and a list of today's survivors flatters those. Holding it back was decided after seeing the result. The ranking uses the screen, which is not proven predictive.
+- **Caution, AI era:** the 5% day model still ranks well (AUC 0.840) but its chances are too low for AI stocks. For frothy stocks in the AI group it said 28% and 36% happened. `ai_group.txt` holds 43 names picked today with hindsight.
+
+Earlier tests, on models trained on other dates, stay on record:
+
+- 5% day, trained on 2022 onward, tested once on 2025-2026: PASS (below).
+- Return model on 2023 to 2026 only: NO EDGE. 41 test dates, mean IC 0.061, t = 1.40.
+- Volatility, one-time test on 65 stocks, 2021 to 2026: NOT PROVEN against the 1-year volatility rule (AUC 0.872 vs 0.868, t = 1.38, needed 2.0).
 
 Tried and dropped: these did not beat simple rules on 2023-2024 (frothy: 20% or more above the 200-day average): 15% drops in frothy stocks; frothy stocks that keep beating others; frothy stocks losing their 50-day trend; 10% drops; rebounds after falls; one-week reversal; returns after earnings; 3-month winners. Three related questions (an 8% day, a shock relative to usual volatility, a jump in volatility) looked promising but were not taken to a final test.
 
@@ -22,8 +27,9 @@ Question: will a stock move 5% or more, up or down, in a single day at any close
 - Inputs: `vol_63`, `vol_252` (3- and 12-month volatility), `range_21` (average daily high-low range), `max5` (largest one-day move in 5 days, in volatility units), `esize` (typical size of the last 4 earnings-day moves), `due5` (1 if an earnings filing is expected in the window), `due5size` (due5 x esize / vol_63), `since` (trading days since the last earnings move). An expected filing date is last year's filing plus 252 trading days.
 - Rivals: `vol_63`; `vol_63 x (1 + due5)`; `vol_63 x (1 + 2 due5)`; `max(2.5 daily sigmas, usual earnings move if due)`.
 - Pass mark: the AUC gain over every rival must have t of at least 3.0. It was raised from 2.0 because many questions were tried.
-- Final test: 99 weekly test dates, 2 January 2025 to 16 December 2026, run once. 16 in 100 stock-weeks had a 5% day. `Config.jump_to` ends the gate there, so later dates are not scored.
-- Next test: 2027 dates, run once in January 2028. The plan is in `docs/JUMP_TEST_2027.md`.
+- Long-history test, the model the app uses now: `docs/LONG_HISTORY_TEST.md`.
+- First test, on a model that learned from 2022 onward: 99 weekly test dates, 2 January 2025 to 16 December 2026, run once. 16 in 100 stock-weeks had a 5% day. The tables below are from this test.
+- `docs/JUMP_TEST_2027.md` plans a test on 2027 dates. It is on hold, because it describes the earlier model.
 
 | Scorer | AUC | Top fifth had a 5% day | Model's AUC gain (t) |
 |---|---|---|---|
@@ -52,7 +58,7 @@ How it did on parts of the list (same dates; the model was not tuned on these):
 - Baselines: the same screened rows are scored by 12-1 month momentum and by the screen score.
 - Checks, all required for `has_edge`: at least 24 test dates; IC t of at least 2.0; model mean IC above both baselines; model top-20% excess return after 10 bp per side costs above zero.
 - Screen (every run): every feature defined (about one year of history), median daily dollar volume of at least $10M, 63-day volatility at most 80%, drawdown from the 252-day high no worse than -50%.
-- If `has_edge` is false, the ranking uses the screen only and `prob_beat` is blank. "NO EDGE" is a valid result.
+- The ranking uses the screen only, and `prob_beat` is blank, unless `has_edge` is true and `Config.trust_return_model` is on. "NO EDGE" is a valid result.
 
 ## Volatility warning
 
@@ -60,7 +66,7 @@ Question: will a stock be among the most volatile fifth of the list over the nex
 
 - Model: logistic regression on `vol_21`, `vol_63`, `vol_252` and `range_21`.
 - Simple rules it must beat: 3-month volatility or 1-year volatility.
-- Design: features and settings were chosen on test dates from 2015 to 2020. `Config.risk_from` (2021-01-01) keeps the gate on dates after that. Do not move it earlier.
+- Design: features and settings were chosen on test dates from 2015 to 2020. `Config.risk_design` keeps those years out of the gate.
 - The flags are a caution. They never change ranking and are not a return forecast.
 
 ## Quick start
@@ -90,7 +96,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Screener, Stock, Compare, Models, Evidence. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. It opens on demo data. The first load of real prices takes about a minute, because every model is tested again. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. `data/` is not in git, so a fresh clone runs `update-earnings` first. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -122,7 +128,7 @@ universe.txt + watchlist.txt
         |
   risk.py, jump.py ---- volatility and jump warnings; gated, display only
         |
-  recommend.py ---- ranking: model if the gate passes, else screen
+  recommend.py ---- ranking: model if it passes and is trusted, else screen
         |  (interest from watchlist correlation; news, risk, jump are display only)
         |
   cli.py / app.py ---- output
@@ -134,22 +140,23 @@ universe.txt + watchlist.txt
 - `synthetic.py`: fake prices, headlines and earnings for offline runs and tests.
 - `features.py`: rolling features and forward labels.
 - `screen.py`: hard screens and a 0 to 1 score.
-- `model.py`: walk-forward splits, logit and gradient boosting, contributions.
+- `model.py`: walk-forward splits, logit and gradient boosting.
+- `explain.py`: SHAP values and interactions of every model.
 - `evaluate.py`: metrics, baselines, the four checks, report text.
 - `risk.py`: volatility warning test, report and flags.
-- `jump.py`: jump warning model, rivals, gate, report, flags and SHAP values.
+- `jump.py`: jump warning model, rivals, gate, report and flags.
 - `diagnostics.py`: ROC, precision-recall and calibration tables from finished tests.
 - `news.py`: headline fetch, VADER scoring, snapshots (display only).
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.
 - `views.py`: look-back calculations for display.
 - `cli.py`: the commands.
-- `app.py`: the Streamlit entry point. `app_pages/` has one module per page, plus loading.
+- `app.py`: the Streamlit entry point. `app_pages/` has one module per page, plus loading and shared sections.
 - `ui/`: theme, shared components and Plotly figure builders; presentation only.
 
 ## Commands
 
-- `stockrec evaluate [--target return|risk|jump] [--from DATE] [--to DATE] [--synthetic ...]`. Jump uses the boosted-tree model; the others use the logit. `--to` cuts prices before any feature or label is built. `--from` drops earlier test dates only.
+- `stockrec evaluate [--target return|risk|jump] [--era history|ai] [--from DATE] [--to DATE] [--synthetic ...]`. Jump uses the boosted-tree model; the others use the logit. `--to` cuts prices before any feature or label is built. `--from` drops earlier test dates only. `--era ai` scores the AI era, as a caution.
 - `stockrec update-earnings`: SEC filing dates. A ticker that fails keeps its old rows.
 - `stockrec recommend [--top N] [--no-news]`, `stockrec snapshot-news`.
 - Real `evaluate` runs of any target append to `artifacts/trials.csv`.
@@ -170,8 +177,10 @@ Nothing was designed on fake data, so the synthetic jump runs count every test d
 
 ## Limitations
 
-- One market regime: about 41 monthly test dates for the return model, all from 2023 to 2026.
-- Survivorship bias: tickers are today's names, not each past date's members. Past results flatter them, and failed companies are missing, so real drop rates may be higher.
+- Survivorship bias: tickers are today's names, not each past date's members. A company had to last up to 30 years to be here, so returns are flattered and real drop rates may be higher. In 1994 only about 150 of the 240 were trading.
+- With hundreds of test dates a tiny gain can pass. Read the size of the gain, not only the verdict.
+- Models stop learning in November 2022, so they may fit today's market less well.
+- Item 2.02 filings begin in August 2004, so the 5% day model has no earlier dates.
 - Earnings filing dates can lag the announcement. Expected dates are last year's filing plus 252 trading days.
 - Multiple testing: each real run is logged. The t thresholds hold for one predeclared test only.
 - Costs are simplified: a flat 10 bp per side on top-20% turnover.
@@ -182,7 +191,7 @@ Nothing was designed on fake data, so the synthetic jump runs count every test d
 
 ## Ideas for later
 
-FinBERT sentiment, point-in-time fundamentals and universe membership, sentiment as a feature once enough snapshots exist, and a new volatility design tested on new data.
+An ensemble score (`docs/ENSEMBLE_PLAN.md`), FinBERT sentiment, point-in-time fundamentals and universe membership, sentiment as a feature once enough snapshots exist, and a new volatility design tested on new data.
 
 ## Disclaimer
 

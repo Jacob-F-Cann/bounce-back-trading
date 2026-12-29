@@ -10,7 +10,8 @@ from ui.charts.models import (
     calibration,
     precision_recall,
     roc,
-    shap_summary,
+    shap_beeswarm,
+    shap_scatter,
     shap_waterfall,
 )
 from ui.charts.price import price
@@ -30,7 +31,8 @@ __all__ = [
     "risk_fifths",
     "roc",
     "scatter",
-    "shap_summary",
+    "shap_beeswarm",
+    "shap_scatter",
     "shap_waterfall",
     "treemap",
 ]

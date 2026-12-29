@@ -4,10 +4,18 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from sklearn.pipeline import Pipeline
 
 from stockrec.config import RISK_FEATURES, Config
-from stockrec.evaluate import auc_by_date, check_lines, flag_top, report_header, tstat
-from stockrec.model import fit_final, predict_oos, rank_features
+from stockrec.evaluate import (
+    auc_by_date,
+    check_lines,
+    flag_top,
+    in_ai_era,
+    report_header,
+    tstat,
+)
+from stockrec.model import predict_oos, rank_features
 
 MIN_DROP_RATIO = 1.5  # flagged names must fall 10% this much more often than the rest
 RULES = ["vol_63", "vol_252"]  # the simple rules the model has to beat
@@ -54,6 +62,16 @@ def _by_fifth(data: pd.DataFrame, scorer: str) -> pd.DataFrame:
 def predict_risk(features, labels, calendar, cfg: Config) -> pd.DataFrame:
     """Out-of-sample probability of `high_vol`, in the oos schema."""
     return predict_oos(features, labels, calendar, cfg, "logit", RISK_FEATURES, "high_vol")
+
+
+def gate_rows(oos: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+    """The test rows that count: before the AI era and outside the design dates."""
+    counted = ~in_ai_era(oos, cfg)
+    if cfg.risk_design is not None:
+        dates = oos.index.get_level_values("date")
+        first, last = cfg.risk_design
+        counted &= (dates < first) | (dates > last)
+    return oos[counted]
 
 
 def _test_rows(oos, labels, features, cfg: Config) -> pd.DataFrame:
@@ -149,17 +167,16 @@ def format_risk(report: RiskReport, cfg: Config, source: str, n_trials: int | No
     return "\n".join([*lines, CAVEATS]) + "\n"
 
 
-def current_risk(features, labels, calendar, cfg: Config, report: RiskReport) -> pd.DataFrame:
-    """Flags for the last date: from the model if it passed, else from 3-month volatility."""
+def current_risk(features, calendar, cfg: Config, model: Pipeline | None) -> pd.DataFrame:
+    """Flags for the last date, from `model`, or from 3-month volatility if it is None."""
     today = features.loc[[calendar[-1]]]
     X = rank_features(today, RISK_FEATURES)  # rows with all risk features
     out = pd.DataFrame(index=today.index, columns=["risk_prob", "risk_flag", "risk_fifth"])
     out = out.astype({"risk_prob": "float64", "risk_flag": "boolean", "risk_fifth": "Int64"})
     if len(X):
         score = today.loc[X.index, "vol_63"]
-        if report.reliable:
-            fitted = fit_final(features, labels, calendar, cfg, RISK_FEATURES, "high_vol")
-            score = pd.Series(fitted.predict_proba(X)[:, 1], index=X.index)
+        if model is not None:
+            score = pd.Series(model.predict_proba(X)[:, 1], index=X.index)
             out.loc[X.index, "risk_prob"] = score
         out.loc[X.index, "risk_flag"] = flag_top(score, cfg)
         out.loc[X.index, "risk_fifth"] = _fifths(score)

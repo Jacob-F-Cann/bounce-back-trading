@@ -2,7 +2,6 @@
 
 import argparse
 import sys
-from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
@@ -35,8 +34,7 @@ class Inputs(NamedTuple):
 def _load(args) -> Inputs:
     """Prices, names and config for the run. Synthetic runs read no files."""
     if args.synthetic:
-        # Nothing was designed on fake data, so every test date counts for the jump gate.
-        cfg = replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start, jump_to=None)
+        cfg = synthetic.CONFIG
         prices = synthetic.make_prices(args.synthetic)
         stocks = sorted(set(prices.index.get_level_values("ticker")) - {cfg.benchmark})
         return Inputs(prices, stocks[:3], stocks, cfg, "synthetic")
@@ -66,9 +64,15 @@ def _earnings(args, prices: pd.DataFrame) -> pd.DataFrame:
     return synthetic.make_earnings(prices) if args.synthetic else earnings.read_earnings()
 
 
-def _from_start(oos: pd.DataFrame, start: pd.Timestamp | None) -> pd.DataFrame:
-    """Drop test dates before `--from`; training is unchanged."""
-    return oos if start is None else oos[oos.index.get_level_values("date") >= start]
+def _chosen_rows(oos: pd.DataFrame, cfg: Config, args) -> pd.DataFrame:
+    """The test rows for `--era`, without those before `--from`. Training is unchanged."""
+    if args.era == "ai":
+        oos = oos[evaluate.in_ai_era(oos, cfg)]
+    elif args.target == "risk":
+        oos = risk.gate_rows(oos, cfg)
+    else:
+        oos = oos[~evaluate.in_ai_era(oos, cfg)]
+    return oos if args.start is None else oos[oos.index.get_level_values("date") >= args.start]
 
 
 def _gate_result(report, rules: list[str]) -> dict:
@@ -88,7 +92,7 @@ def _test_returns(prices, cfg, args, filed):
     calendar = features.get_calendar(prices, cfg.benchmark)
     oos = model.predict_oos(feats, labels, calendar, cfg, args.model)
     flags = screen.apply_screen(feats, cfg)
-    oos = _from_start(oos, args.start)
+    oos = _chosen_rows(oos, cfg, args)
     report = evaluate.evaluate(oos, labels, feats, flags, cfg, args.model)
     result = dict(report.summary.loc["model", ["mean_ic", "ic_tstat"]])
     result["has_edge"] = report.has_edge
@@ -100,7 +104,7 @@ def _test_risk(prices, cfg, args, filed):
     feats = features.compute_features(prices, cfg.benchmark)
     labels = features.make_labels(prices, cfg.benchmark, cfg.horizon)
     calendar = features.get_calendar(prices, cfg.benchmark)
-    oos = _from_start(risk.predict_risk(feats, labels, calendar, cfg), args.start)
+    oos = _chosen_rows(risk.predict_risk(feats, labels, calendar, cfg), cfg, args)
     report = risk.evaluate_risk(oos, labels, feats, cfg)
     return report, _gate_result(report, risk.RULES)
 
@@ -110,7 +114,7 @@ def _test_jumps(prices, cfg, args, filed):
     feats = jump.jump_features(prices, filed, cfg)
     labels = features.make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
     calendar = features.get_calendar(prices, cfg.benchmark)
-    oos = _from_start(jump.predict_jump(feats, labels, calendar, cfg), args.start)
+    oos = _chosen_rows(jump.predict_jump(feats, labels, calendar, cfg), cfg, args)
     report = jump.evaluate_jump(oos, labels, feats, cfg)
     return report, _gate_result(report, jump.RULES)
 
@@ -145,7 +149,9 @@ def _evaluate(args) -> None:
     trials = None
     if inputs.source != "synthetic":  # log every real-data trial
         row = {"time": pd.Timestamp.now(tz="UTC"), "model": args.model, "horizon": horizon}
-        trials = _log_trial(row | {"target": args.target} | window | result)
+        trials = _log_trial(row | {"target": args.target, "era": args.era} | window | result)
+    if args.era == "ai":
+        print(f"AI-ERA CHECK: dates from {cfg.ai_era_from}. A caution only; it never counts.\n")
     print(show(report, cfg, inputs.source, trials), end="")
     if any(window.values()):
         print(f"\nWindow: from {window['from'] or 'start'} to {window['to'] or 'end'}")
@@ -175,6 +181,8 @@ def _print_verdicts(result: recommend.RunResult) -> None:
     by_model = (result.recommendations["signal_source"] == "model").any()
     ranker = "model" if by_model else "screen only (unproven)"
     print(f"VERDICT: {edge}\nRanking uses the {ranker}.")
+    if result.report.has_edge and not by_model:
+        print("The return model is held back: its pass may only reflect survivorship bias.")
     rule = "the risk model" if result.risk.reliable else "the simple volatility rule"
     print(f"Risk flags come from {rule}. They do not affect ranking.")
     if result.jump is not None:
@@ -239,6 +247,7 @@ def _parser() -> argparse.ArgumentParser:
         if run is _evaluate:
             sub.add_argument("--model", choices=["logit", "hgb"])  # default depends on --target
             sub.add_argument("--target", choices=["return", "risk", "jump"], default="return")
+            sub.add_argument("--era", choices=["history", "ai"], default="history")
             sub.add_argument("--from", dest="start", type=pd.Timestamp, metavar="DATE")
             sub.add_argument("--to", dest="end", type=pd.Timestamp, metavar="DATE")
         if run is _recommend:

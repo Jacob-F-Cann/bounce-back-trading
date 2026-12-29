@@ -75,9 +75,18 @@ BUILDERS = {
         SWEEP,
     ),
     "calibration": (charts.calibration, diagnostics.calibration(SCORED["model"], SCORED["hit"])),
-    "shap_summary": (lambda d, **k: charts.shap_summary(d, SHAP_RANKS, SHAP_NAMES, **k), SHAP),
+    "shap_beeswarm": (
+        lambda d, **k: charts.shap_beeswarm(d, SHAP_RANKS, SHAP_NAMES, "One dot.", **k),
+        SHAP,
+    ),
+    "shap_scatter": (
+        lambda d, **k: charts.shap_scatter(
+            d["a"], SHAP_RANKS["a"], SHAP_RANKS["b"], "first", "second", **k
+        ),
+        SHAP,
+    ),
     "shap_waterfall": (
-        charts.shap_waterfall,
+        lambda d, **k: charts.shap_waterfall(d, "AAA: model", **k),
         views.probability_steps(-1.0, pd.Series({"a": 0.5, "b": -0.2})),
     ),
     "treemap": (lambda d, **k: charts.treemap(d, "1-month", **k), TABLE),

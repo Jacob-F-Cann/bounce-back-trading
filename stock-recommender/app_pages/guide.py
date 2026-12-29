@@ -36,7 +36,7 @@ def start_here(view: View) -> None:
             "**5% day** chance and warning |\n"
             f"| Will it swing a lot over the next month? | {_risk_answer(analysis.risk)} | "
             "**High volatility** warning |\n"
-            f"| Will it beat the market next month? | {_return_answer(analysis.report)} | "
+            f"| Will it beat the market next month? | {_return_answer(analysis)} | "
             "Models page |\n\n"
             '**A good way in:** open the Stock page, pick a name and read "What the models '
             'say". None of this tells you what to buy.'
@@ -65,5 +65,9 @@ def _hit_rates(rates: pd.Series, chance: float) -> str:
     )
 
 
-def _return_answer(report) -> str:
-    return "In past tests, yes" if report.has_edge else "No. No reliable edge was found"
+def _return_answer(analysis) -> str:
+    if analysis.prob is not None:
+        return "In past tests, yes"
+    if analysis.report.has_edge:
+        return "Barely, and not in a way to trust, so it is not used"
+    return "No. No reliable edge was found"

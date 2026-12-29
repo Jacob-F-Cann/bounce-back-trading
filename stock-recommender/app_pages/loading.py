@@ -1,6 +1,7 @@
 """Cached loading of prices, analysis and rankings for the demo and real sources."""
 
-from dataclasses import dataclass, replace
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -12,14 +13,13 @@ from stockrec.config import Config
 ROOT = Path(__file__).parents[1]
 DEMO = "Demo data"
 REAL = "Real prices"
-HISTORY_FROM = "2022-01-01"  # the earliest date the app shows
+HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
+KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+EARNINGS_FILE = ROOT / "data" / "earnings.csv"
+EARNINGS_AGE_DAYS = 30  # offer an update after this long
 
-# As in the CLI: nothing was designed on fake data, so every demo date counts for the jump gate.
-CONFIGS = {
-    DEMO: replace(Config(), benchmark=synthetic.BENCHMARK, jump_from=Config.start, jump_to=None),
-    REAL: Config(),
-}
+CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
 
 
 @dataclass(frozen=True)
@@ -49,15 +49,14 @@ class Dataset:
         return self.cfg.benchmark
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading prices...")
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Loading prices...")
 def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetch missing ones
     if source == DEMO:
         return synthetic.make_prices("jump")
-    prices = data.load_prices(list(tickers), Config(), max_age_hours=_max_age)
-    return prices[prices.index.get_level_values("date") >= max(Config().start, HISTORY_FROM)]
+    return data.load_prices(list(tickers), Config(), max_age_hours=_max_age)
 
 
-@st.cache_data(ttl=3600, show_spinner="Testing the models and ranking...")
+@st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
 def analyse(source, tickers):
     """(analysis, filing dates, problem with the earnings file)."""
     prices = load(source, tickers)
@@ -66,7 +65,7 @@ def analyse(source, tickers):
         if source == DEMO:
             filed = synthetic.make_earnings(prices)
         else:
-            filed = earnings.read_earnings(ROOT / "data" / "earnings.csv")
+            filed = earnings.read_earnings(EARNINGS_FILE)
     except ValueError as exc:
         problem = f"Earnings file ignored: {exc}"
     kind = "synthetic" if source == DEMO else "yfinance"
@@ -74,13 +73,12 @@ def analyse(source, tickers):
     return analysis, filed, problem
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=KEEP_FOR)
 def closes(source, tickers):
-    close = views.close_table(load(source, tickers), CONFIGS[source].benchmark)
-    return close[close.index >= HISTORY_FROM]
+    return views.close_table(load(source, tickers), CONFIGS[source].benchmark)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=KEEP_FOR, show_spinner=False)
 def ranked(source, tickers, watchlist, headlines):
     """Today's recommendations. A new watchlist re-ranks without refitting any model."""
     prices = load(source, tickers)
@@ -94,6 +92,20 @@ def refresh_prices(source: str, tickers: tuple[str, ...]) -> None:
         cached.clear(source, tickers)
     ranked.clear()
     load(source, tickers, _max_age=REFRESH_AGE_HOURS)
+
+
+def earnings_need_update() -> bool:
+    """True if there is no file of filing dates, or it is over a month old."""
+    if not EARNINGS_FILE.exists():
+        return True
+    return time.time() - EARNINGS_FILE.stat().st_mtime > EARNINGS_AGE_DAYS * 86400
+
+
+def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
+    """Download filing dates from the SEC and drop the results that used the old ones."""
+    earnings.update_earnings(list(tickers), ROOT / "ciks.csv", EARNINGS_FILE)
+    analyse.clear(source, tickers)
+    ranked.clear()
 
 
 def read_ticker_lists(source: str) -> tuple[list[str], tuple[str, ...]]:

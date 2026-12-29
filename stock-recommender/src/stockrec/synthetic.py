@@ -5,7 +5,11 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from stockrec.config import Config
+
 BENCHMARK = "SYN_MKT"
+# Fake prices have no AI era, no survivorship bias and no model designed on them.
+CONFIG = Config(benchmark=BENCHMARK, ai_era_from=None, risk_design=None, trust_return_model=True)
 PHI = 0.97  # persistence of the latent signal
 EDGE = 0.002  # daily return per unit of yesterday's signal, "signal" mode only
 
@@ -108,7 +112,7 @@ def make_prices(
     if mode not in ("noise", "signal", "risk", "jump"):
         raise ValueError(f"mode must be 'noise', 'signal', 'risk' or 'jump', not {mode!r}")
     rng = np.random.default_rng(seed)
-    end = "2026-12-31" if mode == "jump" else "2024-12-31"  # jump has dates after jump_from
+    end = "2026-12-31" if mode == "jump" else "2024-12-31"  # recent dates suit the demo
     dates = pd.bdate_range(end=end, periods=n_days).as_unit("ns")
     reports = _report_days(n_tickers, n_days, seed)
     market = rng.normal(0.0003, 0.01, n_days)
