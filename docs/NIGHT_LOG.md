@@ -34,6 +34,18 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Verdict:** candidate. It has earned a daytime test and nothing else.
 - **Notes:** no crashes. The gain was much smaller on the design dates (0.0020, t = 2.47) than on the validation dates, and why is not known. It was the fourth experiment tried. The current models were already scored on these dates, and the stock list holds only today's survivors. The file `experiments/e04_market_volatility.py` is kept exactly as it was run.
 
+## Experiment 5: a small neural network
+
+- **Before the run:** 30 December 2026. Written with experiments 6 and 7, before any of the three ran. Jacob asked that afternoon to keep experimenting, so all three run the same day, above the limit of two. A network gives smoother scores than trees. It sees the current model's ranked inputs, is trained for 20 passes over the data, and is averaged over seeds 0 to 4. Versions: `small` (one layer of 8 units), `medium` (one of 32) and `two_layers` (32, then 16). It averages five fits, so it must also beat the current model averaged over five shuffled copies. The choice will be the version with the largest design gain over the current model.
+
+## Experiment 6: boosted trees for volatility
+
+- **Before the run:** 30 December 2026. Written with experiment 5. The current volatility model is linear, so trees may find curves and combinations that it misses. Same four ranked inputs, and no early stopping, so row order cannot matter. Versions: `standard` (depth 3, learning rate 0.05), `shallow` (depth 2) and `slow` (learning rate 0.02), each with 150 trees. The choice will be the version with the largest design gain over the current model.
+
+## Experiment 7: earnings inputs for volatility
+
+- **Before the run:** 30 December 2026. Written with experiment 5. Reports cause many large moves. The current logistic model also sees the stock's usual earnings move and the days since its last report, as per-date ranks. A stock with no known report gets the middle rank, because filings start in August 2004 and dropping older rows would shrink the training data. Versions: `both`, `usual_move` and `days_since`. The choice will be the version with the largest design gain over the current model.
+
 ## Template
 
 ### Experiment N: name
