@@ -57,7 +57,7 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Validation result:** none yet. The run stopped before any score: the look-ahead check found that `since_rank` changes when later prices are hidden.
 - **Verdict:** open.
 - **Notes:** cause: `earnings_features` gives days since the last report to stocks that are not trading on that date but trade again later (CHTR, DAL, DG, HCA, UAL), so the per-date ranks counted them. The design run missed it because its check hides prices after one date only, in January 2003, before any filings. The design results above therefore hold a small look-ahead. The rules allow a fix and a repeat, because no validation score was seen, but the command did not yet.
-- **Repeat:** the same day, before any validation score. Only stocks with a price that day are ranked now; nothing else changed. The command gained a single `--repeat` of a design run, and its check now hides later prices after three dates instead of one.
+- **Repeat:** the same day, before any validation score. Only stocks with a price that day are ranked now; nothing else changed. The command gained a single `--repeat` of a design run, and its check now hides later prices after three dates instead of one. On the repeated design run `days_since` is again the largest gain over the current model, 0.00060 (t = 1.54), so it is chosen.
 
 ## Template
 
