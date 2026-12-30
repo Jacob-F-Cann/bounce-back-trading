@@ -59,6 +59,22 @@ Run them in this order. Each may compare at most three versions on the design da
 
 Experiment 8 waits until a daytime change adds its outcome to `make_labels`. Skip it until then.
 
+### Added by day, 30 December 2026
+
+Jacob asked for simple models as well as complex ones, after experiments 1 to 6 had been seen. These follow the same rules, but because they are extra tries, each needs t of at least **3.5** where the marks below say 3.0.
+
+| # | Question | Idea | Why it might help |
+|---|---|---|---|
+| 9 | 5% day | Logistic regression on the current inputs | The simplest model; shows what the trees add |
+| 10 | 5% day | Logistic regression whose inputs may bend (splines) | Curves without the trees' steps |
+| 11 | 5% day | A random forest | Many separate trees, less tied to the last ones built |
+| 12 | 5% day | A deep network that reads each stock's last 63 days, with the current inputs | Finds its own patterns in the path of moves |
+| 13 | High volatility | A random forest on the same four inputs | Another kind of tree model |
+| 14 | High volatility | The deep network of experiment 12 | The same idea for the other question |
+| 15 | 5% day | FinBERT, frozen, with small trained final layers, on earnings press releases | Reads what companies said, which prices may not hold yet |
+
+Experiment 15 has its own rules in `RELEASE_TEST.md`.
+
 Adding, replacing or repeating an experiment needs Jacob's approval by day. Every past experiment still counts as a try.
 
 ## What counts as a candidate
@@ -70,7 +86,7 @@ On the validation dates, with the same stocks and dates for every model, all of 
 - A gain over the current model on the design dates too.
 - At least 200 weekly dates for 5% days, or 50 monthly dates for high volatility.
 
-If nothing here truly worked, the chance of at least one false candidate among eight would be about 1 in 100. That assumes the dates are independent, so the real chance is somewhat higher.
+If nothing here truly worked, the chance of at least one false candidate among eight would be about 1 in 100. The six added ones that can run now raise that by about 1 in 700, because of their higher mark. That assumes the dates are independent, so the real chance is somewhat higher.
 
 **A candidate is not a better model.** It has earned a daytime test and nothing else. It must never appear in the app, and the report must not call it proven. "No gain" is a valid and likely result.
 
@@ -88,7 +104,7 @@ So a high t alone proves nothing here, and:
 
 ## Each night
 
-1. Read the log. Do the next experiment that is not finished. **At most two a night.**
+1. Read the log. Do the next experiment that is not finished. **At most two a night**, unless Jacob is there and starts a loop, which may go through the whole list.
 2. Work on a feature branch from `dev`, in its own git worktree.
 3. Write and commit the log entry, with its versions, **before** the first run.
 4. Run the design dates, choose one version, commit that choice, then run the validation dates once.
@@ -96,7 +112,7 @@ So a high t alone proves nothing here, and:
 6. Run every test and the linter.
 7. Stop at 6:00, or after two hours on one experiment.
 
-A run that crashed before showing any validation score may be fixed and repeated, and the log says so. Once a validation score has been seen, that experiment is finished. If a bug is found afterwards, record it and leave the decision to Jacob.
+A run that crashed before showing any validation score may be fixed and repeated, and the log says so. If the design run had already been scored, `--period design --repeat` scores the fixed file once more. Fixing means repairing a crash or a bug, never changing a setting or version because its result was poor. Once a validation score has been seen, that experiment is finished. If a bug is found afterwards, record it and leave the decision to Jacob.
 
 Stop for the night and report if a test fails for a reason the agent does not understand, if locked dates were read, or if these rules do not cover the situation.
 
@@ -104,7 +120,7 @@ Stop for the night and report if a test fails for a reason the agent does not un
 
 `docs/NIGHT_LOG.md` gets one entry per experiment: number, date, commit, versions, the version chosen and why, design and validation dates, AUC for the current model, the new one and every rule, gains with t, and the verdict: "candidate", "no gain" or "not completed".
 
-The morning report gives, in plain words: what ran, every result including failures, how many of the eight are done, what was merged into `dev`, and anything that needs a decision.
+The morning report gives, in plain words: what ran, every result including failures, how many of the list are done, what was merged into `dev`, and anything that needs a decision.
 
 ## After a candidate
 
@@ -130,10 +146,10 @@ PYTHONPATH="$PWD/src" MAIN/.venv/bin/pytest
 
 The command scores the current model and the new one on the same rows, applies the marks above and adds every result to `docs/night_results.csv`. It refuses:
 
-- a second design or validation run of the same experiment;
+- a second design run, except one repeat after a fix, and any second validation run;
 - a validation run without a design run, or after the experiment file has changed;
 - an experiment that is not listed, or more than three versions;
-- new inputs that change when later prices are hidden.
+- new inputs that change when later prices are hidden after any of three dates.
 
 Never edit or delete `docs/night_results.csv`, and never score a model on these dates outside the command. It cannot check everything: the limit of two a night, the log and the merging rules are up to the agent.
 

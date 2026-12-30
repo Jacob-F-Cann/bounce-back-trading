@@ -1,6 +1,6 @@
 # SPY's volatility in the 5% day model: the 2018 to 2022 test
 
-Written 30 December 2026, before the new version was scored on any date after 2017. The rules count as predeclared only if they are on GitHub before the run.
+Written 30 December 2026, before the new version was scored on any date after 2017. Brought up to date that evening, still before any such score, when the other experiments had finished; nothing about the test changed. The rules count as predeclared only if they are on GitHub before the run.
 
 ## Why
 
@@ -53,11 +53,11 @@ The report must also give, with no pass mark:
 
 ## What a result means
 
-These dates are not untouched. The current model was scored on them once, and the stock list holds only companies that survived to today. The candidate was also the best of three versions, in the fourth experiment tried.
+These dates are not untouched. The current model was scored on them once, and the stock list holds only companies that survived to today. The candidate was also the best of three versions, and the only one of 14 experiments to pass, 10 of them on this question.
 
 - **Pass:** stronger evidence, not proof. The app does not change unless Jacob decides so, and it may not call the new version proven.
 - **Fail:** the version is closed. It is not adjusted and tried again on these dates.
-- **Either way,** 2018 to 2022 is used up for the 5% day question. No other 5% day candidate, including one from experiment 5, can be tested on it.
+- **Either way,** 2018 to 2022 is used up for the 5% day question. No other 5% day candidate can be tested on it. The other 5% day experiments on the list are finished, and none is a candidate.
 
 This test changes nothing in `JUMP_TEST_2027.md`, which tests the current model. Real proof for the new version needs dates that have not happened yet.
 

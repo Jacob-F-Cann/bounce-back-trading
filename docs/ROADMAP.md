@@ -53,7 +53,7 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 
 ## Night experiments
 
-Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: eight listed experiments, on dates up to 2017 only. It may merge features into `dev`, never into `main`, and never releases. The code is in `night.py` and `night_runs.py`. Experiments 1 to 4 are done: three gave no gain, and experiment 4 is a candidate, not proven. Its one test on 2018 to 2022 has rules in `MARKET_VOLATILITY_TEST.md` and has not been run.
+Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: a fixed list of experiments, on dates up to 2017 only. It may merge features into `dev`, never into `main`, and never releases. The code is in `night.py` and `night_runs.py`. Fourteen of the fifteen experiments are done: experiment 4 is a candidate, not proven, and the others gave no gain. Its one test on 2018 to 2022 has rules in `MARKET_VOLATILITY_TEST.md` and has not been run. Experiment 8 waits for a daytime change to `make_labels`. The results are in `NIGHT_LOG.md`.
 
 ## Decisions for the owner
 

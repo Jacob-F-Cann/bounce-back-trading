@@ -33,7 +33,7 @@ Question: will a stock move 5% or more, up or down, in a single day at any close
 - Pass mark: the AUC gain over every rival must have t of at least 3.0. It was raised from 2.0 because many questions were tried.
 - Long-history test, the model the app uses now: `docs/LONG_HISTORY_TEST.md`.
 - First test, on a model that learned from 2022 onward: 99 weekly test dates, 2 January 2025 to 16 December 2026, run once. 16 in 100 stock-weeks had a 5% day. The tables below are from this test.
-- `docs/JUMP_TEST_2027.md` plans a test on 2027 dates. It is on hold, because it describes the earlier model.
+- `docs/JUMP_TEST_2027.md` plans a test on 2027 dates. Its rules are for the model the app uses now, and it can run from January 2028.
 
 | Scorer | AUC | Top fifth had a 5% day | Model's AUC gain (t) |
 |---|---|---|---|

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from stockrec import night
+from stockrec import night, night_runs
 from stockrec.synthetic import CONFIG as CFG
 from stockrec.synthetic import make_earnings, make_prices
 
@@ -90,6 +90,18 @@ def test_new_inputs_reach_the_model_and_may_not_look_ahead(history):
         night.compare(leaky, night.JUMP, history, None, CFG)
 
 
+def test_an_input_that_looks_ahead_only_late_in_the_history_is_caught(history):
+    def leaks_late(some):
+        extra = past_move(some)
+        late = extra.index.get_level_values("date") >= history.calendar[-200]
+        extra.loc[late, "extra"] = next_move(some).loc[late, "extra"]
+        return extra
+
+    version = night.Version(constant, ranked=["extra"], new_inputs=leaks_late)
+    with pytest.raises(ValueError, match="use later data: extra"):
+        night.check_no_lookahead(version, history, CFG)
+
+
 def test_training_rows_end_before_the_test_dates(history):
     gaps = []
 
@@ -128,6 +140,12 @@ def test_candidate_marks(gain, tstat, n_dates, design_gain, failed):
     assert {name for name, passed in checks.items() if not passed} == failed
 
 
+def test_a_higher_t_can_be_asked_for():
+    table = pd.DataFrame([["current", 0.8, 0.7, 0.1, 3.2]], columns=night.RESULT_COLUMNS)
+    assert all(night.candidate_checks(table, 300, 0.01, night.JUMP).values())
+    assert not all(night.candidate_checks(table, 300, 0.01, night.JUMP, 3.5).values())
+
+
 def test_periods_and_marks_match_the_rules():  # docs/NIGHT_RULES.md
     assert night.PERIODS == {
         "design": (None, "2012-12-31"),
@@ -135,3 +153,4 @@ def test_periods_and_marks_match_the_rules():  # docs/NIGHT_RULES.md
     }
     assert (night.MIN_GAIN, night.MIN_TSTAT) == (0.005, 3.0)
     assert (night.JUMP.min_dates, night.RISK.min_dates) == (200, 50)
+    assert (night_runs.FIRST_ADDED, night_runs.MIN_TSTAT_ADDED) == (9, 3.5)
