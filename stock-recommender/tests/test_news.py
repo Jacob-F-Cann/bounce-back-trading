@@ -218,3 +218,29 @@ def test_a_saved_snapshot_reads_back(tmp_path):
     saved = news.read_snapshot(path).iloc[0]
     assert (saved["published"], saved["title"], saved["publisher"]) == (when, "NA", "")
     assert saved["fetched_at"] > when
+
+
+def test_each_evening_needs_a_collection(tmp_path):
+    collected = pd.DatetimeIndex(
+        [
+            "2026-12-30 01:10",  # 20:10 on the 29th in New York
+            "2026-12-31 14:00",  # the 30th's, made up the next morning
+            "2027-01-01 23:00",  # 18:00 on the 1st
+        ],
+        tz="UTC",
+    )
+    early, late = (pd.Timestamp(f"2027-01-02 {time}", tz="UTC") for time in ("22:59", "23:00"))
+    missed = [pd.Timestamp("2026-12-31")]
+    assert news.missed_collections(collected, early) == missed
+    assert not news.collection_due(collected, early)
+    assert news.missed_collections(collected, late) == [*missed, pd.Timestamp("2027-01-02")]
+    assert news.collection_due(collected, late)
+
+    path = tmp_path / "new" / "collections.csv"
+    nothing = news.read_collections(path)
+    assert news.collection_due(nothing, late) and news.missed_collections(nothing, late) == []
+    news.log_collection(path, 60, 5)
+    news.log_collection(path, 60, 0)
+    now = pd.Timestamp.now(tz="UTC")
+    assert len(news.read_collections(path)) == 2
+    assert not news.collection_due(news.read_collections(path), now)

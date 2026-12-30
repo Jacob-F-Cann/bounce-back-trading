@@ -260,7 +260,7 @@ $$
 t_{\text{train}} \le t_0 - g - h - 2
 $$
 
-The last training outcome then ends more than $g$ days before the test starts. Test dates are $h$ days apart, so their outcome windows do not overlap. No date from the AI era trains a model or counts towards a pass.
+The last training outcome then ends more than $g$ days before the test starts. Test dates are $h$ days apart, so their outcome windows do not overlap. No date from the AI era trains a model or counts towards a pass. Dates in 2027 are not scored at all: they are kept for one final test of the 5% day model.
 
 ### Scores
 

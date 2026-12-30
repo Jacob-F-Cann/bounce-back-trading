@@ -436,6 +436,20 @@ def test_valuation_refuses_a_bank_and_survives_a_failed_download(real, monkeypat
     assert "offline" in texts(ok(at.run()))
 
 
+def test_today_says_when_a_collection_was_missed(real, monkeypatch, tmp_path):
+    log = tmp_path / "collections.csv"
+    monkeypatch.setattr(loading, "COLLECTIONS_FILE", log)
+    now = pd.Timestamp.now(tz="UTC")
+    times = [now - pd.Timedelta(days=3), now - pd.Timedelta(days=2), now]
+    pd.DataFrame({"collected_at": times}).to_csv(log, index=False)
+    said = " ".join(w.value for w in start("Today", "Real prices").warning)
+    assert "No headlines were collected on the evening of" in said and "," not in said.split(".")[0]
+    pd.DataFrame({"collected_at": times[1:2] + [now - pd.Timedelta(days=1), now]}).to_csv(
+        log, index=False
+    )
+    assert not any("collected" in w.value for w in start("Today", "Real prices").warning)
+
+
 def test_today_puts_the_most_unusual_move_first():
     at = start("Today")
     table = at.dataframe[0].value

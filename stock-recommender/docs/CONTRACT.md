@@ -72,6 +72,8 @@ class Config:
     benchmark: str = "SPY"
     start: str = "1993-01-29"       # first day of SPY
     ai_era_from: str | None = "2022-11-30"  # None: every date counts
+    sealed: tuple[str, str] | None = ("2027-01-01", "2027-12-31")  # AI-era dates kept for one test
+    sealed_min_dates: int = 45
     horizon: int = 21
     min_train: int = 378
     test_size: int = 63         # must be a multiple of horizon
@@ -166,7 +168,7 @@ def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/c
                 max_age_hours: float = 12) -> pd.DataFrame
 
 # synthetic.py   (benchmark "SYN_MKT", stocks "SYN_001", "SYN_002", ...)
-CONFIG: Config   # no AI era, no design dates, return model trusted
+CONFIG: Config   # no AI era, no sealed test, no design dates, return model trusted
 def make_prices(mode: Literal["noise", "signal", "risk", "jump"], n_tickers: int = 40,
                 n_days: int = 1500, seed: int = 0) -> pd.DataFrame
 def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame
@@ -297,6 +299,10 @@ def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
 def score_headlines(headlines: pd.DataFrame) -> pd.DataFrame        # adds `score`
 def read_snapshot(path) -> pd.DataFrame                             # with fetched_at, UTC
 def summarise_sentiment(headlines: pd.DataFrame, asof: pd.Timestamp, cfg: Config) -> pd.DataFrame
+def log_collection(path, fetched, new) -> None                      # one row per full run
+def read_collections(path) -> pd.DatetimeIndex                      # UTC
+def missed_collections(collected, now) -> list[pd.Timestamp]        # a day runs 18:00 to 18:00, New York
+def collection_due(collected, now) -> bool
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int
 
 # finbert.py   (optional packages and model; never downloads; display only)
@@ -397,20 +403,24 @@ A test block starts at position `s` (first `s = min_train`, then `+= test_size`)
 
 No test label crosses into the AI era. The AI era is one block, whose model learns only from labels that end before it; that is also today's model.
 
+The AI era's block stops before the first outcome that reaches `Config.sealed`, so no command and no page scores those dates. Only `predict_sealed` does, and it refuses until every outcome is known. See `docs/JUMP_TEST_2027.md`.
+
 ## CLI
 ```
 stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|jump] [--from DATE]
-                   [--era history|ai] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
+                   [--era history|ai|sealed] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F]
-stockrec snapshot-news [--universe F] [--watchlist F]
+stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
 - `--to` cuts prices before features and labels are built, so no later price is used anywhere.
 - `--from` drops earlier test dates only. Training still starts at the first date.
 - `--era ai` scores the AI-era dates instead of those that count, and says it is a caution.
+- `--era sealed` is the one final run on the sealed dates. It needs `--target jump`, takes no `--from` or `--to`, and needs `sealed_min_dates` test dates to pass.
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
+- `snapshot-news --if-due` does nothing if headlines were collected since the last 18:00 in New York. Full runs are logged in `data/collections.csv`.
 - Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
 
 ## Risk classifier

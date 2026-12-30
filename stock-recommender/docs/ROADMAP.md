@@ -12,15 +12,10 @@ Written 29 December 2026, after v0.2.0. Each phase is one or more feature branch
 
 ## Phase 0: protect the tests
 
-1. **Decide on the 2027 test of the 5% day model.** `JUMP_TEST_2027.md` lapses on 8 January 2027, its first test date. Recommended: keep it, rewritten for the model that learns only from dates before 30 November 2022.
-   - The app's AI-era check must stop at 31 December 2026, or every visit would peek at the test. That is one new setting, applied wherever AI-era dates are chosen.
-   - Rules, model, rivals and pass mark are committed and pushed by 7 January. One run, after 7 January 2028.
-   - Why bother: every result so far uses dates that existed when the model was designed. This would be the first that does not.
-2. **Make headline collection dependable.** The run set for 18:00 on 29 December did not happen; the cause is not known yet. The news test starts in the week of 11 January and needs regular headlines.
-   - Find the cause, then have the app show the last collection date and warn after a missed weekday.
-   - Stories that drop out of Yahoo's feed between runs are lost for good.
+1. **The 2027 test of the 5% day model: kept.** Its rules are rewritten for the current model in `JUMP_TEST_2027.md`, and no command or page can score 2027 dates before the final run in January 2028. The rules must be on GitHub by 7 January.
+2. **Headline collection: repaired, now being watched.** The 18:00 run of 29 December came two hours late, because the Mac's scheduler started before its time zone was set. The job now checks every hour and collects if that evening's run is still missing. The Today page warns about missed evenings.
 
-Done when: the test is committed or formally dropped, and headlines arrive on five weekdays in a row.
+Done when: the rules are on GitHub, and headlines have arrived five evenings in a row.
 
 ## Phase 1: know the watchlist
 
@@ -73,7 +68,6 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 
 | Decision | Needed by |
 |---|---|
-| Keep or drop the 2027 test | 7 January 2027 |
 | Whether the public app should offer real prices, given Yahoo's terms | before sharing it widely |
 | A new name for the app | v1.0.0 |
 | The ensemble's target | phase 4 |
