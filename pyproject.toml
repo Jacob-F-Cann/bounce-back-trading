@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "stockrec"
-version = "0.4.0"
+version = "0.5.0"
 description = "Learning project that screens and ranks US stocks. Never trades."
 requires-python = ">=3.12"
 dependencies = [
