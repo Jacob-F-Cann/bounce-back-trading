@@ -16,6 +16,8 @@ from stockrec import (
     jump,
     model,
     news,
+    night,
+    night_runs,
     past_scores,
     recommend,
     risk,
@@ -263,14 +265,30 @@ def _save_scores(args) -> None:
     print(f"Saved {sum(map(len, tables.values())):,} past scores in {past_scores.FOLDER}/.")
 
 
+def _experiment(args) -> None:
+    """Score one night experiment under docs/NIGHT_RULES.md."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    results, checks = night_runs.run(
+        Path(args.file), args.period, args.version, prices, earnings.read_earnings(), cfg
+    )
+    columns = ["version", "n_dates", "first", "last", *night.RESULT_COLUMNS]
+    print(results[columns].to_string(index=False, float_format="{:.4f}".format))
+    print(f"\nSaved in {night_runs.RESULTS}.")
+    if checks is not None:
+        print("".join(f"\n- {name}: {'pass' if ok else 'FAIL'}" for name, ok in checks.items()))
+        verdict = "CANDIDATE for a daytime test, not proven" if all(checks.values()) else "NO GAIN"
+        print(f"\nVERDICT: {verdict}")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores):
+    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores, _experiment):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        if run not in (_update_earnings, _save_scores):
+        if run not in (_update_earnings, _save_scores, _experiment):
             sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
@@ -280,6 +298,11 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--era", choices=["history", "ai", "sealed"], default="history")
             sub.add_argument("--from", dest="start", type=pd.Timestamp, metavar="DATE")
             sub.add_argument("--to", dest="end", type=pd.Timestamp, metavar="DATE")
+        if run is _experiment:
+            sub.add_argument("file")
+            sub.add_argument("--period", choices=list(night.PERIODS), required=True)
+            sub.add_argument("--version", help="the version chosen for validation")
+            sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
         if run is _recommend:

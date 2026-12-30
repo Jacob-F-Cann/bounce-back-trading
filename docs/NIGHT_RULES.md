@@ -32,7 +32,7 @@ No downloads, new packages, messages to anyone, purchases, or broker connections
 | 30 November 2022 to December 2026 | Locked. The AI era, and the used-up final test of the 5% day model |
 | 2027 | Sealed for `JUMP_TEST_2027.md` |
 
-- Prices and filings from 2018 on are cut off **as they are loaded**, before any input, label or score is made. A test must prove it.
+- `stockrec experiment` cuts off prices and filings before any input, label or score is made: after 2012 for a design run, after 2017 for a validation run. Never load prices any other way.
 - Models learn walk-forward, as now: only from outcomes known before each test block, with the same gap.
 - These dates are not untouched. The current models were scored on them once, and the volatility model was designed partly on 2015 to 2017. So nothing found here is proof.
 
@@ -56,6 +56,8 @@ Run them in this order. Each may compare at most three versions on the design da
 | 6 | High volatility | Boosted trees on the same four inputs | The current model is linear |
 | 7 | High volatility | Add the usual earnings move and days since the last report | Reports cause many large moves |
 | 8 | High volatility | Predict next month's volatility as a number, then rank it | Uses more than top fifth or not |
+
+Experiment 8 waits until a daytime change adds its outcome to `make_labels`. Skip it until then.
 
 Adding, replacing or repeating an experiment needs Jacob's approval by day. Every past experiment still counts as a try.
 
@@ -110,7 +112,27 @@ The morning report gives, in plain words: what ran, every result including failu
 2. It is scored once, by day, on 2018 to November 2022. At most one candidate per question gets this test.
 3. Those dates are not fully untouched either. Real proof needs dates that have not happened yet, and 2027 is taken, so the earliest is 2028.
 
+## Running an experiment
+
+Write `experiments/e01_blend.py` (number, then a short name) with `NUMBER` and `VERSIONS`, a dictionary of up to three `stockrec.night.Version`. Then, from the project folder:
+
+```
+stockrec experiment experiments/e01_blend.py --period design
+stockrec experiment experiments/e01_blend.py --period validation --version NAME
+```
+
+In a separate worktree, add `--cache` with the path to the main folder's `data/cache`.
+
+The command scores the current model and the new one on the same rows, applies the marks above and adds every result to `docs/night_results.csv`. It refuses:
+
+- a second design or validation run of the same experiment;
+- a validation run without a design run, or after the experiment file has changed;
+- an experiment that is not listed, or more than three versions;
+- new inputs that change when later prices are hidden.
+
+Never edit or delete `docs/night_results.csv`, and never score a model on these dates outside the command. It cannot check everything: the limit of two a night, the log and the merging rules are up to the agent.
+
 ## Before the first night
 
-- The code that loads cut-off prices, runs both current models on them and works out the gains must exist, with tests, on `dev`. It is built and reviewed by day. **Until then, no night work.**
-- `docs/NIGHT_LOG.md` is created with it.
+- This file and the code are merged into `dev`.
+- Experiment 1 has been run once with Jacob watching.

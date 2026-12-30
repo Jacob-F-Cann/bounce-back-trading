@@ -239,3 +239,21 @@ def test_update_earnings_command(monkeypatch, capsys, tmp_path):
     assert main(["update-earnings"]) == 0
     assert seen == ["AAA", "BBB"]  # the watchlist adds nothing
     assert "2 tickers" in capsys.readouterr().out
+
+
+def test_experiment_prints_the_results_and_verdict(monkeypatch, capsys):
+    row = ["2026-12-30 23:00", 1, "abc", "validation", "a", 250, "2013-01-02", "2017-12-18"]
+    row += ["current", 0.83, 0.82, 0.01, 4.0]
+    columns = [*cli.night_runs.COLUMNS, *cli.night.RESULT_COLUMNS]
+    checks = {"beats_current": True}
+    monkeypatch.setattr(cli.data, "read_tickers", lambda path: ["AAA"])
+    monkeypatch.setattr(cli.data, "read_cached_prices", lambda *args: None)
+    monkeypatch.setattr(
+        cli.night_runs, "run", lambda *args: (pd.DataFrame([row], columns=columns), checks)
+    )
+    command = ["experiment", "e01.py", "--period", "validation", "--version", "a"]
+    assert cli.main(command) == 0
+    assert "CANDIDATE for a daytime test, not proven" in capsys.readouterr().out
+    checks["beats_current"] = False
+    assert cli.main(command) == 0
+    assert "VERDICT: NO GAIN" in capsys.readouterr().out
