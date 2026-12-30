@@ -22,11 +22,17 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Third of the night: Jacob asked at 2:00 for the next two to run at once, above the limit of two. Markets change, so old rows may mislead. The current model, with each training row's weight halved for every so many years of age. Versions: `half_life_2`, `half_life_4` and `half_life_8` (years). The choice will be the version with the largest design gain over the current model.
 - **Design result:** no version beat the current model. `half_life_4` chosen, as the smallest loss: -0.00038 (t = -0.86). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.0012 above the current model (t = 1.17), far from the marks of 0.005 and 3.0. It beat all four simple rules, as the current model does.
+- **Verdict:** no gain.
+- **Notes:** no crashes. The code is deleted; it is in the git history.
 
 ## Experiment 4: SPY's volatility
 
 - **Before the run:** 30 December 2026. Written before experiment 3 ran. What matters may differ in calm and stormy markets, so the trees also see SPY's own yearly volatility, unranked. It is the same for every stock on a date, so it can only help through the other inputs. Versions: `one_month` (21 trading days), `three_months` (63) and `both`. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `both` chosen, as the largest gain over the current model: 0.00201 (t = 2.47). All three versions gained a little.
+- **Validation result:** 0.0087 above the current model (t = 5.66), and above all four simple rules with t of at least 8.2.
+- **Verdict:** candidate. It has earned a daytime test and nothing else.
+- **Notes:** no crashes. The gain was much smaller on the design dates (0.0020, t = 2.47) than on the validation dates, and why is not known. It was the fourth experiment tried. The current models were already scored on these dates, and the stock list holds only today's survivors. The file `experiments/e04_market_volatility.py` is kept exactly as it was run.
 
 ## Template
 
