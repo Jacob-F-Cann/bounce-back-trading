@@ -22,6 +22,7 @@ PERIODS = {  # first and last day of each period's test dates; None: from the st
 }
 MIN_GAIN = 0.005  # AUC over the current model
 MIN_TSTAT = 3.0
+LOOKAHEAD_CUTS = (0.5, 0.75, 0.95)  # shares of the history to hide the rest after
 RESULT_COLUMNS = ["rival", "auc_new", "auc_rival", "gain", "tstat"]
 
 
@@ -99,14 +100,16 @@ def check_no_lookahead(version: Version, history: History, cfg: Config) -> None:
     """ValueError if a new input changes on past dates when later prices are hidden."""
     if version.new_inputs is None:
         return
-    middle = history.calendar[len(history.calendar) // 2]
-    earlier = make_history(history.prices, history.earnings, middle, cfg)
-    expected = version.new_inputs(earlier).sort_index()
-    actual = version.new_inputs(history).reindex(expected.index)
-    same = np.isclose(actual.astype("float64"), expected.astype("float64"), equal_nan=True)
-    if not same.all():
-        names = ", ".join(expected.columns[~same.all(axis=0)])
-        raise ValueError(f"these inputs use later data: {names}")
+    complete = version.new_inputs(history)
+    for share in LOOKAHEAD_CUTS:
+        last_day = history.calendar[int(len(history.calendar) * share)]
+        earlier = make_history(history.prices, history.earnings, last_day, cfg)
+        expected = version.new_inputs(earlier).sort_index()
+        actual = complete.reindex(expected.index)
+        same = np.isclose(actual.astype("float64"), expected.astype("float64"), equal_nan=True)
+        if not same.all():
+            names = ", ".join(expected.columns[~same.all(axis=0)])
+            raise ValueError(f"these inputs use later data: {names}")
 
 
 def _model_inputs(version: Version, question: Question, history: History) -> pd.DataFrame:
@@ -190,7 +193,11 @@ def compare(
 
 
 def candidate_checks(
-    validation: pd.DataFrame, n_dates: int, design_gain: float, question: Question
+    validation: pd.DataFrame,
+    n_dates: int,
+    design_gain: float,
+    question: Question,
+    min_tstat: float = MIN_TSTAT,
 ) -> dict[str, bool]:
     """Every mark a candidate needs. Comparisons with NaN are False."""
     table = validation.set_index("rival")
@@ -200,5 +207,5 @@ def candidate_checks(
     }
     for rival, row in table.iterrows():
         needed = MIN_GAIN if rival.startswith("current") else 0.0
-        checks[f"beats_{rival}"] = bool(row["gain"] >= needed and row["tstat"] >= MIN_TSTAT)
+        checks[f"beats_{rival}"] = bool(row["gain"] >= needed and row["tstat"] >= min_tstat)
     return checks

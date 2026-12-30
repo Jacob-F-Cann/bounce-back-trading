@@ -249,7 +249,9 @@ def test_experiment_prints_the_results_and_verdict(monkeypatch, capsys):
     monkeypatch.setattr(cli.data, "read_tickers", lambda path: ["AAA"])
     monkeypatch.setattr(cli.data, "read_cached_prices", lambda *args: None)
     monkeypatch.setattr(
-        cli.night_runs, "run", lambda *args: (pd.DataFrame([row], columns=columns), checks)
+        cli.night_runs,
+        "run",
+        lambda *args, **options: (pd.DataFrame([row], columns=columns), checks),
     )
     command = ["experiment", "e01.py", "--period", "validation", "--version", "a"]
     assert cli.main(command) == 0
