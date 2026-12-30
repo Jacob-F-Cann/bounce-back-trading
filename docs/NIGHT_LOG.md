@@ -34,6 +34,30 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Verdict:** candidate. It has earned a daytime test and nothing else.
 - **Notes:** no crashes. The gain was much smaller on the design dates (0.0020, t = 2.47) than on the validation dates, and why is not known. It was the fourth experiment tried. The current models were already scored on these dates, and the stock list holds only today's survivors. The file `experiments/e04_market_volatility.py` is kept exactly as it was run.
 
+## Experiment 5: a small neural network
+
+- **Before the run:** 30 December 2026. Written with experiments 6 and 7, before any of the three ran. Jacob asked that afternoon to keep experimenting, so all three run the same day, above the limit of two. A network gives smoother scores than trees. It sees the current model's ranked inputs, is trained for 20 passes over the data, and is averaged over seeds 0 to 4. Versions: `small` (one layer of 8 units), `medium` (one of 32) and `two_layers` (32, then 16). It averages five fits, so it must also beat the current model averaged over five shuffled copies. The choice will be the version with the largest design gain over the current model.
+- **Design result:** Every version was worse than the current model. `two_layers` chosen, as the smallest loss: -0.00390 (t = -3.71). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.0002 below the current model (t = -0.09), and 0.0014 below its average over five copies (t = -0.87). It beat all four simple rules, as the current model does.
+- **Verdict:** no gain.
+- **Notes:** no crashes. More layers did better on the design dates, but none reached the current model. The code is deleted; it is in the git history.
+
+## Experiment 6: boosted trees for volatility
+
+- **Before the run:** 30 December 2026. Written with experiment 5. The current volatility model is linear, so trees may find curves and combinations that it misses. Same four ranked inputs, and no early stopping, so row order cannot matter. Versions: `standard` (depth 3, learning rate 0.05), `shallow` (depth 2) and `slow` (learning rate 0.02), each with 150 trees. The choice will be the version with the largest design gain over the current model.
+- **Design result:** Every version was slightly worse than the current model. `standard` chosen, as the smallest loss: -0.00080 (t = -2.70). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.0012 above the current model (t = 2.68), below the marks of 0.005 and 3.0. It beat both simple rules.
+- **Verdict:** no gain.
+- **Notes:** no crashes. The current volatility model already scores 0.867 on these dates, so four inputs leave little for trees to find. The code is deleted; it is in the git history.
+
+## Experiment 7: earnings inputs for volatility
+
+- **Before the run:** 30 December 2026. Written with experiment 5. Reports cause many large moves. The current logistic model also sees the stock's usual earnings move and the days since its last report, as per-date ranks. A stock with no known report gets the middle rank, because filings start in August 2004 and dropping older rows would shrink the training data. Versions: `both`, `usual_move` and `days_since`. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `days_since` chosen, as the largest gain: 0.00056 (t = 1.48).
+- **Validation result:** none yet. The run stopped before any score: the look-ahead check found that `since_rank` changes when later prices are hidden.
+- **Verdict:** open.
+- **Notes:** cause: `earnings_features` gives days since the last report to stocks that are not trading on that date but trade again later (CHTR, DAL, DG, HCA, UAL), so the per-date ranks counted them. The design run missed it because its check hides prices after one date only, in January 2003, before any filings. The design results above therefore hold a small look-ahead. The rules allow a fix and a repeat, because no validation score was seen, but the command does not yet.
+
 ## Template
 
 ### Experiment N: name
