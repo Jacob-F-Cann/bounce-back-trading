@@ -1,4 +1,4 @@
-"""Command line interface: evaluate, recommend, update-earnings and snapshot-news."""
+"""Command line interface: see _parser for the commands."""
 
 import argparse
 import sys
@@ -15,6 +15,7 @@ from stockrec import (
     jump,
     model,
     news,
+    past_scores,
     recommend,
     risk,
     screen,
@@ -130,7 +131,7 @@ def _evaluate(args) -> None:
     if args.target == "jump":
         filed = _earnings(args, prices)  # before --to, so that fake dates match fake prices
         if filed.empty:
-            raise ValueError("no earnings dates in data/earnings.csv: run stockrec update-earnings")
+            raise ValueError("no earnings dates in earnings.csv: run stockrec update-earnings")
     if args.end is not None:  # cut first, so that no later price is used anywhere
         prices = prices[prices.index.get_level_values("date") <= args.end]
         if cfg.benchmark not in prices.index.get_level_values("ticker"):
@@ -230,17 +231,29 @@ def _snapshot_news(args) -> None:
 
 def _update_earnings(args) -> None:
     table = earnings.update_earnings(data.read_tickers(args.universe))
-    print(f"data/earnings.csv has {len(table)} filing dates, {table['ticker'].nunique()} tickers.")
+    print(f"earnings.csv has {len(table)} filing dates, {table['ticker'].nunique()} tickers.")
+
+
+def _save_scores(args) -> None:
+    """Refit every past test and save its scores for the app."""
+    cfg = Config()
+    tickers = data.read_tickers(args.universe)
+    filed = earnings.read_earnings()
+    if filed.empty:
+        raise ValueError("no earnings dates in earnings.csv: run stockrec update-earnings")
+    tables = recommend.score_past(data.load_prices(tickers, cfg), cfg, filed)
+    past_scores.save(Path(past_scores.FOLDER), tables, tickers)
+    print(f"Saved {sum(map(len, tables.values())):,} past scores in {past_scores.FOLDER}/.")
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news):
+    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        if run is not _update_earnings:
+        if run not in (_update_earnings, _save_scores):
             sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])

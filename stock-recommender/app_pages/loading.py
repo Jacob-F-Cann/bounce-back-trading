@@ -1,13 +1,12 @@
 """Cached loading of prices, analysis and rankings for the demo and real sources."""
 
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from stockrec import data, earnings, recommend, synthetic, views
+from stockrec import data, earnings, past_scores, recommend, synthetic, views
 from stockrec.config import Config
 
 ROOT = Path(__file__).parents[1]
@@ -15,12 +14,13 @@ DEMO = "Demo data"
 REAL = "Real prices"
 HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
-KEEP_FOR = "12h"  # testing the models on real prices takes about a minute
+KEEP_FOR = "12h"  # testing the models on real prices is slow
 # Full paths, because a host may start the app from the repository root.
 PRICE_CACHE = ROOT / "data" / "cache"
-EARNINGS_FILE = ROOT / "data" / "earnings.csv"
+EARNINGS_FILE = ROOT / "earnings.csv"  # in git, because fetching it takes minutes
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
-EARNINGS_AGE_DAYS = 30  # offer an update after this long
+PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
+EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 
 CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
 
@@ -36,6 +36,7 @@ class Dataset:
     close: pd.DataFrame  # close as dates x tickers, including the benchmark
     earnings: pd.DataFrame | None  # filing dates; None if the file was rejected
     earnings_problem: str | None  # why the earnings file was ignored
+    scores_saved_on: str | None  # date of the saved past scores; None if all were calculated now
     stocks: list[str]  # loaded stock tickers, sorted
     default_watchlist: list[str]  # the watchlist a new session starts with
     # Saved watchlist names outside the universe: shown, but never part of a model or ranking.
@@ -87,9 +88,11 @@ def load_extra(names, _max_age=float("inf")):
     return prices[prices.index.get_level_values("ticker").isin(names)]
 
 
-@st.cache_data(ttl=KEEP_FOR, show_spinner="Testing the models. Real prices take about a minute...")
+@st.cache_data(
+    ttl=KEEP_FOR, show_spinner="Scoring the stocks. Real prices can take a few minutes..."
+)
 def analyse(source, tickers):
-    """(analysis, filing dates, problem with the earnings file)."""
+    """(analysis, filing dates, problem with the earnings file, date of the saved scores)."""
     prices = load(source, tickers)
     filed, problem = None, None
     try:
@@ -100,8 +103,9 @@ def analyse(source, tickers):
     except ValueError as exc:
         problem = f"Earnings file ignored: {exc}"
     kind = "synthetic" if source == DEMO else "yfinance"
-    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed)
-    return analysis, filed, problem
+    past = None if source == DEMO else past_scores.load(PAST_SCORES, tickers)
+    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed, past=past)
+    return analysis, filed, problem, past.saved_on if past else None
 
 
 @st.cache_data(ttl=KEEP_FOR)
@@ -132,16 +136,28 @@ def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[s
     return tuple(name for name in watchlist if name not in {*tickers, Config().benchmark})
 
 
+@st.cache_data(ttl=KEEP_FOR, show_spinner=False)
+def newest_filing() -> pd.Timestamp:
+    """The last filing date in the file; NaT if there is none or the file cannot be read."""
+    try:
+        return earnings.read_earnings(EARNINGS_FILE)["date"].max()
+    except ValueError:  # analyse reports what is wrong with the file
+        return pd.NaT
+
+
 def earnings_need_update() -> bool:
-    """True if there is no file of filing dates, or it is over a month old."""
-    if not EARNINGS_FILE.exists():
-        return True
-    return time.time() - EARNINGS_FILE.stat().st_mtime > EARNINGS_AGE_DAYS * 86400
+    """True without filing dates, or if the newest is over a month old.
+
+    The file's own time says nothing: on a host it is the time of the last restart.
+    """
+    newest = newest_filing()
+    return pd.isna(newest) or (pd.Timestamp.now() - newest).days > EARNINGS_AGE_DAYS
 
 
 def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
     """Download filing dates from the SEC and drop the results that used the old ones."""
     earnings.update_earnings(list(tickers), ROOT / "ciks.csv", EARNINGS_FILE)
+    newest_filing.clear()
     analyse.clear(source, tickers)
     ranked.clear()
 
@@ -158,7 +174,7 @@ def read_ticker_lists(source: str) -> tuple[list[str], tuple[str, ...]]:
 
 def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> Dataset:
     prices = load(source, tickers)
-    analysis, filed, problem = analyse(source, tickers)
+    analysis, filed, problem, scores_saved_on = analyse(source, tickers)
     close = closes(source, tickers)
     stocks = sorted(analysis.features.index)
     if source == DEMO:
@@ -174,6 +190,7 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
         close=close,
         earnings=filed,
         earnings_problem=problem,
+        scores_saved_on=scores_saved_on,
         stocks=stocks,
         default_watchlist=watchlist,
         extra_prices=extra,

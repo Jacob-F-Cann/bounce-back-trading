@@ -7,6 +7,8 @@ stock-recommender/
   pyproject.toml  uv.lock  README.md  CLAUDE.md  .gitignore
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
+  earnings.csv                        ticker,date of results filings, written by update-earnings
+  past_scores/                        scores.parquet and about.json, written by save-scores
   ../.github/workflows/stock-recommender.yml   tests, run from the repository root
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
@@ -41,6 +43,7 @@ stock-recommender/
     news.py  fetch, score, snapshot
     finbert.py  optional headline tone from a language model
     reasons.py  the reasons text of the recommendations
+    past_scores.py  saves and loads the scores of finished tests
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
     database.py  SQLite helpers shared by the two databases
@@ -56,7 +59,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `finbert.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -190,7 +193,9 @@ def training_rows(features, calendar, cfg, columns=FEATURES, horizon=None) -> pd
 def walk_forward_splits(calendar: pd.DatetimeIndex, cfg: Config) -> list[Fold]
 def build_model(name: Literal["logit", "hgb"] = "logit") -> Pipeline
 def predict_oos(features, labels, calendar, cfg, model_name="logit",
-                columns=FEATURES, target="beat") -> pd.DataFrame
+                columns=FEATURES, target="beat", saved=None) -> pd.DataFrame
+    # saved: rows of an earlier call (oos schema); their folds are kept, not refitted
+def rows_on(table, dates) -> pd.DataFrame | pd.Series   # the rows of a (date, ticker) table on dates
 def fit_final(features, labels, calendar, cfg, columns=FEATURES, target="beat") -> Pipeline  # logit
 
 # explain.py   (log-odds; a row's values plus the baseline give its score)
@@ -244,7 +249,7 @@ class RiskReport:
     scored: pd.DataFrame    # evaluated rows: model, vol_63, vol_252, high_vol, dropped
     reliable: bool          # property: all(checks.values())
     scorer: str             # property: "model" if reliable else "vol_63"
-def predict_risk(features, labels, calendar, cfg) -> pd.DataFrame   # oos schema
+def predict_risk(features, labels, calendar, cfg, saved=None) -> pd.DataFrame   # oos schema
 def gate_rows(oos, cfg) -> pd.DataFrame       # before the AI era and outside risk_design
 def evaluate_risk(oos, labels, features, cfg) -> RiskReport
 def format_risk(report, cfg, source, n_trials=None) -> str          # markdown
@@ -253,8 +258,8 @@ def current_risk(features, calendar, cfg, model) -> pd.DataFrame   # model None:
     # fifth = ceil(per-date pct rank x 5 - 1e-9), from the score used for the flags
 
 # earnings.py
-def read_earnings(path="data/earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
-def update_earnings(tickers, ciks_path="ciks.csv", path="data/earnings.csv") -> pd.DataFrame
+def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
+def update_earnings(tickers, ciks_path="ciks.csv", path="earnings.csv") -> pd.DataFrame
 def earnings_features(prices, earnings, benchmark, horizon) -> pd.DataFrame  # (date, ticker): due5, esize, since
 def upcoming(earnings, calendar, days=14) -> pd.DataFrame        # ticker, date, estimated (always True)
 
@@ -271,7 +276,7 @@ class JumpReport:
     reliable: bool          # property: all checks
     scorer: str             # property: "model" if reliable else "hand2"
 def jump_features(prices, earnings, cfg) -> pd.DataFrame
-def predict_jump(features, labels, calendar, cfg) -> pd.DataFrame          # oos schema
+def predict_jump(features, labels, calendar, cfg, saved=None) -> pd.DataFrame  # oos schema
 def evaluate_jump(oos, labels, features, cfg) -> JumpReport
 def fit_today(features, labels, calendar, cfg) -> HistGradientBoostingClassifier
 def current_jump(features, calendar, cfg, model) -> pd.DataFrame           # ticker; jump_prob, jump_flag
@@ -299,6 +304,11 @@ def score_titles(titles: list[str]) -> pd.DataFrame     # positive, negative, ne
 # reasons.py
 def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> pd.Series
 
+# past_scores.py   (scores only: no prices and no outcomes)
+class PastScores(NamedTuple): saved_on, tables   # tables: "report", "risk", "jump", oos schema
+def save(folder: Path, tables, tickers) -> None
+def load(folder: Path, tickers) -> PastScores | None   # None if the scoring code or tickers changed
+
 # recommend.py
 @dataclass(frozen=True)
 class RunResult: source, asof, report, recommendations, risk, jump=None
@@ -310,7 +320,9 @@ class Analysis: source, asof, report, risk, features, screen, today_risk, prob, 
 def interest_scores(prices, watchlist: list[str], benchmark: str, window: int = 126) -> pd.DataFrame
 def rank_candidates(features_now, screen_now, interest, cfg, prob=None, contributions=None,
                     sentiment=None, risk=None, jump=None) -> pd.DataFrame
-def analyse(prices, cfg, source, earnings=None) -> Analysis       # everything slow
+def score_past(prices, cfg, earnings) -> dict[str, pd.DataFrame]  # every score before the AI era
+def analyse(prices, cfg, source, earnings=None, past=None) -> Analysis  # everything slow
+    # past: PastScores; outcomes, metrics and verdicts still come from prices
 def recommend(analysis, prices, watchlist, cfg, headlines=None) -> pd.DataFrame
 def run_pipeline(prices, watchlist, cfg, source, headlines=None, earnings=None) -> RunResult
 
@@ -365,13 +377,14 @@ stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|ju
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F]
 stockrec snapshot-news [--universe F] [--watchlist F]
+stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
 - `--to` cuts prices before features and labels are built, so no later price is used anywhere.
 - `--from` drops earlier test dates only. Training still starts at the first date.
 - `--era ai` scores the AI-era dates instead of those that count, and says it is a caution.
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
-- Real `--target jump` needs `data/earnings.csv`; `recommend` shows the jump flag only if it exists.
+- Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
 
 ## Risk classifier
 
@@ -392,7 +405,7 @@ stockrec snapshot-news [--universe F] [--watchlist F]
 
 **Question** (test plan: `docs/JUMP_TEST.md`): will a stock move more than 5%, either way, in one day at the closes t+2 to t+6?
 
-**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `data/earnings.csv` (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
+**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `earnings.csv`, which is in git (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
 
 | earnings column | definition at t (positions in the calendar; a filing counts from the first trading day on or after it) |
 |---|---|

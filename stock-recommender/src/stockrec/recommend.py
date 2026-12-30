@@ -24,6 +24,7 @@ from stockrec.jump import (
 )
 from stockrec.model import fit_final, predict_oos, rank_features, training_rows
 from stockrec.news import summarise_sentiment
+from stockrec.past_scores import PastScores
 from stockrec.reasons import write_reasons
 from stockrec.risk import RiskReport, current_risk, evaluate_risk, predict_risk
 from stockrec.risk import gate_rows as risk_gate_rows
@@ -160,9 +161,18 @@ def _split_eras(oos: pd.DataFrame, cfg: Config) -> pd.DataFrame | None:
     return None if recent.empty else recent
 
 
-def _assess_returns(features, labels, screen, calendar, cfg: Config) -> Assessment:
+class Monthly(NamedTuple):
+    """The two one-month models, with the last date's features and screen."""
+
+    returns: Assessment
+    risk: Assessment
+    features: pd.DataFrame
+    screen: pd.DataFrame
+
+
+def _assess_returns(features, labels, screen, calendar, cfg: Config, saved) -> Assessment:
     """The return gate, and today's chance of beating the benchmark if the model is in use."""
-    oos = predict_oos(features, labels, calendar, cfg, "logit")
+    oos = predict_oos(features, labels, calendar, cfg, "logit", saved=saved)
     report = evaluate(oos[~in_ai_era(oos, cfg)], labels, features, screen, cfg, "logit")
     recent = _split_eras(oos, cfg)
     if recent is not None:
@@ -177,9 +187,9 @@ def _assess_returns(features, labels, screen, calendar, cfg: Config) -> Assessme
     return Assessment(report, recent, today, explanation)
 
 
-def _assess_risk(features, labels, calendar, cfg: Config) -> Assessment:
+def _assess_risk(features, labels, calendar, cfg: Config, saved) -> Assessment:
     """The risk gate and today's risk flags."""
-    oos = predict_risk(features, labels, calendar, cfg)
+    oos = predict_risk(features, labels, calendar, cfg, saved)
     report = evaluate_risk(risk_gate_rows(oos, cfg), labels, features, cfg)
     recent = _split_eras(oos, cfg)
     if recent is not None:
@@ -192,11 +202,13 @@ def _assess_risk(features, labels, calendar, cfg: Config) -> Assessment:
     return Assessment(report, recent, today, explanation)
 
 
-def _assess_jumps(prices, earnings, calendar, cfg: Config) -> tuple[Assessment, pd.Series | None]:
+def _assess_jumps(
+    prices, earnings, calendar, cfg: Config, saved
+) -> tuple[Assessment, pd.Series | None]:
     """The jump gate and today's jump flags, and how frothy each AI-era test row was."""
     features = jump_features(prices, earnings, cfg)
     labels = make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
-    oos = predict_jump(features, labels, calendar, cfg)
+    oos = predict_jump(features, labels, calendar, cfg, saved)
     report = evaluate_jump(oos[~in_ai_era(oos, cfg)], labels, features, cfg)
     recent, froth = _split_eras(oos, cfg), None
     if recent is not None:
@@ -210,30 +222,62 @@ def _assess_jumps(prices, earnings, calendar, cfg: Config) -> tuple[Assessment, 
     return Assessment(report, recent, today, explanation), froth
 
 
-def analyse(
-    prices: pd.DataFrame, cfg: Config, source: str, earnings: pd.DataFrame | None = None
-) -> Analysis:
-    """Evaluate every model and score today's names. No watchlist and no news."""
+def _assess_monthly(prices, calendar, cfg: Config, saved: dict) -> Monthly:
+    """Both one-month models. Their large tables are freed before the jump model needs its own."""
     features = compute_features(prices, cfg.benchmark)
     labels = make_labels(prices, cfg.benchmark, cfg.horizon)
     screen = apply_screen(features, cfg)
-    calendar = get_calendar(prices, cfg.benchmark)
-    asof = calendar[-1]
+    returns = _assess_returns(features, labels, screen, calendar, cfg, saved.get("report"))
+    risk = _assess_risk(features, labels, calendar, cfg, saved.get("risk"))
+    # Copies, because a view of one date would keep the whole table in memory.
+    today = [table.xs(calendar[-1], level="date").copy() for table in (features, screen)]
+    return Monthly(returns, risk, *today)
 
-    returns = _assess_returns(features, labels, screen, calendar, cfg)
-    risk = _assess_risk(features, labels, calendar, cfg)
+
+def score_past(
+    prices: pd.DataFrame, cfg: Config, earnings: pd.DataFrame
+) -> dict[str, pd.DataFrame]:
+    """Every model's scores on the test dates before the AI era, for past_scores.save."""
+    calendar = get_calendar(prices, cfg.benchmark)
+    features = compute_features(prices, cfg.benchmark)
+    labels = make_labels(prices, cfg.benchmark, cfg.horizon)
+    with_earnings = jump_features(prices, earnings, cfg)
+    jump_labels = make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
+    tables = {
+        "report": predict_oos(features, labels, calendar, cfg, "logit"),
+        "risk": predict_risk(features, labels, calendar, cfg),
+        "jump": predict_jump(with_earnings, jump_labels, calendar, cfg),
+    }
+    return {name: oos[~in_ai_era(oos, cfg)] for name, oos in tables.items()}
+
+
+def analyse(
+    prices: pd.DataFrame,
+    cfg: Config,
+    source: str,
+    earnings: pd.DataFrame | None = None,
+    past: PastScores | None = None,
+) -> Analysis:
+    """Evaluate every model and score today's names. No watchlist and no news.
+
+    With `past`, the tests before the AI era use its scores instead of refitting their models.
+    """
+    saved = past.tables if past else {}
+    calendar = get_calendar(prices, cfg.benchmark)
+    monthly = _assess_monthly(prices, calendar, cfg, saved)
+    returns, risk = monthly.returns, monthly.risk
     jump, froth = None, None
     if earnings is not None and len(earnings):
-        jump, froth = _assess_jumps(prices, earnings, calendar, cfg)
+        jump, froth = _assess_jumps(prices, earnings, calendar, cfg, saved.get("jump"))
 
     assessed = {"report": returns, "risk": risk} | ({"jump": jump} if jump else {})
     return Analysis(
         source=source,
-        asof=asof,
+        asof=calendar[-1],
         report=returns.report,
         risk=risk.report,
-        features=features.xs(asof, level="date"),
-        screen=screen.xs(asof, level="date"),
+        features=monthly.features,
+        screen=monthly.screen,
         today_risk=risk.today,
         prob=returns.today,
         contributions=None if returns.today is None else returns.explanation.today.values,

@@ -51,10 +51,10 @@ def real(monkeypatch, fresh):
     filed = synthetic.make_earnings(prices.rename(index={"SPY": "SYN_MKT"}, level="ticker"))
     seen, analyse = {}, recommend.analyse
 
-    def spy(loaded, cfg, source, earnings=None):
+    def spy(loaded, cfg, source, earnings=None, past=None):
         dates, tickers = (loaded.index.get_level_values(level) for level in ("date", "ticker"))
         seen.update(first=dates.min(), source=source, tickers=set(tickers))
-        return analyse(loaded, cfg, source, earnings)
+        return analyse(loaded, cfg, source, earnings, past)
 
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
     monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
@@ -283,6 +283,20 @@ def test_bad_earnings_file(monkeypatch, real):
     assert "NOT TESTED" in texts(at)
     assert "Not tested" in texts(start("Models", "Real prices"))
     assert "needs earnings dates" in texts(start("Stock", "Real prices"))
+
+
+@pytest.mark.parametrize("age, offered", [(5, False), (45, True), (None, True)])
+def test_earnings_update_is_offered_by_the_newest_filing(monkeypatch, fresh, age, offered):
+    days = [] if age is None else [pd.Timestamp.now().normalize() - pd.Timedelta(days=age)]
+    filed = pd.DataFrame({"ticker": ["AAPL"] * len(days), "date": pd.to_datetime(days)})
+    monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
+    assert loading.earnings_need_update() == offered
+
+
+def test_the_filing_dates_in_the_repository_cover_the_universe():
+    filed = earnings.read_earnings(loading.EARNINGS_FILE)
+    missing = set(data.read_tickers(loading.ROOT / "universe.txt")) - set(filed["ticker"])
+    assert len(missing) <= 5, f"no filing dates for {sorted(missing)}: run stockrec update-earnings"
 
 
 def test_news_failure_and_unsafe_link(monkeypatch, real):
