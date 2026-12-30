@@ -12,12 +12,12 @@ Written 29 December 2026, after v0.2.0. Each phase is one or more feature branch
 
 ## Phase 0: protect the tests
 
-1. **The 2027 test of the 5% day model: kept.** Its rules are rewritten for the current model in `JUMP_TEST_2027.md`, and no command or page can score 2027 dates before the final run in January 2028. The rules must be on GitHub by 7 January.
+1. **The 2027 test of the 5% day model: kept.** Its rules are rewritten for the current model in `JUMP_TEST_2027.md`, and no command or page can score 2027 dates before the final run in January 2028. The rules were on GitHub on 29 December, ten days before the first test date.
 2. **Headline collection: repaired, now being watched.** The 18:00 run of 29 December came two hours late, because the Mac's scheduler started before its time zone was set. The job now checks every hour and collects if that evening's run is still missing. The Today page warns about missed evenings.
 
-Done when: the rules are on GitHub, and headlines have arrived five evenings in a row.
+Done when: headlines have arrived five evenings in a row.
 
-## Phase 1: know the watchlist (built, not yet released)
+## Phase 1: know the watchlist (released in v0.3.0)
 
 The Watchlist page and a Canadian-dollar switch on Compare. All descriptions, no forecasts. On 28 December 2026, 66 of the 70 names could be measured: they form 33 groups and work like about 9 separate bets. ANT, SPCX, LIME and CATL have under a year of prices.
 
