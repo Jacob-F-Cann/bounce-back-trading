@@ -98,7 +98,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Today, Screener, Stock, Compare, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Equations has the formula and assumptions behind every number. It opens on demo data. The first load of real prices takes under a minute on a laptop and longer on the live app. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Watchlist groups names that move together and shows what each depends on, such as gold or the US dollar. Compare can show returns in Canadian dollars. Equations has the formula and assumptions behind every number. It opens on demo data. The first load of real prices takes under a minute on a laptop and longer on the live app. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices only. Filing dates (`earnings.csv`) are in git; run `update-earnings` about once a month and commit the result. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -244,6 +244,8 @@ universe.txt + watchlist.txt
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.
 - `views.py`: look-back calculations for display.
+- `exposure.py`: groups that move together, and what each name depends on (display only).
+- `currency.py`: prices in Canadian dollars (display only).
 - `accounts.py`: yearly company accounts from Yahoo and measures of quality.
 - `valuation.py`: value of a share under stated assumptions, and the growth its price implies (untested, display only).
 - `screening_db.py`, `modelling_db.py`: tables and saving for the two SQLite files.

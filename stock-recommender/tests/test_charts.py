@@ -103,6 +103,20 @@ BUILDERS = {
     "ic_history": (charts.ic_history, BY_DATE),
     "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
     "news_tone": (charts.news_tone, NEWS),
+    "dependence": (
+        charts.dependence,
+        pd.DataFrame(
+            {
+                "ticker": ["AAA", "AAA", "BBB", "BBB"],
+                "yardstick": ["Market", "Gold"] * 2,
+                "per_point": [1.0, 0.1, -3.0, 0.2],
+                "low": [0.5, -0.1, -4.0, -0.2],
+                "high": [1.5, 0.3, -2.0, 0.6],
+                "clear": [True, False, True, False],
+                "usual_week": [0.02, 0.003, -0.06, 0.006],
+            }
+        ),
+    ),
     "daily_moves": (
         charts.daily_moves,
         pd.DataFrame({"change": [0.05, -0.01], "times_usual": [2.5, -0.4]}, ["AAA", "BBB"]),
@@ -147,6 +161,8 @@ def test_empty_and_all_nan(name):
         nans = data.assign(ret=np.nan)
     elif name == "scatter":
         nans = data.assign(vol_63=np.nan)
+    elif name == "dependence":
+        nans = data.assign(usual_week=np.nan)
     else:
         nans = data * np.nan
     for case in (blank, nans):

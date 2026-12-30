@@ -5,6 +5,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from stockrec import exposure
 from stockrec.accounts import Accounts
 from stockrec.config import Config
 from stockrec.valuation import Drivers
@@ -32,6 +33,30 @@ EXAMPLE_DRIVERS = Drivers(
     exit_multiple=7.5,
 )
 EXAMPLE_LOAN = {"debt": 100e6, "interest": 4e6}
+# Invented names outside the "universe", so that the demo can show what a watchlist depends on.
+YARDSTICKS = {
+    exposure.MARKET: BENCHMARK,
+    exposure.TECHNOLOGY: "SYN_TECH",
+    "Gold": "SYN_GOLD",
+    "Bonds": "SYN_BOND",
+    exposure.DOLLAR: "SYN_USDCAD",
+    "Bitcoin": "SYN_BTC",
+}
+YARDSTICK_SWINGS = {  # own daily volatility
+    "SYN_TECH": 0.006,
+    "SYN_GOLD": 0.010,
+    "SYN_BOND": 0.007,
+    "SYN_USDCAD": 0.004,
+    "SYN_BTC": 0.030,
+}
+EXTRA_LOADINGS = {  # the move planted for each 1-point move of a yardstick
+    "SYN_MINER_A": {BENCHMARK: 0.5, "SYN_GOLD": 1.8},
+    "SYN_MINER_B": {BENCHMARK: 0.5, "SYN_GOLD": 1.8},
+    "SYN_COIN": {"SYN_BTC": 1.2},
+    "SYN_BANK.TO": {BENCHMARK: 0.7, "SYN_BOND": 0.5},
+    "SYN_NEW": {BENCHMARK: 1.0},
+}
+NEW_DAYS = 60  # SYN_NEW was listed this recently
 PHI = 0.97  # persistence of the latent signal
 EDGE = 0.002  # daily return per unit of yesterday's signal, "signal" mode only
 
@@ -152,6 +177,25 @@ def make_prices(
         base_volume = rng.uniform(1e6, 3e6) * np.exp(0.5 * signal)
         frames.append(_bars(rng, dates, f"SYN_{i:03d}", returns, base_volume))
     return pd.concat(frames).sort_index()
+
+
+def make_extra_prices(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
+    """The yardsticks other than the benchmark, and the names of EXTRA_LOADINGS, on its dates."""
+    rng = np.random.default_rng([seed, 2])
+    close = prices["close"].xs(BENCHMARK, level="ticker")
+    n_days = len(close)
+    moves = {BENCHMARK: close.pct_change().fillna(0.0).to_numpy()}
+    for ticker, swing in YARDSTICK_SWINGS.items():
+        moves[ticker] = rng.normal(0, swing, n_days)
+    moves["SYN_TECH"] = moves["SYN_TECH"] + moves[BENCHMARK]
+    for ticker, loadings in EXTRA_LOADINGS.items():
+        planted = sum(size * moves[yardstick] for yardstick, size in loadings.items())
+        moves[ticker] = planted + rng.normal(0, 0.008, n_days)
+    del moves[BENCHMARK]
+    frames = {t: _bars(rng, close.index, t, r, 1e6) for t, r in moves.items()}
+    frames["SYN_USDCAD"][["open", "high", "low", "close"]] /= 75  # near a real exchange rate
+    frames["SYN_NEW"] = frames["SYN_NEW"].tail(NEW_DAYS)
+    return pd.concat(frames.values()).sort_index()
 
 
 def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.DataFrame:
