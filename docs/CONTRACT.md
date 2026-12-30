@@ -485,7 +485,7 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Night experiments
 
-Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 8) and `VERSIONS` (name -> `Version`, at most three).
+Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 14) and `VERSIONS` (name -> `Version`, at most three).
 ```python
 # night.py: calculates only
 PERIODS, MIN_GAIN, MIN_TSTAT, RESULT_COLUMNS  # rival, auc_new, auc_rival, gain, tstat
@@ -495,14 +495,17 @@ JUMP, RISK: Question  # target, inputs, rules, min_dates, and how the current mo
 def make_history(prices, earnings, last_day, cfg) -> History  # cuts first, then calculates
 def check_no_lookahead(version, history, cfg) -> None  # ValueError
 def compare(version, question, history, since, cfg) -> tuple[pd.DataFrame, pd.DatetimeIndex]
-def candidate_checks(validation, n_dates, design_gain, question) -> dict[str, bool]
+def candidate_checks(validation, n_dates, design_gain, question, min_tstat=MIN_TSTAT) -> dict[str, bool]
 # night_runs.py: files and refusals
 def load_experiment(path) -> tuple[int, dict[str, Version]]
 def fingerprint(path) -> str
 def read_results(path=RESULTS) -> pd.DataFrame
-def versions_to_run(results, number, code, period, names, chosen) -> list[str]
-def run(path, period, chosen, prices, earnings, cfg, results_file=RESULTS) -> tuple[pd.DataFrame, dict | None]
+def versions_to_run(results, number, code, period, names, chosen, repeat=False) -> list[str]
+def run(path, period, chosen, prices, earnings, cfg, results_file=RESULTS, repeat=False) -> tuple[pd.DataFrame, dict | None]
 ```
+- `check_no_lookahead` hides later prices after each of `LOOKAHEAD_CUTS` and compares the new inputs.
+- `repeat` allows one more design run after the file was fixed, with the same versions and before any validation score. Both runs stay in the results; the latest one counts.
+- Experiments from 9 on need t of `MIN_TSTAT_ADDED` (3.5) instead of 3.0.
 - The rivals are the current model and the simple rules it had to beat, on identical rows. The current model runs through `predict_jump` or `predict_risk`, with rows sorted by date and ticker.
 - A version with `n_fits` above 1 also faces the current model averaged over as many shuffled copies.
 - `docs/night_results.csv`: `time, experiment, code, period, version, n_dates, first, last`, then `RESULT_COLUMNS`, one row per rival. It is saved before the results are printed.

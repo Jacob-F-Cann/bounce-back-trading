@@ -11,9 +11,12 @@ NUMBER = 7
 def earnings_ranks(history: History) -> pd.DataFrame:
     """Per-date ranks, centred on 0. A stock with no known report gets 0, the middle.
 
-    Filings start in August 2004. Dropping the rows before then would shrink the training data.
+    Only stocks with a price that day are ranked. Some, such as UAL, filed reports, left the
+    market and came back, and their return was not known. Filings start in August 2004.
+    Dropping the rows before then would shrink the training data.
     """
-    known = history.features[["esize", "since"]]
+    trading = history.features.index.isin(history.prices.index)
+    known = history.features[["esize", "since"]].where(trading)
     ranks = known.groupby(level="date").rank(pct=True) - 0.5
     return ranks.fillna(0.0).add_suffix("_rank")
 
