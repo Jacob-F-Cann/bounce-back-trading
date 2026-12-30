@@ -18,6 +18,14 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Verdict:** no gain.
 - **Notes:** one crash before any score, on made-up data: the file dropped a column named SPY that the made-up prices do not have. Fixed before the design run. A possible reason for the loss, not tested: many stocks tie at zero jumps in calm times, so the ranks tell the trees how stormy the market is, which does not help to order stocks on one date. The code is deleted; it is in the git history.
 
+## Experiment 3: more weight on recent years
+
+- **Before the run:** 30 December 2026. Third of the night: Jacob asked at 2:00 for the next two to run at once, above the limit of two. Markets change, so old rows may mislead. The current model, with each training row's weight halved for every so many years of age. Versions: `half_life_2`, `half_life_4` and `half_life_8` (years). The choice will be the version with the largest design gain over the current model.
+
+## Experiment 4: SPY's volatility
+
+- **Before the run:** 30 December 2026. Written before experiment 3 ran. What matters may differ in calm and stormy markets, so the trees also see SPY's own yearly volatility, unranked. It is the same for every stock on a date, so it can only help through the other inputs. Versions: `one_month` (21 trading days), `three_months` (63) and `both`. The choice will be the version with the largest design gain over the current model.
+
 ## Template
 
 ### Experiment N: name
