@@ -37,14 +37,17 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 ## Experiment 5: a small neural network
 
 - **Before the run:** 30 December 2026. Written with experiments 6 and 7, before any of the three ran. Jacob asked that afternoon to keep experimenting, so all three run the same day, above the limit of two. A network gives smoother scores than trees. It sees the current model's ranked inputs, is trained for 20 passes over the data, and is averaged over seeds 0 to 4. Versions: `small` (one layer of 8 units), `medium` (one of 32) and `two_layers` (32, then 16). It averages five fits, so it must also beat the current model averaged over five shuffled copies. The choice will be the version with the largest design gain over the current model.
+- **Design result:** Every version was worse than the current model. `two_layers` chosen, as the smallest loss: -0.00390 (t = -3.71). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 6: boosted trees for volatility
 
 - **Before the run:** 30 December 2026. Written with experiment 5. The current volatility model is linear, so trees may find curves and combinations that it misses. Same four ranked inputs, and no early stopping, so row order cannot matter. Versions: `standard` (depth 3, learning rate 0.05), `shallow` (depth 2) and `slow` (learning rate 0.02), each with 150 trees. The choice will be the version with the largest design gain over the current model.
+- **Design result:** Every version was slightly worse than the current model. `standard` chosen, as the smallest loss: -0.00080 (t = -2.70). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 7: earnings inputs for volatility
 
 - **Before the run:** 30 December 2026. Written with experiment 5. Reports cause many large moves. The current logistic model also sees the stock's usual earnings move and the days since its last report, as per-date ranks. A stock with no known report gets the middle rank, because filings start in August 2004 and dropping older rows would shrink the training data. Versions: `both`, `usual_move` and `days_since`. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `days_since` chosen, as the largest gain: 0.00056 (t = 1.48).
 
 ## Template
 
