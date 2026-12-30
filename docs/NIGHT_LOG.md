@@ -79,20 +79,33 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Written with experiments 12 and 13, before any of the three ran. Needs t of at least 3.5. 300 separate trees, each grown on a random half of the rows and averaged. Versions: `leaf_50`, `leaf_200` and `leaf_1000`, the fewest rows a final group may hold; larger is smoother. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `leaf_50` chosen, as the smallest loss: -0.00117 (t = -1.48). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.00004 above the current model (t = 0.04). It beat 4 of the 4 simple rules by the mark.
+- **Verdict:** no gain.
+- **Notes:** It matches the current model without beating it. The code is deleted; it is in the git history.
 
 ## Experiment 12: a deep network for 5% days
 
 - **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The network reads each stock's last 63 daily moves and daily ranges, both divided by its own usual daily move, beside the current model's ranked inputs. It is trained for 5 passes and averaged over seeds 0 to 2, so it must also beat the current model averaged over three shuffled copies. Versions: `convolution` (looks for short patterns), `recurrent` (a GRU, reads day by day) and `attention` (a small transformer that reads 9 steps of 7 days, because single days took too long). The choice will be the version with the largest design gain over the current model.
 - **Design result:** `attention` chosen, as the smallest loss: -0.01704 (t = -9.25). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.01905 below the current model (t = -7.38). Against its average over shuffled copies: -0.02011 (t = -7.69). It beat 1 of the 4 simple rules by the mark.
+- **Verdict:** no gain.
+- **Notes:** One crash on made-up data before any real run: two columns shared a name. The network read the inputs that the current model uses, yet stayed behind it. Its raw daily path seems to add more noise than signal at this amount of data. The code is deleted; it is in the git history.
 
 ## Experiment 13: random forest for volatility
 
 - **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The forest of experiment 11 on the volatility model's four inputs, with the same three versions. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `leaf_200` chosen, as the smallest loss: -0.00130 (t = -3.96). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.00031 below the current model (t = -0.45). It beat 2 of the 2 simple rules by the mark.
+- **Verdict:** no gain.
+- **Notes:** The current linear model is already hard to beat with four inputs. The code is deleted; it is in the git history.
 
 ## Experiment 14: a deep network for volatility
 
 - **Before the run:** 30 December 2026. Written after seeing the design results of experiments 11 and 12, where the network was clearly worse than the current model. It stays on the list and its settings are not changed. Needs t of at least 3.5. The network of experiment 12 beside the volatility model's four inputs, averaged over the same three seeds. Versions: `convolution` and `attention`. `recurrent` is left out because this question has far more training blocks, from 1994, and it would take well over the two hours allowed. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `attention` chosen, as the smallest loss: -0.00089 (t = -1.65). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.00339 above the current model (t = 4.94). Against its average over shuffled copies: 0.00339 (t = 4.94). It beat 2 of the 2 simple rules by the mark.
+- **Verdict:** no gain.
+- **Notes:** no crashes. The code is deleted; it is in the git history.
 
 ## Template
 
