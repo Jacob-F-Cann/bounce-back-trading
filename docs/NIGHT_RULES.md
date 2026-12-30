@@ -121,7 +121,12 @@ stockrec experiment experiments/e01_blend.py --period design
 stockrec experiment experiments/e01_blend.py --period validation --version NAME
 ```
 
-In a separate worktree, add `--cache` with the path to the main folder's `data/cache`.
+In a separate worktree, use that worktree's code and the main folder's Python and saved prices:
+
+```
+PYTHONPATH="$PWD/src" MAIN/.venv/bin/stockrec experiment FILE --period design --cache MAIN/data/cache
+PYTHONPATH="$PWD/src" MAIN/.venv/bin/pytest
+```
 
 The command scores the current model and the new one on the same rows, applies the marks above and adds every result to `docs/night_results.csv`. It refuses:
 
@@ -132,7 +137,6 @@ The command scores the current model and the new one on the same rows, applies t
 
 Never edit or delete `docs/night_results.csv`, and never score a model on these dates outside the command. It cannot check everything: the limit of two a night, the log and the merging rules are up to the agent.
 
-## Before the first night
+## Start
 
-- This file and the code are merged into `dev`.
-- Experiment 1 has been run once with Jacob watching.
+Jacob approved starting on 30 December 2026, without first watching a run. Night work may begin once this file and the code are on `dev`.
