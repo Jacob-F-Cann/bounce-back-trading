@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from stockrec import data, earnings, past_scores, recommend, synthetic, views
+from stockrec import accounts, data, earnings, past_scores, recommend, synthetic, views
 from stockrec.config import Config
 
 ROOT = Path(__file__).parents[1]
@@ -119,6 +119,12 @@ def ranked(source, tickers, watchlist, headlines):
     prices = load(source, tickers)
     analysis = analyse(source, tickers)[0]
     return recommend.recommend(analysis, prices, list(watchlist), CONFIGS[source], headlines)
+
+
+@st.cache_data(ttl=KEEP_FOR, max_entries=100, show_spinner="Loading the company's accounts...")
+def load_accounts(source: str, ticker: str) -> accounts.Accounts:
+    """One company's yearly accounts; the demo has a single invented company."""
+    return synthetic.make_accounts() if source == DEMO else accounts.fetch_accounts(ticker)
 
 
 def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:

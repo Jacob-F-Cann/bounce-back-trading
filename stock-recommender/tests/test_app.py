@@ -1,6 +1,7 @@
 import socket
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -10,11 +11,11 @@ from streamlit import config
 from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving
-from stockrec import data, earnings, finbert, jump, news, recommend, risk, synthetic
+from stockrec import accounts, data, earnings, finbert, jump, news, recommend, risk, synthetic
 from ui.theme import TOKENS
 
 APP = str(Path(__file__).parents[1] / "app.py")
-PAGES = ["Market", "Today", "Screener", "Stock", "Compare", "Models", "Evidence"]
+PAGES = ["Market", "Today", "Screener", "Stock", "Compare", "Valuation", "Models", "Evidence"]
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +60,7 @@ def real(monkeypatch, fresh):
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
     monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
     monkeypatch.setattr(recommend, "analyse", spy)
+    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: synthetic.make_accounts())
     monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
     return seen
 
@@ -104,6 +106,7 @@ def test_equations_page_has_every_section_and_the_settings_in_use():
         "Models",
         "Testing",
         "Explanations and charts",
+        "Valuation",
     ]
     for tab in at.tabs:
         text = " ".join(block.value for block in tab.markdown)
@@ -398,6 +401,39 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     assert len(ok(at.run()).get("plotly_chart")) == 3
     at.session_state["page"] = "Screener"
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
+
+
+def test_valuation_shows_the_worked_example_and_follows_the_inputs():
+    at = start("Valuation")
+    shown = {m.label: m.value for m in at.metric}
+    assert (shown["Last price"], shown["Base value"]) == ("$15.00", "$19.29")
+    assert (shown["Price assumes"], shown["Yearly return"]) == ("-2.1%", "8.2%")
+    assert (shown["Yearly interest"], shown["Change in yearly cash"]) == ("$4.4M", "-$300,000")
+    assert "None of it has been tested" in texts(at)
+
+    cost = next(n for n in at.number_input if n.label.startswith("Cost of equity"))
+    cost.set_value(8.5)
+    assert {m.label: m.value for m in ok(at.run()).metric}["Base value"] == "$16.32"
+    cost = next(n for n in at.number_input if n.label.startswith("Cost of equity"))
+    cost.set_value(2.5)
+    assert "at least 1 point above" in texts(ok(at.run()))
+
+
+def test_valuation_refuses_a_bank_and_survives_a_failed_download(real, monkeypatch):
+    bank = replace(
+        synthetic.make_accounts(), sector="Financial Services", industry="Banks - Diversified"
+    )
+    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: bank)
+    at = start("Valuation", "Real prices")
+    assert "does not suit its industry (Banks - Diversified)" in texts(at)
+    assert "Base value" not in {m.label for m in at.metric}
+
+    def fail(ticker):
+        raise OSError("offline")
+
+    monkeypatch.setattr(accounts, "fetch_accounts", fail)
+    loading.load_accounts.clear()
+    assert "offline" in texts(ok(at.run()))
 
 
 def test_today_puts_the_most_unusual_move_first():

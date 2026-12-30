@@ -12,6 +12,8 @@ INTROS = {
     "not as a forecast.",
     "Stock": "One stock in detail: what the models say about it, and how it has traded.",
     "Compare": "Up to four stocks side by side, and which others move with them.",
+    "Valuation": "What a share would be worth if your assumptions came true, and what the price "
+    "assumes. Arithmetic, not a forecast.",
     "Models": "How the models work and how good they are, with the standard machine learning "
     "charts.",
     "Evidence": "The pass or fail verdict on each model, with the checks behind it.",

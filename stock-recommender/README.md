@@ -244,6 +244,8 @@ universe.txt + watchlist.txt
 - `recommend.py`: interest, ranking, end-to-end pipeline.
 - `reasons.py`: the plain-language reasons shown for each stock.
 - `views.py`: look-back calculations for display.
+- `accounts.py`: yearly company accounts from Yahoo and measures of quality.
+- `valuation.py`: value of a share under stated assumptions, and the growth its price implies (untested, display only).
 - `screening_db.py`, `modelling_db.py`: tables and saving for the two SQLite files.
 - `database.py`: the SQLite helpers they share.
 - `cli.py`: the commands.
