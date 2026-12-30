@@ -83,6 +83,16 @@ def test_every_try_is_saved_once_and_ranked(search):
     assert len(list(search.folder.iterdir())) == 3
 
 
+def test_a_blend_is_saved_once_like_any_other_try(search, data):
+    search([Candidate("a", LOGISTIC), Candidate("b", LOGISTIC, "all")])
+    places = {"results": search.results, "folder": search.folder}
+    row = model_search.blend("mix", ["a", "b"], data, 126, CONFIG, **places)
+    assert row["inputs"] == "a+b" and 0.5 < row["auc"] < 1
+    assert "mix" in set(model_search.read_results(search.results)["name"])
+    with pytest.raises(ValueError, match="has been tried"):
+        model_search.blend("mix", ["a", "b"], data, 126, CONFIG, **places)
+
+
 def test_averaging_uses_ranks_not_sizes():
     index = pd.MultiIndex.from_product([["2017-01-03"], list("ABC")], names=["date", "ticker"])
     small, large = pd.Series([0.1, 0.2, 0.3], index), pd.Series([900, 100, 500], index)

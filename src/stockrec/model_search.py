@@ -153,10 +153,14 @@ def read_results(path: Path = RESULTS) -> pd.DataFrame:
     return pd.read_csv(path).sort_values("auc", ascending=False, ignore_index=True)
 
 
+def _scores_file(folder: Path, name: str, retrain: int) -> Path:
+    return folder / f"{name}-{retrain}.parquet"
+
+
 def save_result(row: dict, scores: pd.Series, results: Path, folder: Path) -> None:
     """Add one try to the results, and keep its scores."""
     folder.mkdir(parents=True, exist_ok=True)
-    file = folder / f"{row['name']}-{row['retrain']}.parquet"
+    file = _scores_file(folder, row["name"], row["retrain"])
     scores.rename("score").to_frame().to_parquet(file)
     line = pd.DataFrame([row], columns=COLUMNS)
     line.to_csv(results, mode="a", header=not results.exists(), index=False, float_format="%.6g")
@@ -188,3 +192,24 @@ def run(
     for row, scores in tries:
         save_result(row, scores, results, folder)
         yield row
+
+
+def blend(
+    name: str,
+    members: list[str],
+    data: SearchData,
+    retrain: int,
+    cfg: Config,
+    results: Path = RESULTS,
+    folder: Path = SCORES,
+) -> dict:
+    """Score and save the average rank of models already tried with this `retrain`."""
+    past = read_results(results)
+    if ((past["name"] == name) & (past["retrain"] == retrain)).any():
+        raise ValueError(f"{name} has been tried")
+    files = [_scores_file(folder, member, retrain) for member in members]
+    scores = average_ranks([pd.read_parquet(file)["score"] for file in files])
+    about = {"name": name, "retrain": retrain, "inputs": "+".join(members), "target": "blend"}
+    row = about | summarise(scores, data, cfg)
+    save_result(row, scores, results, folder)
+    return row

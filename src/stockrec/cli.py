@@ -302,6 +302,15 @@ def _search(args) -> None:
     print(model_search.read_results().head(args.top).to_string(float_format="{:.4f}".format))
 
 
+def _search_blend(args) -> None:
+    """Score the average rank of several models of the search, on dates up to 2017."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    ready = model_search.prepare(prices, earnings.read_earnings(), cfg)
+    row = model_search.blend(args.name, args.members, ready, args.retrain, cfg)
+    print(pd.Series(row).to_string())
+
+
 def _test_candidate(args) -> None:
     """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
     cfg = Config()
@@ -318,7 +327,14 @@ def _test_candidate(args) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    plain = (_update_earnings, _save_scores, _experiment, _search, _test_candidate)  # no watchlist
+    plain = (
+        _update_earnings,
+        _save_scores,
+        _experiment,
+        _search,
+        _search_blend,
+        _test_candidate,
+    )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
@@ -338,9 +354,13 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--period", choices=list(night.PERIODS), required=True)
             sub.add_argument("--version", help="the version chosen for validation")
             sub.add_argument("--repeat", action="store_true", help="design again, after a fix")
+        if run in (_search, _search_blend):
+            sub.add_argument("--retrain", type=int, default=252, help="trading days between fits")
+        if run is _search_blend:
+            sub.add_argument("name", help="a name for the blend")
+            sub.add_argument("members", nargs="+", help="models already on the leaderboard")
         if run is _search:
             sub.add_argument("file")
-            sub.add_argument("--retrain", type=int, default=252, help="trading days between fits")
             sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
             sub.add_argument("--only", nargs="*", metavar="NAME", help="score only these models")
             sub.add_argument("--top", type=int, default=15, help="leaderboard rows to print")
@@ -348,7 +368,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _test_candidate):
+        if run in (_experiment, _search, _search_blend, _test_candidate):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
