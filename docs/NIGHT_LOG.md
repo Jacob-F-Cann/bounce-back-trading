@@ -13,6 +13,7 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 ## Experiment 2: count of past 5% days
 
 - **Before the run:** 30 December 2026. Volatility can hide a few large jumps, so the number of 5% days a stock has had may add something. The model and its settings are the current ones, with extra ranked inputs. Versions: `both` (counts over 63 and 252 trading days), `three_months` (63 only) and `one_year` (252 only). The choice will be the version with the largest design gain over the current model.
+- **Design result:** every version was worse than the current model. `one_year` chosen, as the smallest loss: 0.0054 (t = -5.41). `both` lost 0.0172 and `three_months` 0.0164. It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Template
 
