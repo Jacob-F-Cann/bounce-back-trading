@@ -20,6 +20,7 @@ from stockrec import (
     night_runs,
     past_scores,
     recommend,
+    releases,
     risk,
     screen,
     synthetic,
@@ -253,6 +254,12 @@ def _update_earnings(args) -> None:
     print(f"earnings.csv has {len(table)} filing dates, {table['ticker'].nunique()} tickers.")
 
 
+def _fetch_releases(args) -> None:
+    """Download the earnings press releases that are not saved yet."""
+    failed = releases.update_releases(data.read_tickers(args.universe), args.before, args.folder)
+    print("Every ticker is saved." if not failed else f"Run again for: {', '.join(failed)}")
+
+
 def _save_scores(args) -> None:
     """Refit every past test and save its scores for the app."""
     cfg = Config()
@@ -290,11 +297,12 @@ def _experiment(args) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores, _experiment):
+    plain = (_update_earnings, _fetch_releases, _save_scores, _experiment)  # no watchlist
+    for run in (_evaluate, _recommend, _snapshot_news, *plain):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        if run not in (_update_earnings, _save_scores, _experiment):
+        if run not in plain:
             sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
@@ -310,6 +318,9 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--version", help="the version chosen for validation")
             sub.add_argument("--repeat", action="store_true", help="design again, after a fix")
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
+        if run is _fetch_releases:
+            sub.add_argument("--before", required=True, metavar="DATE", help="first day left out")
+            sub.add_argument("--folder", default=releases.FOLDER)
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
         if run is _recommend:

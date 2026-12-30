@@ -53,7 +53,8 @@ bounce-back-trading/
     views.py  look-back calculations for display
     exposure.py  groups that move together, sensitivity to yardsticks
     currency.py  US and Canadian listings in one currency
-    sec.py       downloads from data.sec.gov
+    sec.py       downloads from the SEC
+    releases.py  earnings press releases from SEC filings
     accounts.py  accounts from Yahoo, quality measures, the start of a valuation
     sec_accounts.py  accounts from SEC filings, added to Yahoo's and compared with them
     valuation.py  ten-year forecast, value of a share, growth the price implies
@@ -70,7 +71,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `releases.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -283,8 +284,14 @@ def current_risk(features, calendar, cfg, model) -> pd.DataFrame   # model None:
     # fifth = ceil(per-date pct rank x 5 - 1e-9), from the score used for the flags
 
 # sec.py
-def get_json(path) -> dict                                 # data.sec.gov; <= 8 requests a second, 4 attempts, none after a 404
+def get_json(path) -> dict                                 # data.sec.gov; <= 8 requests a second, 4 attempts, none after a 403 or 404
+def get_filing(cik, accession) -> str                      # one complete filing, from www.sec.gov
 def read_ciks(path="ciks.csv") -> dict[str, int]
+
+# releases.py
+def release_text(filing) -> str                            # first exhibit 99 without markup; "" if none
+def fetch(ticker, cik, before) -> pd.DataFrame             # ticker, date, accepted, accession, text
+def update_releases(tickers, before, folder=FOLDER, ciks_path="ciks.csv") -> list[str]  # failed tickers
 
 # earnings.py
 def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
@@ -470,6 +477,7 @@ stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|ju
                    [--era history|ai|sealed] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F]
+stockrec fetch-releases --before DATE [--folder F] [--universe F]  # needs SEC_USER_AGENT
 stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
