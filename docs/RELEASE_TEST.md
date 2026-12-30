@@ -38,4 +38,12 @@ FinBERT learned language from text written up to about 2018 or 2019. It may know
 
 ## Result
 
-Not run yet.
+Run on 30 December 2026. **No gain.** AUC against the current model:
+
+| Version | 2006 to 2012 | t | 2013 to 2017 | t |
+|---|---|---|---|---|
+| `release` (chosen) | -0.0607 | -18.0 | -0.0380 | -10.0 |
+| `words_only` | -0.1061 | -25.3 | not run | |
+| `year_old` (control) | -0.0515 | -19.0 | not run | |
+
+The last release did worse than one from a year earlier, so nothing here suggests that the news in a release helps. `words_only` had an AUC of 0.727, well above chance, which fits FinBERT recognising the kind of company. This says that these final layers, on this much text, do not help. It does not show that releases hold nothing useful.

@@ -73,7 +73,7 @@ Jacob asked for simple models as well as complex ones, after experiments 1 to 6 
 | 14 | High volatility | The deep network of experiment 12 | The same idea for the other question |
 | 15 | 5% day | FinBERT, frozen, with small trained final layers, on earnings press releases | Reads what companies said, which prices may not hold yet |
 
-Experiment 15 has its own rules in `RELEASE_TEST.md`. It waits for its text: Jacob approved downloading the releases from before 2018 on 30 December 2026.
+Experiment 15 has its own rules in `RELEASE_TEST.md`.
 
 Adding, replacing or repeating an experiment needs Jacob's approval by day. Every past experiment still counts as a try.
 

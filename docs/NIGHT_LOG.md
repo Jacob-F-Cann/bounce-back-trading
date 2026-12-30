@@ -111,6 +111,9 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Its rules, versions and marks are in `RELEASE_TEST.md`, written before any model saw a release. Needs t of at least 3.5. Versions: `release`, `words_only` and `year_old`, which is a control and can never be chosen. The choice will be `release` or `words_only`, whichever has the larger design gain over the current model. To stay a possible candidate it must also gain more than `year_old`.
 - **Design result:** all far below the current model: `release` -0.0607 (t = -18.0), `words_only` -0.1061 (t = -25.3), and the control `year_old` -0.0515 (t = -19.0). `release` chosen, as the smaller loss of the two that may be chosen. It also did worse than the control. It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.0380 below the current model (t = -10.01), and below three of the four simple rules.
+- **Verdict:** no gain.
+- **Notes:** no crashes. 12,247 releases were downloaded, 11,919 of them with text, from 221 of the 240 stocks. On made-up numbers the same network finds a signal in the words when there is one, and loses accuracy when there is none, because each release repeats for about 12 weeks and the network partly memorises it. That is the likely cause here, not a proven one. The code, with the downloader, is deleted; it is in the git history.
 
 ## Template
 
