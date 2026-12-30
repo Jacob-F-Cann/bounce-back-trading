@@ -56,6 +56,8 @@ NEUTRAL = {
     "securities",
     "energy",
 }
+NEW_YORK = "America/New_York"
+COLLECT_FROM = pd.Timedelta(hours=18)  # New York time at which each day's collection is due
 log = logging.getLogger(__name__)
 
 
@@ -140,6 +142,39 @@ def read_snapshot(path: str | Path) -> pd.DataFrame:
     for column in ("published", "fetched_at"):
         saved[column] = pd.to_datetime(saved[column], utc=True, format="ISO8601")
     return saved
+
+
+def log_collection(path: str | Path, fetched: int, new: int) -> None:
+    """Record one finished run over every ticker. Single stocks fetched in the app are not one."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"collected_at": pd.Timestamp.now(tz="UTC"), "fetched": fetched, "new": new}
+    pd.DataFrame([row]).to_csv(path, mode="a", header=not path.exists(), index=False)
+
+
+def read_collections(path: str | Path) -> pd.DatetimeIndex:
+    """When each collection finished, UTC. Empty if there is no file."""
+    if not Path(path).exists():
+        return pd.DatetimeIndex([], tz="UTC")
+    return pd.DatetimeIndex(pd.to_datetime(pd.read_csv(path)["collected_at"], utc=True))
+
+
+def _collection_day[Times: (pd.Timestamp, pd.DatetimeIndex)](times: Times) -> Times:
+    """The day whose collection a time falls in: from 18:00 in New York to 18:00 the next day."""
+    return (times.tz_convert(NEW_YORK).tz_localize(None) - COLLECT_FROM).normalize()
+
+
+def missed_collections(collected: pd.DatetimeIndex, now: pd.Timestamp) -> list[pd.Timestamp]:
+    """Days since the first collection that have none. The last one may still be made up."""
+    if collected.empty:
+        return []
+    days = _collection_day(collected)
+    return list(pd.date_range(days.min(), _collection_day(now)).difference(days))
+
+
+def collection_due(collected: pd.DatetimeIndex, now: pd.Timestamp) -> bool:
+    """True if nothing has been collected since the last 18:00 in New York."""
+    return _collection_day(now) not in _collection_day(collected)
 
 
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int:

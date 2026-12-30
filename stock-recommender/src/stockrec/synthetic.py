@@ -10,8 +10,14 @@ from stockrec.config import Config
 from stockrec.valuation import Drivers
 
 BENCHMARK = "SYN_MKT"
-# Fake prices have no AI era, no survivorship bias and no model designed on them.
-CONFIG = Config(benchmark=BENCHMARK, ai_era_from=None, risk_design=None, trust_return_model=True)
+# Fake prices have no AI era, no sealed test, no survivorship bias and no model designed on them.
+CONFIG = Config(
+    benchmark=BENCHMARK,
+    ai_era_from=None,
+    sealed=None,
+    risk_design=None,
+    trust_return_model=True,
+)
 # The invented company of make_accounts: its share price, its assumptions, and a loan for the
 # refinancing example, because the company itself has no debt.
 EXAMPLE_PRICE = 15.0

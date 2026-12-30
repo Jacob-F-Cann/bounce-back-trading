@@ -19,6 +19,7 @@ KEEP_FOR = "12h"  # testing the models on real prices is slow
 PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "earnings.csv"  # in git, because fetching it takes minutes
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
+COLLECTIONS_FILE = ROOT / "data" / "collections.csv"  # when headlines were collected
 PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
 EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 

@@ -8,7 +8,7 @@ Do stocks with better FinBERT headline tone beat SPY over the next five trading 
 
 ## Data
 
-- Headlines from `data/headlines.csv`, collected at 18:00 each day by `stockrec snapshot-news`.
+- Headlines from `data/headlines.csv`, collected from 18:00 New York time each day by `stockrec snapshot-news`. A run that fails or is missed is made up as soon as possible. `data/collections.csv` lists every run.
 - A headline counts from its `fetched_at`, never its `published` date. Headlines fetched after 18:30 New York time count from the next trading day.
 - The first run fetched stories published before 29 December 2026. They set a starting level only: test dates start in the week of 11 January 2027.
 - Only stocks in `universe.txt` as it stands on 29 December 2026.

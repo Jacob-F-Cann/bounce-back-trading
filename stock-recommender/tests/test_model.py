@@ -141,6 +141,18 @@ def test_ai_era_never_trains_and_no_outcome_crosses_into_it(data):
     assert folds[0].train_dates.equals(same[0].train_dates)
 
 
+def test_no_outcome_reaches_into_the_sealed_dates(data):
+    _, labels, calendar = data
+    era, seal = calendar[900], calendar[1200]
+    cfg = replace(CFG, ai_era_from=str(era.date()))
+    sealed = replace(cfg, sealed=(str(seal.date()), str(calendar[1300].date())))
+    ends = labels["label_end"].groupby(level="date").first()
+    whole, cut = (model.walk_forward_splits(calendar, c)[-1] for c in (cfg, sealed))
+    assert (ends[cut.test_dates] < seal).all()
+    assert cut.test_dates.equals(whole.test_dates[ends[whole.test_dates] < seal])
+    assert cut.train_dates.equals(whole.train_dates)
+
+
 def test_ai_era_prices_do_not_change_todays_model(data):
     features, labels, calendar = data
     cfg = replace(CFG, ai_era_from=str(calendar[900].date()))

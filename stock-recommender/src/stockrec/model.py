@@ -39,13 +39,21 @@ def ai_era_start(calendar: pd.DatetimeIndex, cfg: Config) -> int:
     return int(calendar.searchsorted(pd.Timestamp(cfg.ai_era_from)))
 
 
+def _scoring_end(calendar: pd.DatetimeIndex, cfg: Config) -> int:
+    """Calendar position where AI-era scoring stops: the sealed test, or the calendar's end."""
+    if cfg.sealed is None:
+        return len(calendar)
+    return int(calendar.searchsorted(pd.Timestamp(cfg.sealed[0])))
+
+
 def test_blocks(
     calendar: pd.DatetimeIndex, first: int, horizon: int, cfg: Config
 ) -> list[tuple[int, int, int]]:
     """(start, end, last training position) of each test block from position `first` on.
 
     No outcome in a block before the AI era reaches into it. The AI era is one last block,
-    because nothing in it may train a model.
+    because nothing in it may train a model. It stops before the first outcome that reaches
+    into the sealed test.
     """
     era = ai_era_start(calendar, cfg)
     spans = [
@@ -53,7 +61,7 @@ def test_blocks(
         for start in range(first, era, cfg.test_size)
     ]
     if era < len(calendar):
-        spans.append((max(first, era), len(calendar) - horizon - 1))
+        spans.append((max(first, era), _scoring_end(calendar, cfg) - horizon - 1))
     return [
         (start, end, last_train_position(min(start, era), horizon, cfg))
         for start, end in spans

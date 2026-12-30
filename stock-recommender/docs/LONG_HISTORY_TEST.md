@@ -5,7 +5,7 @@ Written 29 December 2026, before any model was scored on these dates.
 ## What changes
 
 - Prices start on 29 January 1993, the first day of SPY, instead of 2022.
-- Models train, and are tested, only on dates whose outcome was known before 30 November 2022, the day ChatGPT was released. Later dates are the "AI era". They never train a model and never count towards a pass. They are scored once, separately, and shown as a caution.
+- Models train, and are tested, only on dates whose outcome was known before 30 November 2022, the day ChatGPT was released. Later dates are the "AI era". They never train a model and never count towards a pass. They are scored once, separately, and shown as a caution. Dates in 2027 are not scored: they are sealed for `JUMP_TEST_2027.md`.
 - Today's model is therefore trained on rows up to November 2022 only.
 
 ## What does not change

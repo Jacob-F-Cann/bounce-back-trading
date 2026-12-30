@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import yfinance as yf
 
-from stockrec import cli, data, earnings, risk, synthetic
+from stockrec import cli, data, earnings, news, risk, synthetic
 from stockrec.cli import main
 
 
@@ -186,6 +186,33 @@ def test_ai_era_check_uses_only_ai_era_dates(monkeypatch, capsys, tmp_path):
     assert pd.read_csv(tmp_path / "artifacts" / "trials.csv").loc[0, "era"] == "ai"
     first = out.split("from ")[2][:10]
     assert "2022-11-30" <= first
+
+
+def test_headlines_are_collected_once_an_evening(monkeypatch, capsys, tmp_path):
+    for name in ("universe.txt", "watchlist.txt"):
+        (tmp_path / name).write_text("AAA\nBBB\n")
+    found = [synthetic.make_headlines([], pd.Timestamp("2026-01-05"))]
+    monkeypatch.setattr(news, "fetch_headlines", lambda tickers: found[0])
+    assert main(["snapshot-news", "--if-due"]) == 1  # nothing came back, so it stays due
+    assert "no headlines" in capsys.readouterr().err
+
+    found[0] = synthetic.make_headlines(["AAA", "BBB"], pd.Timestamp("2026-01-05"))
+    assert main(["snapshot-news", "--if-due"]) == 0
+    assert "fetched" in capsys.readouterr().out
+    assert main(["snapshot-news", "--if-due"]) == 0
+    assert capsys.readouterr().out == ""
+    assert main(["snapshot-news"]) == 0
+    assert "saved 0 new" in capsys.readouterr().out
+
+
+def test_the_sealed_test_refuses_to_run_early(monkeypatch, capsys, tmp_path):
+    real_files(monkeypatch, tmp_path)
+    assert main(["evaluate", "--target", "jump", "--era", "sealed"]) == 1
+    assert "sealed until 2027-12-31" in capsys.readouterr().err
+    for extra in (["--target", "risk"], ["--target", "jump", "--to", "2027-06-30"]):
+        assert main(["evaluate", "--era", "sealed", *extra]) == 1
+        assert "--era sealed needs" in capsys.readouterr().err
+    assert not (tmp_path / "artifacts").exists()
 
 
 @pytest.mark.parametrize("content", [None, "ticker,when\nA,2024-01-01\n"])

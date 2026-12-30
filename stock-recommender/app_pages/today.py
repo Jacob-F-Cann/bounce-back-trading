@@ -14,6 +14,7 @@ MOVERS_DRAWN = 12
 MOVERS_WITH_NEWS = 5
 NEWS_DAYS = 3
 NEWS_PER_NAME = 3
+MISSES_SHOWN_FOR = 7  # days
 
 
 def render(view: View) -> None:
@@ -101,6 +102,8 @@ def _filings(view: View) -> None:
 
 def _news(view: View, tickers: list[str]) -> None:
     """Recent headlines for the biggest movers: invented for the demo, else the saved ones."""
+    if not view.data.synthetic:
+        _warn_of_missed_collections()
     found = view.headlines if view.data.synthetic else _saved_headlines()
     if found is None or found.empty:
         return
@@ -118,3 +121,16 @@ def _saved_headlines() -> pd.DataFrame | None:
     if not loading.HEADLINES_FILE.exists():
         return None
     return news.read_snapshot(loading.HEADLINES_FILE)
+
+
+def _warn_of_missed_collections() -> None:
+    """The news test needs regular headlines, so say when a recent day has none."""
+    now = pd.Timestamp.now(tz="UTC")
+    since = now.tz_localize(None) - pd.Timedelta(days=MISSES_SHOWN_FOR)
+    collected = news.read_collections(loading.COLLECTIONS_FILE)
+    missed = [f"{day:%a %d %b}" for day in news.missed_collections(collected, now) if day >= since]
+    if missed:
+        st.warning(
+            f"No headlines were collected on the evening of {', '.join(missed)}. Run "
+            "`stockrec snapshot-news` soon: older stories drop out of Yahoo's feed."
+        )
