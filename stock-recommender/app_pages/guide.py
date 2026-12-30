@@ -39,7 +39,8 @@ def start_here(view: View) -> None:
     )
     with st.expander("New here? Start with this", icon=":material/school:", expanded=True):
         st.markdown(
-            "**Swingtrade is a stock risk and opportunity profiler.** It never places trades."
+            "**Bounce Back Trading is a stock risk and opportunity profiler.** "
+            "It never places trades."
             f"{lesson}\n\n"
             "This app trains models on past prices and asks three questions about each stock. "
             "Each model is tested on dates it has never seen, and the app says so when one "

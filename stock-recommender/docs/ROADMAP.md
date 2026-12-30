@@ -59,7 +59,7 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 
 ## Decided
 
-- **Name:** Swingtrade, described as a Stock Risk & Opportunity Profiler. The package, commands, repository and web address keep their names.
+- **Name:** Bounce Back Trading (bbt), described as a Stock Risk & Opportunity Profiler. The package and commands keep the name `stockrec`.
 - **Public app:** simulated prices under real tickers, and nothing from Yahoo. Real prices need the app on your own computer.
 
 ## Built

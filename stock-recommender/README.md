@@ -1,4 +1,6 @@
-# Swingtrade: Stock Risk & Opportunity Profiler
+<img src="ui/assets/logo.svg" alt="bbt logo: a ball bounces off the two b's and shoots up past the t" width="220">
+
+# Bounce Back Trading: Stock Risk & Opportunity Profiler
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bounce-back-trading.streamlit.app)
 

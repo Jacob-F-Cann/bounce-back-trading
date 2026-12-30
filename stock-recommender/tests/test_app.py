@@ -180,6 +180,7 @@ def test_models_page_compares_with_every_rule():
 
 def test_market_explains_the_app():
     said = texts(start())
+    assert "Bounce Back Trading" in said
     assert "three questions" in said and "best simple rule" in said
     assert "No reliable edge" in said
 

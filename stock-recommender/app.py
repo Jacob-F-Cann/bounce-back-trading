@@ -4,6 +4,7 @@ stockrec calculates, ui/ draws and app_pages/ loads and arranges.
 """
 
 from dataclasses import replace
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -27,6 +28,8 @@ from app_pages.view import build_view
 from ui import appearance
 from ui.styles import page_css
 
+NAME = "Bounce Back Trading"
+ASSETS = Path(__file__).parent / "ui" / "assets"
 PAGES = {
     "Market": market.render,
     "Today": today.render,
@@ -101,7 +104,7 @@ def watchlist_picker(dataset: loading.Dataset) -> list[str]:
 def header(dataset: loading.Dataset) -> str:
     """Draw the title bar and return the chosen page."""
     with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-        st.markdown("### :material/monitoring: Swingtrade", width="content")
+        st.markdown(f"### {NAME}", width="content")
         page = st.segmented_control(
             "Page",
             list(PAGES),
@@ -163,11 +166,12 @@ def draw(source: str, mode: str) -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="Swingtrade · Stock Risk & Opportunity Profiler",
-        page_icon=":material/monitoring:",
+        page_title=f"{NAME} · Stock Risk & Opportunity Profiler",
+        page_icon=str(ASSETS / "icon.svg"),
         layout="wide",
         initial_sidebar_state=280,
     )
+    st.logo(str(ASSETS / "logo.svg"), size=48)
     mode = appearance.picker()
     theme_changed = appearance.apply(mode)
     st.html(page_css(mode))

@@ -526,6 +526,8 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 ## Presentation
 
+**ui/assets:** `logo.svg` (bbt, in the sidebar) and `icon.svg` (browser tab).
+
 **ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
