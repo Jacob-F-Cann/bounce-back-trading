@@ -13,6 +13,8 @@ bounce-back-trading/
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   docs/NEWS_TEST.md  docs/ROADMAP.md
+  docs/NIGHT_RULES.md  docs/NIGHT_LOG.md   rules and diary of unattended experiments
+  docs/night_results.csv              every result, written by the experiment command
   docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
@@ -40,6 +42,8 @@ bounce-back-trading/
     risk.py  volatility-risk gate, report and flags
     earnings.py  SEC filing dates and earnings features
     jump.py  one-day-move gate, report and flags
+    night.py  fair comparison of a new model with the current one, on dates up to 2017
+    night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
     finbert.py  optional headline tone from a language model
@@ -66,7 +70,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -169,6 +173,7 @@ Column order is as listed. Risk and jump warnings never change `rank`, `signal` 
 ```python
 # data.py
 def read_tickers(path: str | Path) -> list[str]
+def read_cached_prices(tickers, cfg, cache_dir="data/cache") -> pd.DataFrame  # never downloads; ValueError if a file is missing
 def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/cache",
                 max_age_hours: float = 12) -> pd.DataFrame
 
@@ -467,6 +472,7 @@ stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchl
 stockrec update-earnings [--universe F]
 stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
+stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
 - `--to` cuts prices before features and labels are built, so no later price is used anywhere.
@@ -476,6 +482,30 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
 - `snapshot-news --if-due` does nothing if headlines were collected since the last 18:00 in New York. Full runs are logged in `data/collections.csv`.
 - Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
+
+## Night experiments
+
+Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 8) and `VERSIONS` (name -> `Version`, at most three).
+```python
+# night.py: calculates only
+PERIODS, MIN_GAIN, MIN_TSTAT, RESULT_COLUMNS  # rival, auc_new, auc_rival, gain, tstat
+class History(NamedTuple): prices, earnings, calendar, features
+class Version: fit_predict, ranked=None, raw=(), new_inputs=None, n_fits=1
+JUMP, RISK: Question  # target, inputs, rules, min_dates, and how the current model predicts
+def make_history(prices, earnings, last_day, cfg) -> History  # cuts first, then calculates
+def check_no_lookahead(version, history, cfg) -> None  # ValueError
+def compare(version, question, history, since, cfg) -> tuple[pd.DataFrame, pd.DatetimeIndex]
+def candidate_checks(validation, n_dates, design_gain, question) -> dict[str, bool]
+# night_runs.py: files and refusals
+def load_experiment(path) -> tuple[int, dict[str, Version]]
+def fingerprint(path) -> str
+def read_results(path=RESULTS) -> pd.DataFrame
+def versions_to_run(results, number, code, period, names, chosen) -> list[str]
+def run(path, period, chosen, prices, earnings, cfg, results_file=RESULTS) -> tuple[pd.DataFrame, dict | None]
+```
+- The rivals are the current model and the simple rules it had to beat, on identical rows. The current model runs through `predict_jump` or `predict_risk`, with rows sorted by date and ticker.
+- A version with `n_fits` above 1 also faces the current model averaged over as many shuffled copies.
+- `docs/night_results.csv`: `time, experiment, code, period, version, n_dates, first, last`, then `RESULT_COLUMNS`, one row per rival. It is saved before the results are printed.
 
 ## Risk classifier
 
