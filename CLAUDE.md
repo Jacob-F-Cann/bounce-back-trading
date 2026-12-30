@@ -25,6 +25,10 @@ There is no line limit. Length is fine when the code is modular, readable and ef
 - Sentiment is display-only until enough snapshots exist.
 - Synthetic output must say `SYNTHETIC DATA`.
 
+## Unattended work
+- An agent working without supervision, such as one started by Claude Duet, must follow `docs/NIGHT_RULES.md`.
+- It may merge features into `dev`. It never merges into `main` and never publishes a release.
+
 ## Commands
 - Install: `uv venv && uv pip install -e ".[dev]"`
 - Test: `.venv/bin/pytest`
