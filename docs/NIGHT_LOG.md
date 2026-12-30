@@ -103,6 +103,9 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Written after seeing the design results of experiments 11 and 12, where the network was clearly worse than the current model. It stays on the list and its settings are not changed. Needs t of at least 3.5. The network of experiment 12 beside the volatility model's four inputs, averaged over the same three seeds. Versions: `convolution` and `attention`. `recurrent` is left out because this question has far more training blocks, from 1994, and it would take well over the two hours allowed. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `attention` chosen, as the smallest loss: -0.00089 (t = -1.65). It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.00339 above the current model (t = 4.94). Against its average over shuffled copies: 0.00339 (t = 4.94). It beat 2 of the 2 simple rules by the mark.
+- **Verdict:** no gain.
+- **Notes:** no crashes. The code is deleted; it is in the git history.
 
 ## Template
 
