@@ -1,4 +1,4 @@
-"""Canadian-dollar prices for names listed in US or Canadian dollars. Display only."""
+"""Prices of US and Canadian listings in one currency. Display only."""
 
 import pandas as pd
 
@@ -29,3 +29,19 @@ def in_canadian_dollars(close: pd.DataFrame, rate: pd.Series) -> pd.DataFrame:
         elif listed_in(ticker) == "USD":
             out[ticker] = prices * rate
     return pd.DataFrame(out, index=close.index)
+
+
+def last_in_us_dollars(prices: pd.Series, rate: pd.Series) -> float:
+    """The last price of the listing `prices` is named after, in US dollars.
+
+    `rate` is the price of one US dollar in Canadian dollars, used for Canadian listings.
+    ValueError if the currency is unknown or there is no exchange rate.
+    """
+    known = prices.dropna()
+    listing = listed_in(str(prices.name))
+    if listing == "USD":
+        return float(known.iloc[-1])
+    rate = rate[: known.index[-1]].dropna()
+    if listing != "CAD" or rate.empty:
+        raise ValueError("its price could not be put into US dollars")
+    return float(known.iloc[-1] / rate.iloc[-1])

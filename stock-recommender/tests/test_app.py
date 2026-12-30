@@ -12,7 +12,6 @@ from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving
 from stockrec import (
-    accounts,
     data,
     earnings,
     exposure,
@@ -21,6 +20,7 @@ from stockrec import (
     news,
     recommend,
     risk,
+    sec_accounts,
     synthetic,
 )
 from ui.theme import TOKENS
@@ -81,7 +81,8 @@ def real(monkeypatch, fresh):
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
     monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
     monkeypatch.setattr(recommend, "analyse", spy)
-    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: synthetic.make_accounts())
+    monkeypatch.setattr(sec_accounts, "fetch_accounts", lambda ticker: synthetic.make_accounts())
+    monkeypatch.setattr(sec_accounts, "fetch_filings", lambda cik: sec_accounts.Filings({}, []))
     monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
     return seen
 
@@ -421,6 +422,10 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     assert "no rank, chances or warnings" in texts(at)
     at.session_state["page"], at.session_state["compare"] = "Compare", ["NEW.TO", "SPY"]
     assert len(ok(at.run()).get("plotly_chart")) == 3
+    at.session_state["page"] = "Valuation"
+    assert ok(at.run()).selectbox(key="valued").value == "AAPL"  # a ranked name first
+    at.session_state["valued"] = "NEW.TO"
+    assert "could not be put into US dollars" in texts(ok(at.run()))  # no exchange rate loaded
     at.session_state["page"] = "Screener"
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
 
@@ -445,7 +450,7 @@ def test_valuation_refuses_a_bank_and_survives_a_failed_download(real, monkeypat
     bank = replace(
         synthetic.make_accounts(), sector="Financial Services", industry="Banks - Diversified"
     )
-    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: bank)
+    monkeypatch.setattr(sec_accounts, "fetch_accounts", lambda ticker: bank)
     at = start("Valuation", "Real prices")
     assert "does not suit its industry (Banks - Diversified)" in texts(at)
     assert "Base value" not in {m.label for m in at.metric}
@@ -453,7 +458,7 @@ def test_valuation_refuses_a_bank_and_survives_a_failed_download(real, monkeypat
     def fail(ticker):
         raise OSError("offline")
 
-    monkeypatch.setattr(accounts, "fetch_accounts", fail)
+    monkeypatch.setattr(sec_accounts, "fetch_accounts", fail)
     loading.load_accounts.clear()
     assert "offline" in texts(ok(at.run()))
 
@@ -533,3 +538,18 @@ def test_a_failed_save_does_not_stop_the_page(real, saved):
     at = start("Stock", "Real prices")
     assert "was not saved" in texts(at)
     assert "What the models say" in texts(at)
+
+
+def test_valuation_shows_where_figures_come_from(real, monkeypatch):
+    held = synthetic.make_accounts()
+    end = held.years.index[-1]
+    table = pd.DataFrame({"Yahoo": [16e6], "SEC": [12e6], "gap": [-0.25]}, ["operating_profit"])
+    checked = sec_accounts.CheckedAccounts(
+        replace(held, from_sec=frozenset({(end, "interest")})), end, table
+    )
+    monkeypatch.setattr(sec_accounts, "fetch_checked_accounts", lambda ticker, cik: checked)
+    at = start("Valuation", "Real prices")
+    figures, differences = at.table[0].value, at.table[1].value
+    assert figures.loc["Interest", "Source"] == "SEC"
+    assert figures.loc["Sales", "Source"] == "Yahoo"
+    assert differences.loc["Operating profit"].tolist() == ["$16.0M", "$12.0M", "-25.0%"]

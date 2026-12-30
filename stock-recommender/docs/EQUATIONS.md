@@ -478,7 +478,7 @@ $$
 
 ## Valuation
 
-For one company. Year 0 is the last fiscal year. Money is per company until it is divided by the number of shares, $N$.
+For one company. Year 0 is the latest four quarters, or the last fiscal year if nothing newer is complete. Money is per company until it is divided by the number of shares, $N$.
 
 | Symbol | Meaning |
 |---|---|
@@ -489,6 +489,27 @@ For one company. Year 0 is the last fiscal year. Money is per company until it i
 | $R$ | Return on new investment |
 | $D,\ C,\ X$ | Debt, cash, and claims of preferred and outside owners |
 | $I$ | Yearly interest |
+
+### Where the figures come from
+
+**Latest four quarters:** the last fiscal year ($F_0$), plus this year so far ($F_1$), less the same months of last year ($F_2$). $F$ is any yearly amount, such as sales.
+
+$$
+F_{\text{4Q}} = F_0 + F_1 - F_2
+$$
+
+Cash, debt and equity are balances, so the newest one is used as it stands.
+
+**Difference between the sources:** the SEC filing's figure against Yahoo's, shown when it is more than 2% either way.
+
+$$
+\text{Difference} = \frac{F_{\text{SEC}} - F_{\text{Yahoo}}}{|F_{\text{Yahoo}}|}
+$$
+
+- Yahoo comes first. SEC filings fill its blanks and add newer periods.
+- Companies file the same item under different labels. A label is used only if it was within 10% of Yahoo's figure in the latest year both have. If Yahoo never had the figure, the first label in use is taken, unchecked.
+- A newer period is used only if it has sales, operating profit, depreciation, operating cash, cash, debt and equity.
+- If no debt is filed, and Yahoo has never shown any beyond leases, debt is taken as zero.
 
 ### Quality of the business
 
@@ -579,10 +600,11 @@ $$
 **Assumptions**
 
 - None of this has been tested against later prices. A small change in $k$ or $g_\infty$ moves the value a lot.
-- The starting values are rules of thumb: past sales growth kept between -5% and 15%, 2.5% growth after year 10, last year's margin, an 8.5% cost of equity, a 15% return on new investment and today's EBITDA multiple. On 29 December 2026 they put about four in five of the stocks with a value below their price, so a low value alone means little.
+- The starting values are rules of thumb: past sales growth kept between -5% and 15%, 2.5% growth after year 10, the margin of year 0, an 8.5% cost of equity, a 15% return on new investment and today's EBITDA multiple. On 29 December 2026 they put about three in four of the stocks with a value below their price, so a low value alone means little.
 - Debt, interest and the number of shares never change. There are no buybacks, share issues or acquisitions. Spare cash not paid out earns nothing in the yearly return.
 - Depreciation equals the spending that keeps the business as it is. Growth needs more, set by $R$.
 - Pay in shares is not deducted from forecast cash, which flatters companies that rely on it.
 - Bear and bull shift the base case by fixed steps: growth by -4 or +4 points at first, margin to 11/16 or 19/16 of the base, the sale multiple to 75% or 110%. They have no probabilities.
-- Figures come from the last fiscal year with all three statements, as Yahoo reports them, and are not checked against the filings. The debt figure includes leases.
+- Year 0 can be an unusually good or bad time. Oil refiners' margins in the four quarters to September 2026 were about two to three times those of 2025, and the base value assumes they last.
+- The debt figure includes leases. A company whose only debt is leases, and that reports no interest, is given none: the cost is already in operating profit.
 - Banks, insurers, property companies, pipelines and utilities need other models, so they get no value. Neither do companies with an operating loss or accounts outside US dollars.

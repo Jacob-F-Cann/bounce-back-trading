@@ -21,25 +21,18 @@ Done when: headlines have arrived five evenings in a row.
 
 The Watchlist page and a Canadian-dollar switch on Compare. All descriptions, no forecasts. On 28 December 2026, 66 of the 70 names could be measured: they form 33 groups and work like about 9 separate bets. ANT, SPCX, LIME and CATL have under a year of prices.
 
-## Phase 2: better accounts
+## Phase 2: better accounts (released in v0.4.0)
 
-The Valuation page reads Yahoo, which has gaps: 27 stocks are refused for reasons other than industry, 17 of them because figures are missing. Broadcom is valued on its 2025 accounts although it filed 2026 on 16 December.
+The Valuation page now reads Yahoo and the company's SEC filings, shows the source of each figure, and lists where the two differ by over 2%. It starts from the latest four quarters when they are complete, and also values watchlist companies outside the 240 that report in US dollars.
 
-SEC filings are free, already used for earnings dates, and show when each figure became public. A check of ten companies on 29 December 2026 found:
+Measured on 29 December 2026:
 
-- Broadcom's complete 2026 year, and interest for Salesforce, which Yahoo lacks.
-- Companies label the same item differently. Nike has no operating profit or interest under the usual labels, and Deere's stop in 2024. So the SEC adds to Yahoo and does not replace it.
-- 2 to 6 MB a company, about 1 GB for all 240. Fetch one company at a time, or keep a small extract in git as `earnings.csv` does.
+- 175 of the 240 stocks get a value, up from 161. One is refused for missing figures (D.R. Horton's interest), 7 for an operating loss, and the rest by industry.
+- Broadcom uses its year to October 2026.
+- For yearly figures, Yahoo and the filings agree within 2% on sales, profit before tax, tax, net income, operating cash and equity at least 99% of the time. They agree on operating profit 59% of the time and on debt 58%, mostly because they define them differently. So the filings add to Yahoo and do not replace it.
+- About 15 stocks still start from an older period, because the newest filing lacks a figure under a label that matches Yahoo. Deere, HP and Nvidia are among them.
 
-Steps:
-
-1. Read SEC accounts, and use the newest complete year from either source. Show which source each figure came from.
-2. Compare the two where both exist, and flag differences above 2%, the tolerance used in `Financial-Engine.html`.
-3. Use the latest four quarters in place of the last fiscal year.
-4. Value watchlist companies outside the 240 that report in US dollars.
-5. Later, if wanted: separate models for banks and property companies, which are most of the 52 refused by industry.
-
-Done when: fewer than 10 stocks are refused for missing figures, and Broadcom uses its 2026 accounts.
+Later, if wanted: separate models for banks and property companies, which are most of the 57 refused by industry.
 
 ## Phase 3: earnings and track record
 
