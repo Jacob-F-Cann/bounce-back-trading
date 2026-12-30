@@ -78,14 +78,17 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 ## Experiment 11: random forest for 5% days
 
 - **Before the run:** 30 December 2026. Written with experiments 12 and 13, before any of the three ran. Needs t of at least 3.5. 300 separate trees, each grown on a random half of the rows and averaged. Versions: `leaf_50`, `leaf_200` and `leaf_1000`, the fewest rows a final group may hold; larger is smoother. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `leaf_50` chosen, as the smallest loss: -0.00117 (t = -1.48). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 12: a deep network for 5% days
 
 - **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The network reads each stock's last 63 daily moves and daily ranges, both divided by its own usual daily move, beside the current model's ranked inputs. It is trained for 5 passes and averaged over seeds 0 to 2, so it must also beat the current model averaged over three shuffled copies. Versions: `convolution` (looks for short patterns), `recurrent` (a GRU, reads day by day) and `attention` (a small transformer that reads 9 steps of 7 days, because single days took too long). The choice will be the version with the largest design gain over the current model.
+- **Design result:** `attention` chosen, as the smallest loss: -0.01704 (t = -9.25). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 13: random forest for volatility
 
 - **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The forest of experiment 11 on the volatility model's four inputs, with the same three versions. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `leaf_200` chosen, as the smallest loss: -0.00130 (t = -3.96). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 14: a deep network for volatility
 
