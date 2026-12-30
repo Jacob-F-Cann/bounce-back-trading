@@ -286,11 +286,11 @@ Nothing was designed on fake data, so the synthetic jump runs count every test d
 - yfinance is unofficial. Prices are restated after splits and dividends, so the cache is rebuilt, not appended.
 - Sentiment is display-only and never changes rank. News history is short.
 - Interest (correlation with your watchlist) is a preference, not a forecast. Its weight is 0.3.
-- No fundamentals: free sources are not point in time.
+- The models use no company accounts. The Valuation page does, but only to describe. SEC filings carry filing dates, so a fair test is possible later (`docs/ROADMAP.md`, phase 4).
 
 ## Ideas for later
 
-`docs/ROADMAP.md` ranks the next steps, and `docs/NEWS_TEST.md` fixes the news test's rules in advance. Also: point-in-time fundamentals and universe membership, and a new volatility design tested on new data.
+`docs/ROADMAP.md` sets out the next phases, and `docs/NEWS_TEST.md` fixes the news test's rules in advance. Also: point-in-time fundamentals and universe membership, and a new volatility design tested on new data.
 
 ## Disclaimer
 
