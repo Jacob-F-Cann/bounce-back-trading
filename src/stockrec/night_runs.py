@@ -15,7 +15,7 @@ from stockrec.config import Config
 
 RESULTS = Path("docs/night_results.csv")
 QUESTIONS = {
-    **dict.fromkeys([1, 2, 3, 4, 5, 9, 10, 11, 12], night.JUMP),
+    **dict.fromkeys([1, 2, 3, 4, 5, 9, 10, 11, 12, 15], night.JUMP),
     **dict.fromkeys([6, 7, 8, 13, 14], night.RISK),
 }
 FIRST_ADDED = 9  # experiments added after the first results face a higher mark

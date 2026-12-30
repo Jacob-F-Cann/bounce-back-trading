@@ -73,7 +73,7 @@ Jacob asked for simple models as well as complex ones, after experiments 1 to 6 
 | 14 | High volatility | The deep network of experiment 12 | The same idea for the other question |
 | 15 | 5% day | FinBERT, frozen, with small trained final layers, on earnings press releases | Reads what companies said, which prices may not hold yet |
 
-Experiment 15 waits: it has no text to learn from. Saved headlines start in December 2026, so they have no past. Earnings press releases on the SEC's site go back to 2004, but fetching them is a large download that Jacob must approve by day. It then needs its own rules, because FinBERT itself learned from text written long after 2004 and may know how some stories ended.
+Experiment 15 has its own rules in `RELEASE_TEST.md`.
 
 Adding, replacing or repeating an experiment needs Jacob's approval by day. Every past experiment still counts as a try.
 

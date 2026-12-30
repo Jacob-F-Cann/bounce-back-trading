@@ -14,6 +14,7 @@ bounce-back-trading/
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   docs/NEWS_TEST.md  docs/ROADMAP.md
   docs/NIGHT_RULES.md  docs/NIGHT_LOG.md   rules and diary of unattended experiments
+  docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/night_results.csv              every result, written by the experiment command
   docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
   app.py                              Streamlit entry point
@@ -485,7 +486,7 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Night experiments
 
-Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 14) and `VERSIONS` (name -> `Version`, at most three).
+Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 15) and `VERSIONS` (name -> `Version`, at most three).
 ```python
 # night.py: calculates only
 PERIODS, MIN_GAIN, MIN_TSTAT, RESULT_COLUMNS  # rival, auc_new, auc_rival, gain, tstat
