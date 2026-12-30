@@ -3,13 +3,13 @@
 ## File tree
 
 ```
-stock-recommender/
+bounce-back-trading/
   pyproject.toml  uv.lock  README.md  CLAUDE.md  .gitignore
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
   earnings.csv                        ticker,date of results filings, written by update-earnings
   past_scores/                        scores.parquet and about.json, written by save-scores
-  ../.github/workflows/stock-recommender.yml   tests, run from the repository root
+  .github/workflows/tests.yml         lint and tests on GitHub
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   docs/NEWS_TEST.md  docs/ROADMAP.md
