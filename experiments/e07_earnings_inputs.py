@@ -16,7 +16,7 @@ def earnings_ranks(history: History) -> pd.DataFrame:
     Dropping the rows before then would shrink the training data.
     """
     trading = history.features.index.isin(history.prices.index)
-    known = history.features[["esize", "since"]].where(trading)
+    known = history.features.loc[trading, ["esize", "since"]]
     ranks = known.groupby(level="date").rank(pct=True) - 0.5
     return ranks.fillna(0.0).add_suffix("_rank")
 
