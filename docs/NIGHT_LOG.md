@@ -55,9 +55,19 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Before the run:** 30 December 2026. Written with experiment 5. Reports cause many large moves. The current logistic model also sees the stock's usual earnings move and the days since its last report, as per-date ranks. A stock with no known report gets the middle rank, because filings start in August 2004 and dropping older rows would shrink the training data. Versions: `both`, `usual_move` and `days_since`. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `days_since` chosen, as the largest gain: 0.00056 (t = 1.48).
 - **Validation result:** none yet. The run stopped before any score: the look-ahead check found that `since_rank` changes when later prices are hidden.
-- **Verdict:** open.
 - **Notes:** cause: `earnings_features` gives days since the last report to stocks that are not trading on that date but trade again later (CHTR, DAL, DG, HCA, UAL), so the per-date ranks counted them. The design run missed it because its check hides prices after one date only, in January 2003, before any filings. The design results above therefore hold a small look-ahead. The rules allow a fix and a repeat, because no validation score was seen, but the command did not yet.
 - **Repeat:** the same day, before any validation score. Only stocks with a price that day are ranked now; nothing else changed. The command gained a single `--repeat` of a design run, and its check now hides later prices after three dates instead of one. On the repeated design run `days_since` is again the largest gain over the current model, 0.00060 (t = 1.54), so it is chosen.
+- **Validation result after the repeat:** 0.00487 above the current model (t = 6.55), and above both simple rules. It misses the mark of 0.005 by a hair.
+- **Verdict:** no gain. The mark was set before the run and stays.
+- **What it may mean:** a small but steady gain. The current model already scores 0.867 on these dates, so 0.005 is harder to reach here than for 5% days. Whether to look at this input again is for Jacob to decide by day; it would need dates not used here. The code is deleted; it is in the git history.
+
+## Experiment 9: logistic regression alone
+
+- **Before the run:** 30 December 2026. Written with experiment 10, before either ran. Added by day, so it needs t of at least 3.5. The simplest model that can use all the current inputs. Versions: `plain` (the project's own logistic regression) and `pairs` (it also sees the product of every two inputs). The choice will be the version with the largest design gain over the current model.
+
+## Experiment 10: logistic regression with splines
+
+- **Before the run:** 30 December 2026. Written with experiment 9. Needs t of at least 3.5. Each ranked input becomes a smooth curve, and the curves are added up, so it bends like trees but without steps or combinations. Versions: `knots_4`, `knots_6` and `knots_10`, the number of points where each curve may bend. The choice will be the version with the largest design gain over the current model.
 
 ## Template
 
