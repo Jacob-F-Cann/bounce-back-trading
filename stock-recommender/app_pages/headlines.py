@@ -72,7 +72,7 @@ def _tone_caption(view: View, ticker: str, own: pd.DataFrame) -> None:
             "negative, +1 positive. It reads wording and does not forecast prices."
         )
     if view.data.synthetic:
-        caption = f"Invented headlines, labelled synthetic. {caption}"
+        caption = f"Made-up examples, not real news. {caption}"
     st.caption(caption)
 
 

@@ -2,15 +2,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stockrec import exposure, synthetic
+from stockrec import demo, exposure
 
 WEEKS = exposure.WEEKS
 
 
 @pytest.fixture(scope="module")
 def close():
-    prices = synthetic.make_prices("jump", n_tickers=3)
-    prices = pd.concat([prices, synthetic.make_extra_prices(prices)])
+    prices = demo.make_prices()
+    prices = pd.concat([prices, demo.make_extra_prices(prices)])
     return prices["close"].unstack()
 
 
@@ -28,8 +28,8 @@ def test_weeks_are_counted_back_from_the_last_day():
 
 
 def test_a_year_of_prices_is_needed(close):
-    returns = exposure.weekly_returns(close.assign(FLAT=1.0))
-    assert set(returns) - set(exposure.with_enough_history(returns)) == {"SYN_NEW", "FLAT"}
+    returns = exposure.weekly_returns(close.assign(FLAT=1.0, NEW=close["KO"].tail(60)))
+    assert set(returns) - set(exposure.with_enough_history(returns)) == {"NEW", "FLAT"}
 
 
 def test_groups_hold_names_that_move_together_or_against_each_other():
@@ -55,13 +55,11 @@ def test_separate_bets_counts_unrelated_names():
 
 
 def test_planted_links_are_recovered(close):
-    table = exposure.sensitivities(exposure.weekly_returns(close), synthetic.YARDSTICKS)
+    table = exposure.sensitivities(exposure.weekly_returns(close), exposure.YARDSTICKS)
     table = table.set_index(["ticker", "yardstick"])
-    assert not set(synthetic.YARDSTICKS.values()) & set(table.index.get_level_values("ticker"))
-    names = {ticker: name for name, ticker in synthetic.YARDSTICKS.items()}
-    for ticker, loadings in synthetic.EXTRA_LOADINGS.items():
-        if ticker == "SYN_NEW":
-            continue
+    assert not set(exposure.YARDSTICKS.values()) & set(table.index.get_level_values("ticker"))
+    names = {ticker: name for name, ticker in exposure.YARDSTICKS.items()}
+    for ticker, (loadings, _) in demo.LINKED.items():
         for yardstick, planted in loadings.items():
             row = table.loc[(ticker, names[yardstick])]
             assert row["clear"] and row["low"] < planted < row["high"]
@@ -85,6 +83,6 @@ def test_unrelated_names_rarely_show_a_link():
 
 
 def test_missing_yardsticks_are_left_out(close):
-    returns = exposure.weekly_returns(close.drop(columns=["SYN_TECH", "SYN_GOLD"]))
-    found = exposure.sensitivities(returns, synthetic.YARDSTICKS)["yardstick"].unique()
+    returns = exposure.weekly_returns(close.drop(columns=["QQQ", "GC=F"]))
+    found = exposure.sensitivities(returns, exposure.YARDSTICKS)["yardstick"].unique()
     assert list(found) == ["Market", "Bonds", "USD", "Bitcoin"]

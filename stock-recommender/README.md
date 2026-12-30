@@ -1,8 +1,8 @@
-# Stock recommender
+# Swingtrade: Stock Risk & Opportunity Profiler
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bounce-back-trading.streamlit.app)
 
-A learning project. It screens US stocks, tests whether simple classifiers have any out-of-sample edge, and gives two warnings: a jump warning and a volatility warning. It never trades: there is no order or broker code. Output is research only.
+A learning project. Despite the name, it never trades. It screens US stocks, tests whether simple classifiers have any out-of-sample edge, and gives two warnings: a jump warning and a volatility warning. There is no order or broker code. Output is research only.
 
 ## Results
 
@@ -98,7 +98,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Watchlist groups names that move together and shows what each depends on, such as gold or the US dollar. Compare can show returns in Canadian dollars. Valuation uses the latest four quarters from Yahoo and SEC filings, and shows the source of each figure. Equations has the formula and assumptions behind every number. It opens on demo data. The first load of real prices takes under a minute on a laptop and longer on the live app. The sidebar has a dark mode switch and three colour schemes. "Real prices" loads real prices in one click. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Watchlist groups names that move together and shows what each depends on, such as gold or the US dollar. Compare can show returns in Canadian dollars. Valuation uses the latest four quarters from Yahoo and SEC filings, and shows the source of each figure. Equations has the formula and assumptions behind every number. On your own computer it opens on "Real prices": yfinance downloads current prices, in under a minute, and each run is saved to `data/*.db`. "Simulated prices" is the second choice, and the only one in the online app (see "Host it"). The sidebar has a dark mode switch and three colour schemes. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices, and a valuation if they report in US dollars. Filing dates (`earnings.csv`) are in git; run `update-earnings` about once a month and commit the result. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -196,9 +196,8 @@ The app is live at https://bounce-back-trading.streamlit.app. To set up another 
 What to expect:
 
 - After a push, reboot the app from its menu at share.streamlit.io. Until then the host can mix new and old code and show an error.
-- Visitors start on the demo data, which needs no downloads.
-- "Real prices" downloads from Yahoo and tests every model, then loads the watchlist. Memory peaked at 2.2 GB on a Mac; the host's documented limit is about 2.7 GB, so several visitors at once may restart the app.
-- The 5% day model uses the filing dates in `earnings.csv`. When the newest is over 30 days old, the app offers "Get earnings dates" (about 6 minutes), but a host loses that download at each restart.
+- Opened anywhere but a local address, the app has only simulated prices: real tickers whose prices are invented by `src/stockrec/demo.py`. It downloads nothing from Yahoo or the SEC, and saves nothing. Every page and chart says `SYNTHETIC DATA`.
+- Yahoo's data is meant for personal use, so no price file is in this repository and none is shown online. Run the app on your own computer for real prices.
 - The app sleeps after 12 hours without visitors. Anyone can wake it from the link.
 
 ## How it works
@@ -231,6 +230,7 @@ universe.txt + watchlist.txt
 - `data.py`: ticker files, adjusted prices, parquet cache.
 - `earnings.py`: SEC filing dates, and expected next dates for the jump warning.
 - `synthetic.py`: fake prices, headlines and earnings for offline runs and tests.
+- `demo.py`: simulated prices under real tickers, for the online app.
 - `features.py`: rolling features and forward labels.
 - `screen.py`: hard screens and a 0 to 1 score.
 - `model.py`: walk-forward splits, logit and gradient boosting.

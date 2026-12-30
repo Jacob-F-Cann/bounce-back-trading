@@ -55,9 +55,12 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 
 | Decision | Needed by |
 |---|---|
-| Whether the public app should offer real prices, given Yahoo's terms | before sharing it widely |
-| A new name for the app | v1.0.0 |
 | The ensemble's target | phase 4 |
+
+## Decided
+
+- **Name:** Swingtrade, described as a Stock Risk & Opportunity Profiler. The package, commands, repository and web address keep their names.
+- **Public app:** simulated prices under real tickers, and nothing from Yahoo. Real prices need the app on your own computer.
 
 ## Built
 

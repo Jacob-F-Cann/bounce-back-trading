@@ -2,12 +2,14 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pandas as pd
 import streamlit as st
 
 from stockrec import (
     data,
+    demo,
     earnings,
     exposure,
     past_scores,
@@ -21,8 +23,8 @@ from stockrec.config import Config
 from stockrec.sec_accounts import CheckedAccounts
 
 ROOT = Path(__file__).parents[1]
-DEMO = "Demo data"
-REAL = "Real prices"
+DEMO = "Simulated prices"  # real tickers, invented prices; nothing is downloaded
+REAL = "Real prices"  # downloaded; only for the app on the viewer's own computer
 HISTORY_FROM = Config.start  # the earliest date the app shows
 REFRESH_AGE_HOURS = 12
 KEEP_FOR = "12h"  # testing the models on real prices is slow
@@ -35,8 +37,21 @@ CIKS_FILE = ROOT / "ciks.csv"
 PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
 EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 
-CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
-YARDSTICKS = {DEMO: synthetic.YARDSTICKS, REAL: exposure.YARDSTICKS}
+CONFIGS = {DEMO: demo.CONFIG, REAL: Config()}
+
+
+def on_own_computer() -> bool:
+    """True if the app is opened at a local address.
+
+    Only then does it download prices and save databases. A public host would pass on Yahoo's
+    data, record its visitors' choices, and lose the files when it restarts.
+    """
+    return urlsplit(st.context.url or "").hostname in ("localhost", "127.0.0.1")
+
+
+def sources() -> list[str]:
+    """What this viewer can choose from, the default first."""
+    return [REAL, DEMO] if on_own_computer() else [DEMO]
 
 
 @dataclass(frozen=True)
@@ -73,7 +88,7 @@ class Dataset:
     @property
     def yardsticks(self) -> dict[str, str]:
         """Ticker by yardstick name, for exposure.sensitivities."""
-        return YARDSTICKS[self.source]
+        return exposure.YARDSTICKS
 
     @property
     def all_close(self) -> pd.DataFrame:
@@ -96,7 +111,7 @@ class Dataset:
 @st.cache_data(ttl=KEEP_FOR, show_spinner="Loading prices...")
 def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetch missing ones
     if source == DEMO:
-        return synthetic.make_prices("jump")
+        return demo.make_prices()
     return data.load_prices(list(tickers), Config(), PRICE_CACHE, max_age_hours=_max_age)
 
 
@@ -117,7 +132,7 @@ def analyse(source, tickers):
     filed, problem = None, None
     try:
         if source == DEMO:
-            filed = synthetic.make_earnings(prices)
+            filed = demo.make_earnings()
         else:
             filed = earnings.read_earnings(EARNINGS_FILE)
     except ValueError as exc:
@@ -161,7 +176,7 @@ def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) 
 
 def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[str, ...]:
     """Watchlist names and yardsticks to load separately from the universe and benchmark."""
-    wanted = dict.fromkeys([*watchlist, *YARDSTICKS[REAL].values()])
+    wanted = dict.fromkeys([*watchlist, *exposure.YARDSTICKS.values()])
     return tuple(name for name in wanted if name not in {*tickers, Config().benchmark})
 
 
@@ -207,8 +222,8 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
     close = closes(source, tickers)
     stocks = sorted(analysis.features.index)
     if source == DEMO:
-        watchlist = [*stocks[:3], *synthetic.EXTRA_LOADINGS]
-        extra = synthetic.make_extra_prices(prices)
+        watchlist = [*demo.STARTING_WATCHLIST, *demo.LINKED]
+        extra = demo.make_extra_prices(prices)
     else:
         extra = load_extra(_outside_universe(watchlist, tickers))
     return Dataset(
@@ -227,9 +242,8 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
     )
 
 
-def read_ai_group(source: str, stocks: list[str]) -> list[str]:
-    """The names compared as the "AI group"; an example group for the demo."""
-    if source == DEMO:
-        return stocks[:12]
+def read_ai_group(stocks: list[str]) -> list[str]:
+    """The loaded names compared as the "AI group"."""
     listed = ROOT / "ai_group.txt"
-    return data.read_tickers(listed) if listed.exists() else []
+    group = data.read_tickers(listed) if listed.exists() else []
+    return [ticker for ticker in group if ticker in stocks]

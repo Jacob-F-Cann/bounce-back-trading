@@ -43,13 +43,13 @@ STALE_AFTER_DAYS = 7
 
 
 def source_picker() -> str:
+    """The viewer's choice of prices. Online there is only one, so nothing is asked."""
+    sources = loading.sources()
+    if len(sources) == 1:
+        return sources[0]
     with st.sidebar:
         return st.segmented_control(
-            "Source",
-            [loading.DEMO, loading.REAL],
-            default=loading.DEMO,
-            required=True,
-            key="source",
+            "Source", sources, default=sources[0], required=True, key="source"
         )
 
 
@@ -90,7 +90,8 @@ def watchlist_picker(dataset: loading.Dataset) -> list[str]:
             persist_state="session",
         )
         watch = list(dict.fromkeys(ticker.strip().upper() for ticker in chosen))
-        st.caption("Changes last for this session only. watchlist.txt is unchanged.")
+        unchanged = "" if dataset.synthetic else " watchlist.txt is unchanged."
+        st.caption(f"Changes last for this session only.{unchanged}")
         loaded = {*dataset.close, *dataset.extra_close}
         if missing := [ticker for ticker in watch if ticker not in loaded]:
             st.caption(f"{', '.join(missing)}: not in the loaded data.")
@@ -100,7 +101,7 @@ def watchlist_picker(dataset: loading.Dataset) -> list[str]:
 def header(dataset: loading.Dataset) -> str:
     """Draw the title bar and return the chosen page."""
     with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-        st.markdown("### :material/monitoring: Stockrec", width="content")
+        st.markdown("### :material/monitoring: Swingtrade", width="content")
         page = st.segmented_control(
             "Page",
             list(PAGES),
@@ -110,14 +111,21 @@ def header(dataset: loading.Dataset) -> str:
             bind="query-params",
             label_visibility="collapsed",
         )
-        st.caption(f"As of {dataset.analysis.asof:%d %b %Y} · {dataset.source}", width="content")
+        st.caption(
+            f"As of {dataset.analysis.asof:%d %b %Y} · {dataset.source}",
+            width="content",
+        )
     return page
 
 
 def data_warnings(dataset: loading.Dataset) -> None:
     """Say when the data is invented, out of date or incomplete."""
     if dataset.synthetic:
-        st.warning("SYNTHETIC DATA: not real companies or prices", icon=":material/science:")
+        st.warning(
+            "SYNTHETIC DATA: real company names, simulated prices. Every price, chance and warning "
+            "here is invented and says nothing about the real companies.",
+            icon=":material/science:",
+        )
     else:
         age = (pd.Timestamp.now() - dataset.analysis.asof).days
         if age > STALE_AFTER_DAYS:
@@ -126,12 +134,22 @@ def data_warnings(dataset: loading.Dataset) -> None:
         st.warning(dataset.earnings_problem)
 
 
+def footer(dataset: loading.Dataset) -> None:
+    st.caption("Research output, not financial advice. This tool does not place trades.")
+    if not dataset.synthetic:
+        st.caption(
+            "End-of-day prices from Yahoo Finance; company accounts from Yahoo Finance and SEC "
+            "filings. A free, non-commercial project for education, not affiliated with Yahoo."
+            ""
+        )
+
+
 def draw(source: str, mode: str) -> None:
     """Draw the rest of the sidebar and the chosen page."""
     dataset = load_dataset(source)
     if dataset is None:
         return
-    ai_group = loading.read_ai_group(source, dataset.stocks)
+    ai_group = loading.read_ai_group(dataset.stocks)
     watch = watchlist_picker(dataset)
     page = header(dataset)
     data_warnings(dataset)
@@ -140,12 +158,12 @@ def draw(source: str, mode: str) -> None:
     guide.intro(page)
     PAGES[page](view)
     st.divider()
-    st.caption("Research output, not financial advice. This tool does not place trades.")
+    footer(dataset)
 
 
 def main() -> None:
     st.set_page_config(
-        page_title="Stockrec",
+        page_title="Swingtrade · Stock Risk & Opportunity Profiler",
         page_icon=":material/monitoring:",
         layout="wide",
         initial_sidebar_state=280,

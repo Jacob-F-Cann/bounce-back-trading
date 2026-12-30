@@ -78,7 +78,7 @@ def precision_recall(
     _add_curves(fig, sweep, "recall", "precision", labels, t)
     fig.add_hline(y=chance, line={"color": t["axis"], "width": 1.5, "dash": "dash"}, layer="below")
     note(fig, f"guessing {chance:.0%}", t["muted"], 0, chance, xref="x", yref="y")
-    top = max(sweep["precision"].max(), chance) * 1.1
+    top = max(sweep["precision"].max(), chance) * 1.5  # room for the legend above the lines
     fig.update_xaxes(title="share of the hits caught (recall)", tickformat=".0%")
     fig.update_yaxes(title="flags that were right", tickformat=".0%", range=[0, top])
     fig.update_layout(hovermode="closest", margin=CURVE_MARGIN, legend=PRECISION_LEGEND)
