@@ -2,7 +2,21 @@
 
 One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_results.csv`. Write the first part before the first run.
 
-No experiment has been run yet.
+## Experiment 1: blend of trees and logistic regression
+
+- **Before the run:** 30 December 2026. Two kinds of model may make different mistakes, so the average of their per-date ranks may beat either. The trees keep the current settings; the logistic regression is the project's own. Versions: `equal` (half each), `mostly_trees` (three quarters trees) and `mostly_logistic` (one quarter trees). It averages two fits, so it must also beat the current model averaged over two shuffled copies. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `equal` chosen, as the largest gain over the current model: 0.0014 (t = 2.27). Against the averaged current model it gained 0.0006 (t = 1.01).
+- **Validation result:** worse than the current model by 0.0024 (t = -3.05), and worse than its average over two copies by 0.0037 (t = -4.08). It beat three of the four simple rules by the mark; the fourth, `hand2`, had t = 2.998 against 3.0.
+- **Verdict:** no gain. The small design gain did not last.
+- **Notes:** no crashes. The code is deleted; it is in the git history.
+
+## Experiment 2: count of past 5% days
+
+- **Before the run:** 30 December 2026. Volatility can hide a few large jumps, so the number of 5% days a stock has had may add something. The model and its settings are the current ones, with extra ranked inputs. Versions: `both` (counts over 63 and 252 trading days), `three_months` (63 only) and `one_year` (252 only). The choice will be the version with the largest design gain over the current model.
+- **Design result:** every version was worse than the current model. `one_year` chosen, as the smallest loss: 0.0054 (t = -5.41). `both` lost 0.0172 and `three_months` 0.0164. It can no longer become a candidate, but the rules ask for one validation run.
+- **Validation result:** 0.0013 below the current model (t = -1.12). It beat all four simple rules by the mark, as the current model does.
+- **Verdict:** no gain.
+- **Notes:** one crash before any score, on made-up data: the file dropped a column named SPY that the made-up prices do not have. Fixed before the design run. A possible reason for the loss, not tested: many stocks tie at zero jumps in calm times, so the ranks tell the trees how stormy the market is, which does not help to order stocks on one date. The code is deleted; it is in the git history.
 
 ## Template
 
