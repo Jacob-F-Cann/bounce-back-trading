@@ -5,6 +5,9 @@ from streamlit import config
 
 from ui.theme import SCHEMES, TOKENS
 
+# How the app first looks. The colours in .streamlit/config.toml match, so nothing flashes.
+STARTS_DARK = True
+STARTING_SCHEME = "Blue"
 # Streamlit theme option -> token.
 MAIN_OPTIONS = {
     "primaryColor": "accent",
@@ -22,16 +25,12 @@ SIDEBAR_OPTIONS = {"backgroundColor": "surface", "secondaryBackgroundColor": "ra
 
 def picker() -> str:
     """Draw the controls and return the chosen key of TOKENS. The URL remembers the choice."""
-    # Streamlit reports the old theme just after a switch, so only its first answer is used.
-    st.session_state.setdefault("starts_dark", st.context.theme.type == "dark")
     with st.sidebar:
-        dark = st.toggle(
-            "Dark mode", st.session_state["starts_dark"], key="dark", bind="query-params"
-        )
+        dark = st.toggle("Dark mode", STARTS_DARK, key="dark", bind="query-params")
         scheme = st.segmented_control(
             "Colour scheme",
             list(SCHEMES),
-            default="Teal",
+            default=STARTING_SCHEME,
             required=True,
             key="scheme",
             bind="query-params",
@@ -54,10 +53,7 @@ def apply(mode: str) -> bool:
     belongs to the server, not the browser tab. With several visitors, each run sets its own
     visitor's colours again and reruns if another visitor had changed them.
     """
-    # The light and dark sections of config.toml would override the chosen colours.
-    sections = ("theme.light.", "theme.dark.")
-    cleared = {name: None for name in config.get_config_options() if name.startswith(sections)}
-    wanted = cleared | theme_options(mode)
+    wanted = theme_options(mode)
     changed = {name: value for name, value in wanted.items() if config.get_option(name) != value}
     for name, value in changed.items():
         config.set_option(name, value)

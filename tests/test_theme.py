@@ -11,15 +11,14 @@ from ui.theme import CONFIG, SCHEMES, TOKENS, finish
 TOML = tomllib.loads((Path(__file__).parents[1] / ".streamlit/config.toml").read_text())
 
 
-@pytest.mark.parametrize("mode", ["light", "dark"])
-def test_config_colours_equal_tokens(mode):
-    section = dict(TOML["theme"][mode])
-    sidebar = section.pop("sidebar")
-    assert section == {key: TOKENS[mode][name] for key, name in appearance.MAIN_OPTIONS.items()}
-    assert sidebar == {
-        "backgroundColor": TOKENS[mode]["surface"],
-        "secondaryBackgroundColor": TOKENS[mode]["raised"],
-    }
+def test_config_starts_with_the_default_look():
+    mode = SCHEMES[appearance.STARTING_SCHEME]["dark" if appearance.STARTS_DARK else "light"]
+    assert mode == "blue_dark"
+    for option, value in appearance.theme_options(mode).items():
+        section = TOML
+        for key in option.split("."):
+            section = section[key]
+        assert section == value
 
 
 def test_schemes_cover_every_palette():
@@ -59,7 +58,6 @@ def test_config_keys_exist():
                 yield prefix + key
 
     assert set(keys(TOML, "")) <= set(config.get_config_options())
-    assert "base" not in TOML["theme"]
 
 
 def test_finish_stamp_and_settings():
