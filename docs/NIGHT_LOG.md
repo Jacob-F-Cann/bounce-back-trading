@@ -65,11 +65,27 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Written with experiment 10, before either ran. Added by day, so it needs t of at least 3.5. The simplest model that can use all the current inputs. Versions: `plain` (the project's own logistic regression) and `pairs` (it also sees the product of every two inputs). The choice will be the version with the largest design gain over the current model.
 - **Design result:** `plain` chosen, as the smallest loss: -0.00118 (t = -1.10). It can no longer become a candidate, but the rules ask for one validation run.
+- **Verdict:** no gain.
+- **Notes:** no crashes. It did well on the design dates but lost clearly later, so the trees do add something on these inputs. The code is deleted; it is in the git history.
 
 ## Experiment 10: logistic regression with splines
 
 - **Before the run:** 30 December 2026. Written with experiment 9. Needs t of at least 3.5. Each ranked input becomes a smooth curve, and the curves are added up, so it bends like trees but without steps or combinations. Versions: `knots_4`, `knots_6` and `knots_10`, the number of points where each curve may bend. The choice will be the version with the largest design gain over the current model.
 - **Design result:** `knots_4` chosen, as the largest gain over the current model: 0.00134 (t = 1.52).
+- **Verdict:** no gain.
+- **Notes:** no crashes. Curves recover most of what plain logistic regression loses. The code is deleted; it is in the git history.
+
+## Experiment 11: random forest for 5% days
+
+- **Before the run:** 30 December 2026. Written with experiments 12 and 13, before any of the three ran. Needs t of at least 3.5. 300 separate trees, each grown on a random half of the rows and averaged. Versions: `leaf_50`, `leaf_200` and `leaf_1000`, the fewest rows a final group may hold; larger is smoother. The choice will be the version with the largest design gain over the current model.
+
+## Experiment 12: a deep network for 5% days
+
+- **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The network reads each stock's last 63 daily moves and daily ranges, both divided by its own usual daily move, beside the current model's ranked inputs. It is trained for 5 passes and averaged over seeds 0 to 2, so it must also beat the current model averaged over three shuffled copies. Versions: `convolution` (looks for short patterns), `recurrent` (a GRU, reads day by day) and `attention` (a small transformer that reads 9 steps of 7 days, because single days took too long). The choice will be the version with the largest design gain over the current model.
+
+## Experiment 13: random forest for volatility
+
+- **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The forest of experiment 11 on the volatility model's four inputs, with the same three versions. The choice will be the version with the largest design gain over the current model.
 
 ## Template
 
