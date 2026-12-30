@@ -166,10 +166,10 @@ def _average_of_copies(
     return pd.concat(copies, axis=1).mean(axis=1)
 
 
-def compare(
+def score_rivals(
     version: Version, question: Question, history: History, since: str | None, cfg: Config
-) -> tuple[pd.DataFrame, pd.DatetimeIndex]:
-    """RESULT_COLUMNS for every rival, on identical rows, and the test dates used."""
+) -> tuple[pd.DataFrame, list[str]]:
+    """The scores of `new` and every rival with the outcome, on identical rows, and the rivals."""
     check_no_lookahead(version, history, cfg)
     labels = question.labels(history.prices, cfg)
     current = question.predict(history.features, labels, history.calendar, cfg)["prob"]
@@ -183,13 +183,26 @@ def compare(
         rivals.insert(1, "current_averaged")
     table = table.join(history.features[question.rules]).join(labels[question.target]).dropna()
     names = table.groupby(level="date")["new"].transform("size")
-    daily = auc_by_date(table[names >= cfg.min_names], question.target, ["new", *rivals])
+    return table[names >= cfg.min_names], rivals
+
+
+def compare_rivals(daily: pd.DataFrame, rivals: list[str]) -> pd.DataFrame:
+    """RESULT_COLUMNS for every rival, from the output of auc_by_date."""
     rows = []
     for rival in rivals:
         gain = daily["auc_new"] - daily[f"auc_{rival}"]
         aucs = daily["auc_new"].mean(), daily[f"auc_{rival}"].mean()
         rows.append([rival, *aucs, gain.mean(), tstat(gain)])
-    return pd.DataFrame(rows, columns=RESULT_COLUMNS), daily.index
+    return pd.DataFrame(rows, columns=RESULT_COLUMNS)
+
+
+def compare(
+    version: Version, question: Question, history: History, since: str | None, cfg: Config
+) -> tuple[pd.DataFrame, pd.DatetimeIndex]:
+    """RESULT_COLUMNS for every rival, on identical rows, and the test dates used."""
+    scores, rivals = score_rivals(version, question, history, since, cfg)
+    daily = auc_by_date(scores, question.target, ["new", *rivals])
+    return compare_rivals(daily, rivals), daily.index
 
 
 def candidate_checks(

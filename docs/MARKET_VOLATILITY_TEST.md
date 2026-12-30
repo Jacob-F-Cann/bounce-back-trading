@@ -64,7 +64,8 @@ This test changes nothing in `JUMP_TEST_2027.md`, which tests the current model.
 ## Rules
 
 - Run once, by day, when Jacob asks. No change to the version, rivals, dates or marks after these rules are on GitHub.
-- `stockrec experiment` refuses these dates today. The code that allows this one run comes first, as its own change, and is tried on made-up data only. It must refuse a second run, another version or a changed experiment file, and must save the result before showing it.
+- `stockrec experiment` refuses these dates. `stockrec test-candidate --run-once` runs this test, and has been tried on made-up data only. It refuses a second run, another version, and a changed experiment file, model, stock list or software. It saves the result in `MARKET_VOLATILITY_RESULT.md` before showing it.
+- An agent working without supervision never runs it.
 - A run that crashes before showing any score may be fixed and repeated, and this file says so. A bug found after a score is seen is recorded here, and Jacob decides.
 - Report the result whatever it is. If the test cannot be run as written, report it as not completed, not as a pass.
 
