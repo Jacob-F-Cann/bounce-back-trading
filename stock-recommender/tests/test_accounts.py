@@ -48,7 +48,7 @@ def test_starting_point_reads_the_last_year():
         (replace(EXAMPLE, industry="Oil & Gas Midstream"), "does not suit"),
         (replace(EXAMPLE, currency="EUR"), "not in US dollars"),
         (replace(EXAMPLE, shares=np.nan), "missing"),
-        (changed("cash", np.nan), "no figure for cash"),
+        (changed("cash", np.nan), "no figure was found for cash"),
         (changed("operating_profit", -1.0), "no operating profit"),
         (changed("debt", 5e6), None),
     ],
@@ -83,21 +83,59 @@ def test_default_assumptions_stay_within_limits():
 
 def test_fetch_turns_statements_into_years(monkeypatch):
     ends = pd.to_datetime(["2025-12-31", "2024-12-31", "2023-12-31"])
+    quarter = pd.Timestamp("2026-03-31")
 
     class Source:
         def __init__(self, ticker):
+            for latest in accounts.LATEST.values():
+                setattr(self, latest, pd.DataFrame())
             self.income_stmt = pd.DataFrame([[3.0, 2.0, 1.0]], ["Total Revenue"], ends)
             rows = ["Operating Cash Flow", "Capital Expenditure"]
             self.cashflow = pd.DataFrame([[None, 5.0, 4.0], [None, -2.0, -1.0]], rows, ends)
             self.balance_sheet = pd.DataFrame([[9.0, 8.0]], ["Stockholders Equity"], ends[1:])
             self.info = {"longName": "A", "financialCurrency": "USD"}
+            self.ttm_income_stmt = pd.DataFrame([[4.0]], ["Total Revenue"], [quarter])
             if ticker == "FUND":
-                self.income_stmt = pd.DataFrame()
+                self.income_stmt = self.cashflow = self.balance_sheet = pd.DataFrame()
 
     monkeypatch.setattr("yfinance.Ticker", Source)
     held = accounts.fetch_accounts("A")
-    assert held.years["sales"].tolist() == [1.0, 2.0]  # oldest first; 2025 is incomplete
-    assert held.years["capital_spending"].tolist() == [1.0, 2.0]
+    assert held.years["sales"].tolist() == [1.0, 2.0, 3.0]  # oldest first
+    assert held.years["capital_spending"].tolist()[:2] == [1.0, 2.0]
+    assert held.recent["sales"].to_dict() == {quarter: 4.0}
+    kept = accounts.complete(held)
+    assert len(kept.years) == 2 and kept.recent.empty  # 2025 and the quarters are incomplete
     assert held.years["debt"].isna().all() and np.isnan(held.shares)
-    with pytest.raises(ValueError, match="no complete yearly accounts"):
+    with pytest.raises(ValueError, match="no yearly accounts"):
         accounts.fetch_accounts("FUND")
+
+
+def later_quarters(**changes):
+    """The example with four quarters to 30 June 2026 on top of its years."""
+    recent = EXAMPLE.years.tail(1).assign(**changes)
+    recent.index = pd.DatetimeIndex(["2026-06-30"], name="year_end")
+    return replace(EXAMPLE, recent=recent)
+
+
+def test_the_latest_four_quarters_are_the_starting_point():
+    held = accounts.complete(later_quarters(sales=120e6))
+    company, _ = accounts.starting_point(held)
+    assert company.sales == 120e6 and accounts.past_growth(held.years) == pytest.approx(0.02)
+    measured = accounts.quality_by_period(held)
+    assert len(measured) == 5 and measured["sales"].iloc[-1] == 120e6
+
+
+def test_a_newer_period_without_every_starting_figure_is_not_used():
+    assert accounts.complete(later_quarters(debt=np.nan)).recent.empty
+    held = accounts.complete(changed("operating_profit", np.nan))
+    assert held.latest.name == pd.Timestamp("2024-12-31")
+    with pytest.raises(ValueError, match="no complete yearly accounts"):
+        accounts.complete(replace(EXAMPLE, years=EXAMPLE.years.assign(equity=np.nan)))
+
+
+def test_debt_that_is_only_leases_has_no_separate_interest():
+    years = changed("interest", np.nan).years.assign(debt=5e6, leases=5e6)
+    company, notes = accounts.starting_point(replace(EXAMPLE, years=years))
+    assert company.interest == 0 and "leases" in notes[0]
+    assert accounts.only_leases(years) and not accounts.only_leases(years.assign(debt=np.nan))
+    assert not accounts.only_leases(years.assign(debt=[5e6, 9e6, 5e6, 5e6]))

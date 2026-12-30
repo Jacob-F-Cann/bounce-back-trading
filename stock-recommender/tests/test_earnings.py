@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import time
 import urllib.request
 
 import numpy as np
@@ -146,7 +147,7 @@ def sec(monkeypatch, tmp_path):
         return io.BytesIO(json.dumps(SEC[name]).encode())
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(earnings.time, "sleep", naps.append)
+    monkeypatch.setattr(time, "sleep", naps.append)
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
     (tmp_path / "ciks.csv").write_text("ticker,cik\nAAA,1\nBBB,2\n")
     return calls, fails, naps

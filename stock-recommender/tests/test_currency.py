@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stockrec.currency import in_canadian_dollars, listed_in
+from stockrec.currency import in_canadian_dollars, last_in_us_dollars, listed_in
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,14 @@ def test_only_us_prices_are_converted():
     np.testing.assert_allclose(out["AAPL"], [np.nan, 140, 165])
     pd.testing.assert_series_equal(out["RY.TO"], close["RY.TO"])
     pd.testing.assert_series_equal(out["CAD=X"], close["CAD=X"])
+
+
+def test_last_price_in_us_dollars():
+    dates = pd.bdate_range("2026-01-05", periods=3)
+    rate = pd.Series([1.25, 1.5, np.nan], index=dates)
+    toronto = pd.Series([50.0, 60, np.nan], index=dates, name="SHOP.TO")
+    assert last_in_us_dollars(toronto, rate) == 40.0
+    assert last_in_us_dollars(toronto.rename("SHOP"), rate) == 60.0
+    for prices, known in ((toronto, rate[:0]), (toronto.rename("SAP.DE"), rate)):
+        with pytest.raises(ValueError, match="US dollars"):
+            last_in_us_dollars(prices, known)

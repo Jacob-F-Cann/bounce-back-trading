@@ -241,6 +241,7 @@ def make_accounts() -> Accounts:
             "dividends": 0.06 * sales,
             "cash": 0.0,
             "debt": 0.0,
+            "leases": 0.0,
             "debt_due": 0.0,
             "equity": 0.8 * sales,
             "outside_owners": 0.0,

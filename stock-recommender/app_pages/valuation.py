@@ -8,13 +8,34 @@ import streamlit as st
 
 from app_pages import loading
 from app_pages.view import View
-from stockrec import accounts, synthetic, valuation
-from stockrec.accounts import Accounts
+from stockrec import accounts, currency, exposure, synthetic, valuation
+from stockrec.accounts import SEC, YAHOO, Accounts
+from stockrec.sec_accounts import CheckedAccounts
 from stockrec.valuation import Company, Drivers
 from ui import charts
 from ui.components import Figure, chart, figures
 
 GRID_COSTS = [-0.02, -0.01, 0.0, 0.01, 0.02]  # steps around the chosen cost of equity
+ITEMS = {  # accounts column -> name shown
+    "sales": "Sales",
+    "operating_profit": "Operating profit",
+    "pretax": "Profit before tax",
+    "tax": "Tax",
+    "interest": "Interest",
+    "net_income": "Net income",
+    "depreciation": "Depreciation",
+    "operating_cash": "Operating cash flow",
+    "capital_spending": "Capital spending",
+    "stock_pay": "Stock pay",
+    "dividends": "Dividends",
+    "cash": "Cash and short-term investments",
+    "debt": "Debt, with leases",
+    "leases": "Leases",
+    "debt_due": "Debt due within a year",
+    "equity": "Equity",
+    "outside_owners": "Outside owners",
+    "preferred": "Preferred stock",
+}
 GRID_GROWTHS = [-0.015, -0.01, -0.005, 0.0, 0.005]  # around the chosen growth after year 10
 
 
@@ -45,7 +66,7 @@ INPUTS = {
         "Operating margin by year 5 (%)",
         0.0,
         90.0,
-        "Operating profit as a share of sales. Starts at last year's.",
+        "Operating profit as a share of sales. Starts at the latest 12 months'.",
     ),
     "cost_of_equity": Input(
         "Cost of equity (%)",
@@ -78,26 +99,29 @@ def render(view: View) -> None:
     st.info(
         "Every value here follows from the assumptions below. None of it has been tested "
         "against what prices did next, and none of it affects the rankings. The starting "
-        "assumptions are cautious: on 29 December 2026 they put about four in five stocks below "
+        "assumptions are cautious: on 29 December 2026 they put about three in four stocks below "
         "their price. A low value may say more about the assumptions than about the company.",
         icon=":material/calculate:",
     )
     ticker = _pick_company(view)
     try:
-        held = loading.load_accounts(view.data.source, ticker)
+        checked = loading.load_accounts(view.data.source, ticker)
     except Exception as exc:  # Yahoo's failures have many types
         st.warning(f"No accounts for {ticker}: {exc}")
         return
+    held = checked.accounts
     _describe(held)
+    if not view.data.synthetic:
+        _sources(checked)
     try:
         company, notes = accounts.starting_point(held)
+        price = _price(view, ticker)
     except ValueError as exc:
         st.warning(f"No value is given for {ticker}: {exc}.")
         _quality(held)
         return
     for text in notes:
         st.caption(text)
-    price = _price(view, ticker)
     drivers = _assumptions(view, ticker, company, held, price)
     if drivers.problem:
         st.warning(drivers.problem)
@@ -112,28 +136,91 @@ def render(view: View) -> None:
 def _pick_company(view: View) -> str:
     if view.data.synthetic:
         return "the example company"
-    stocks = view.data.stocks
-    first = next((ticker for ticker in view.watch if ticker in stocks), stocks[0])
+    ranked = view.data.stocks
+    first = next((ticker for ticker in view.watch if ticker in ranked), ranked[0])
     return st.selectbox(
         "Company",
-        stocks,
-        index=stocks.index(first),
+        [*ranked, *view.prices_only],
+        index=ranked.index(first),
         key="valued",
         width=260,
         persist_state="session",
+        help="The stocks the app ranks, then your watchlist's other names. Funds have no accounts.",
     )
 
 
 def _price(view: View, ticker: str) -> float:
     if view.data.synthetic:
         return synthetic.EXAMPLE_PRICE
-    return float(view.data.close[ticker].dropna().iloc[-1])
+    dollar = view.data.yardsticks[exposure.DOLLAR]
+    close = view.data.all_close.reindex(columns=[ticker, dollar])  # blank without a rate
+    price = currency.last_in_us_dollars(close[ticker], close[dollar])
+    if currency.listed_in(ticker) == "CAD":
+        listed = close[ticker].dropna().iloc[-1]
+        st.caption(
+            f"Its last price, C\\${listed:,.2f}, is \\${price:,.2f} in US dollars, the currency of "
+            "its accounts."
+        )
+    return price
+
+
+def _period(held: Accounts) -> str:
+    kind = "year" if held.recent.empty else "four quarters"
+    return f"{kind} to {held.latest.name:%d %b %Y}"
 
 
 def _describe(held: Accounts) -> None:
     industry = f" · {held.industry}" if held.industry else ""
     st.subheader(held.name)
-    st.caption(f"Accounts for the year to {held.years.index[-1]:%d %b %Y}{industry}")
+    st.caption(f"Accounts for the {_period(held)}{industry}")
+
+
+def _sources(checked: CheckedAccounts) -> None:
+    """Where the latest figures come from, and where the two sources disagree."""
+    held = checked.accounts
+    known = [column for column in ITEMS if pd.notna(held.latest[column])]
+    used = {held.source(column) for column in known}
+    title = "Where these figures come from: " + " and ".join(
+        name for name in (YAHOO, SEC) if name in used
+    )
+    with st.expander(title, icon=":material/fact_check:"):
+        latest = {
+            ITEMS[column]: {
+                "Latest figure": _money(held.latest[column]),
+                "Source": held.source(column),
+            }
+            for column in known
+        }
+        st.table(
+            pd.DataFrame.from_dict(latest, orient="index"),
+            alt=f"Each figure for the {_period(held)} and its source",
+        )
+        if checked.compared is None:
+            st.caption("There were no SEC filings to compare Yahoo's figures with.")
+            return
+        year = f"the year to {checked.compared:%d %b %Y}"
+        if checked.differences.empty:
+            st.caption(f"Yahoo and the company's SEC filings agree within 2% for {year}.")
+            return
+        st.markdown(f"**Where Yahoo and the SEC differ by more than 2%, for {year}**")
+        st.table(
+            pd.DataFrame(
+                {
+                    ITEMS[column]: {
+                        YAHOO: _money(row[YAHOO]),
+                        SEC: _money(row[SEC]),
+                        "Difference": "n/a" if pd.isna(row["gap"]) else f"{row['gap']:+.1%}",
+                    }
+                    for column, row in checked.differences.iterrows()
+                }
+            ).T,
+            alt=f"Figures on which Yahoo and the SEC differ for {year}",
+        )
+        st.caption(
+            "Most differences are definitions, not errors: Yahoo leaves one-off costs out of "
+            "operating profit and adds leases to debt. The value uses Yahoo's figure where it "
+            "has one for the period."
+        )
 
 
 def _assumptions(
@@ -277,14 +364,17 @@ def _quality(held: Accounts) -> None:
         "net_debt_to_ebitda": ("Net debt to EBITDA", times),
         "interest_cover": ("Operating profit to interest", times),
     }
-    measures = accounts.quality(held.years)
+    measures = accounts.quality_by_period(held)
+    latest = None if held.recent.empty else held.latest.name
     table = pd.DataFrame(
         {
-            f"{end:%b %Y}": {label: form(year[name]) for name, (label, form) in rows.items()}
+            f"{end:%b %Y}{' (4 quarters)' if end == latest else ''}": {
+                label: form(year[name]) for name, (label, form) in rows.items()
+            }
             for end, year in measures.iterrows()
         }
     )
-    st.table(table, alt="Cash, returns and debt by fiscal year")
+    st.table(table, alt="Cash, returns and debt by period")
     st.caption(
         "n/a means a figure is missing or the ratio would mislead, such as a return on capital "
         "when capital is negative. The Equations page has each formula."
@@ -294,7 +384,7 @@ def _quality(held: Accounts) -> None:
 def _refinancing(view: View, ticker: str, company: Company, held: Accounts) -> None:
     """Interest, its cover and the yearly cash cost if some debt moves to a new rate."""
     st.subheader("What if debt is refinanced at a new rate?")
-    due = held.years["debt_due"].iloc[-1]
+    due = held.latest["debt_due"]
     if view.data.synthetic:
         company, due = replace(company, **synthetic.EXAMPLE_LOAN), 20e6
         st.caption("The example company has no debt, so this part imagines a $100M loan at 4%.")

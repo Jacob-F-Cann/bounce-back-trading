@@ -1,15 +1,12 @@
 """Earnings dates from SEC 8-K filings, and the features and estimates built on them."""
 
-import json
 import logging
-import os
-import time
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from stockrec import sec
 from stockrec.config import Config
 from stockrec.features import get_calendar, wide_close
 
@@ -39,27 +36,16 @@ def read_earnings(path: str | Path = "earnings.csv") -> pd.DataFrame:
     return _table(raw.assign(ticker=raw["ticker"].str.strip().str.upper(), date=dates))
 
 
-def _get_json(name: str) -> dict:
-    """One JSON document from data.sec.gov, at most 8 requests a second, 4 attempts."""
-    agent = os.environ.get("SEC_USER_AGENT", "stock-recommender/0.1")
-    url = f"https://data.sec.gov/submissions/{name}"
-    for attempt in range(4):
-        time.sleep(0.125 + 2 * attempt)
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": agent})
-            with urllib.request.urlopen(request, timeout=30) as reply:
-                return json.load(reply)
-        except Exception:  # network, HTTP status, cut-off or bad JSON
-            if attempt == 3:
-                raise
+def _submissions(name: str) -> dict:
+    return sec.get_json(f"submissions/{name}")
 
 
 def _filing_dates(cik: int, start: str) -> list[str]:
     """Dates from `start` on of one company's 8-K filings with item 2.02 (results)."""
-    filings = _get_json(f"CIK{cik:010d}.json")["filings"]
+    filings = _submissions(f"CIK{cik:010d}.json")["filings"]
     older = [f["name"] for f in filings.get("files", []) if f["filingTo"] >= start]
     dates = []
-    for page in [filings["recent"], *map(_get_json, older)]:
+    for page in [filings["recent"], *map(_submissions, older)]:
         rows = zip(page["form"], page["items"], page["filingDate"], strict=True)
         dates += [day for form, items, day in rows if form == "8-K" and "2.02" in items]
     return [day for day in dates if day >= start]
@@ -69,7 +55,7 @@ def update_earnings(
     tickers: list[str], ciks_path: str | Path = "ciks.csv", path: str | Path = "earnings.csv"
 ) -> pd.DataFrame:
     """Save the dates of 8-K item 2.02 filings. A ticker that fails keeps its old rows."""
-    ciks = dict(pd.read_csv(ciks_path)[["ticker", "cik"]].itertuples(index=False))
+    ciks = sec.read_ciks(ciks_path)
     old = read_earnings(path)
     start = max(Config().start, FIRST_FILING)
     fresh = {}
