@@ -7,6 +7,10 @@ class Config:
     start: str = "1993-01-29"  # the first day of SPY, the benchmark
     # Outcomes from this date on never train or test a model. They are only a caution.
     ai_era_from: str | None = "2022-11-30"  # ChatGPT's release; None: no limit
+    # AI-era dates kept for one final test, first and last. Nothing scores them before that run.
+    # None: no such test. See docs/JUMP_TEST_2027.md.
+    sealed: tuple[str, str] | None = ("2027-01-01", "2027-12-31")
+    sealed_min_dates: int = 45
     horizon: int = 21
     min_train: int = 378
     test_size: int = 63  # must be a multiple of horizon

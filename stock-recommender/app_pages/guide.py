@@ -7,11 +7,15 @@ from app_pages.view import View
 
 INTROS = {
     "Today": "What stands out in your watchlist on the last price date. Facts, not forecasts.",
+    "Watchlist": "How many separate bets your watchlist holds, and what each name depends on. "
+    "It describes the past, not the future.",
     "Market": "What prices have done lately, across every stock in the list.",
     "Screener": "Every stock, ranked by a simple formula. Use it to narrow the list, "
     "not as a forecast.",
     "Stock": "One stock in detail: what the models say about it, and how it has traded.",
     "Compare": "Up to four stocks side by side, and which others move with them.",
+    "Valuation": "What a share would be worth if your assumptions came true, and what the price "
+    "assumes. Arithmetic, not a forecast.",
     "Models": "How the models work and how good they are, with the standard machine learning "
     "charts.",
     "Evidence": "The pass or fail verdict on each model, with the checks behind it.",

@@ -1,6 +1,7 @@
 import socket
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -10,11 +11,32 @@ from streamlit import config
 from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving
-from stockrec import data, earnings, finbert, jump, news, recommend, risk, synthetic
+from stockrec import (
+    accounts,
+    data,
+    earnings,
+    exposure,
+    finbert,
+    jump,
+    news,
+    recommend,
+    risk,
+    synthetic,
+)
 from ui.theme import TOKENS
 
 APP = str(Path(__file__).parents[1] / "app.py")
-PAGES = ["Market", "Today", "Screener", "Stock", "Compare", "Models", "Evidence"]
+PAGES = [
+    "Market",
+    "Today",
+    "Watchlist",
+    "Screener",
+    "Stock",
+    "Compare",
+    "Valuation",
+    "Models",
+    "Evidence",
+]
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +81,7 @@ def real(monkeypatch, fresh):
     monkeypatch.setattr(data, "load_prices", lambda *a, **k: prices)
     monkeypatch.setattr(earnings, "read_earnings", lambda *a, **k: filed)
     monkeypatch.setattr(recommend, "analyse", spy)
+    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: synthetic.make_accounts())
     monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
     return seen
 
@@ -104,6 +127,7 @@ def test_equations_page_has_every_section_and_the_settings_in_use():
         "Models",
         "Testing",
         "Explanations and charts",
+        "Valuation",
     ]
     for tab in at.tabs:
         text = " ".join(block.value for block in tab.markdown)
@@ -380,13 +404,14 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     def load(tickers, *args, **kwargs):
         asked.append(tickers)
         prices = fetch()
-        if tickers != ["NEW.TO"]:
+        if "NEW.TO" not in tickers:
             return prices
         return prices.rename(index={"MSFT": "NEW.TO"}, level="ticker").sort_index()
 
     monkeypatch.setattr(data, "load_prices", load)
     at = start("Market", "Real prices")
-    assert asked == [list(universe), ["NEW.TO"]]
+    yardsticks = [ticker for ticker in exposure.YARDSTICKS.values() if ticker != "SPY"]
+    assert asked == [list(universe), ["NEW.TO", *yardsticks]]
     assert "NEW.TO" not in real["tickers"]  # it never reached the models
     assert {"NEW.TO", "AAPL", "SPY"} <= {m.label for m in at.metric}
     assert "Prices only" in texts(at)
@@ -400,11 +425,93 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
 
 
+def test_valuation_shows_the_worked_example_and_follows_the_inputs():
+    at = start("Valuation")
+    shown = {m.label: m.value for m in at.metric}
+    assert (shown["Last price"], shown["Base value"]) == ("$15.00", "$19.29")
+    assert (shown["Price assumes"], shown["Yearly return"]) == ("-2.1%", "8.2%")
+    assert (shown["Yearly interest"], shown["Change in yearly cash"]) == ("$4.4M", "-$300,000")
+    assert "None of it has been tested" in texts(at)
+
+    cost = next(n for n in at.number_input if n.label.startswith("Cost of equity"))
+    cost.set_value(8.5)
+    assert {m.label: m.value for m in ok(at.run()).metric}["Base value"] == "$16.32"
+    cost = next(n for n in at.number_input if n.label.startswith("Cost of equity"))
+    cost.set_value(2.5)
+    assert "at least 1 point above" in texts(ok(at.run()))
+
+
+def test_valuation_refuses_a_bank_and_survives_a_failed_download(real, monkeypatch):
+    bank = replace(
+        synthetic.make_accounts(), sector="Financial Services", industry="Banks - Diversified"
+    )
+    monkeypatch.setattr(accounts, "fetch_accounts", lambda ticker: bank)
+    at = start("Valuation", "Real prices")
+    assert "does not suit its industry (Banks - Diversified)" in texts(at)
+    assert "Base value" not in {m.label for m in at.metric}
+
+    def fail(ticker):
+        raise OSError("offline")
+
+    monkeypatch.setattr(accounts, "fetch_accounts", fail)
+    loading.load_accounts.clear()
+    assert "offline" in texts(ok(at.run()))
+
+
+def test_today_says_when_a_collection_was_missed(real, monkeypatch, tmp_path):
+    log = tmp_path / "collections.csv"
+    monkeypatch.setattr(loading, "COLLECTIONS_FILE", log)
+    now = pd.Timestamp.now(tz="UTC")
+    times = [now - pd.Timedelta(days=3), now - pd.Timedelta(days=2), now]
+    pd.DataFrame({"collected_at": times}).to_csv(log, index=False)
+    said = " ".join(w.value for w in start("Today", "Real prices").warning)
+    assert "No headlines were collected on the evening of" in said and "," not in said.split(".")[0]
+    pd.DataFrame({"collected_at": times[1:2] + [now - pd.Timedelta(days=1), now]}).to_csv(
+        log, index=False
+    )
+    assert not any("collected" in w.value for w in start("Today", "Real prices").warning)
+
+
+def test_watchlist_page_places_every_name():
+    at = start("Watchlist")
+    said = texts(at)
+    groups = at.table[0].value
+    assert groups["Names"].tolist() == ["SYN_MINER_A, SYN_MINER_B"]
+    alone = said.split("**On their own:** ")[1].split(". No group")[0].split(", ")
+    assert set(alone) == {"SYN_001", "SYN_002", "SYN_003", "SYN_COIN", "SYN_BANK.TO"}
+    assert "**Not measured:** SYN_NEW. Under a year" in said
+
+    ok(at.multiselect(key="watch_Demo data").set_value(["SYN_001", "SYN_NEW"]).run())
+    assert "at least two names" in texts(at)
+
+
+def test_watchlist_page_survives_missing_yardsticks(real):  # only SPY has prices here
+    assert "No prices are loaded for: Tech, Gold" in texts(start("Watchlist", "Real prices"))
+
+
+def test_compare_starts_again_when_the_source_changes(real):
+    at = start("Compare")
+    ok(at.segmented_control(key="source").set_value("Real prices").run())
+    assert len(at.multiselect(key="compare").value) >= 2
+    ok(at.multiselect(key="compare").set_value([]).run())
+    assert at.multiselect(key="compare").value == []  # an empty choice is respected
+
+
+def test_compare_in_canadian_dollars(monkeypatch):
+    at = start("Compare")
+    ok(at.multiselect(key="compare").set_value(["SYN_BANK.TO", "SYN_MINER_A"]).run())
+    before = {m.label: m.value for m in at.metric}
+    ok(at.segmented_control(key="compare_currency").set_value("Canadian dollars").run())
+    after = {m.label: m.value for m in at.metric}
+    assert after["SYN_BANK.TO"] == before["SYN_BANK.TO"]
+    assert after["SYN_MINER_A"] != before["SYN_MINER_A"]
+
+
 def test_today_puts_the_most_unusual_move_first():
     at = start("Today")
     table = at.dataframe[0].value
     size = table["times_usual"].abs()
-    assert size.is_monotonic_decreasing and len(table) == 3
+    assert size.is_monotonic_decreasing and len(table) == 8
     assert "did not necessarily cause it" in texts(at)
 
 

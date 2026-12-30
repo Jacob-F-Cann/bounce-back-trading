@@ -24,6 +24,11 @@ def test_dates_and_settings_of_the_predeclared_test():  # docs/LONG_HISTORY_TEST
     assert len(set(JUMP_FEATURES)) == 8
 
 
+def test_settings_of_the_sealed_test():  # docs/JUMP_TEST_2027.md
+    cfg = Config()
+    assert cfg.sealed == ("2027-01-01", "2027-12-31") and cfg.sealed_min_dates == 45
+
+
 def test_config_is_frozen():
     cfg = Config()
     with pytest.raises(dataclasses.FrozenInstanceError):

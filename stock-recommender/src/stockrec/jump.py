@@ -1,6 +1,6 @@
 """Jump warning: will a stock move 5% or more, either way, in one day next week?"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -98,6 +98,23 @@ def predict_jump(
         prob = _fit(X[train], y[train]).predict_proba(X[test])[:, 1]
         parts.append(pd.DataFrame({"prob": prob, "fold": fold}, index=X.index[test]))
     return pd.concat(parts).astype({"prob": "float64", "fold": "int64"})
+
+
+def predict_sealed(features, labels, calendar, cfg: Config) -> pd.DataFrame:
+    """Scores on the sealed dates, for their one final test.
+
+    ValueError until every outcome is known, so that nobody can look early.
+    """
+    if cfg.sealed is None:
+        raise ValueError("no sealed test is set")
+    first, last = (pd.Timestamp(day) for day in cfg.sealed)
+    if (calendar > last).sum() <= cfg.jump_horizon:
+        raise ValueError(
+            f"the test sealed until {last:%Y-%m-%d} needs {cfg.jump_horizon + 1} later trading days"
+        )
+    oos = predict_jump(features, labels, calendar, replace(cfg, sealed=None))
+    dates = oos.index.get_level_values("date")
+    return oos[(dates >= first) & (dates <= last)]
 
 
 def _test_rows(oos, labels, features, cfg: Config) -> pd.DataFrame:

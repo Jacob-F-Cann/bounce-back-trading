@@ -17,7 +17,7 @@ stock-recommender/
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    models.py  evidence.py  equations.py
+    valuation.py  models.py  evidence.py  equations.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
@@ -46,6 +46,10 @@ stock-recommender/
     past_scores.py  saves and loads the scores of finished tests
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
+    exposure.py  groups that move together, sensitivity to yardsticks
+    currency.py  prices in Canadian dollars
+    accounts.py  yearly accounts, quality measures, the start of a valuation
+    valuation.py  ten-year forecast, value of a share, growth the price implies
     database.py  SQLite helpers shared by the two databases
     screening_db.py  ranked stocks and the viewer's choices
     modelling_db.py  model data, tests and scores
@@ -59,7 +63,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -70,6 +74,8 @@ class Config:
     benchmark: str = "SPY"
     start: str = "1993-01-29"       # first day of SPY
     ai_era_from: str | None = "2022-11-30"  # None: every date counts
+    sealed: tuple[str, str] | None = ("2027-01-01", "2027-12-31")  # AI-era dates kept for one test
+    sealed_min_dates: int = 45
     horizon: int = 21
     min_train: int = 378
     test_size: int = 63         # must be a multiple of horizon
@@ -164,9 +170,10 @@ def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/c
                 max_age_hours: float = 12) -> pd.DataFrame
 
 # synthetic.py   (benchmark "SYN_MKT", stocks "SYN_001", "SYN_002", ...)
-CONFIG: Config   # no AI era, no design dates, return model trusted
+CONFIG: Config   # no AI era, no sealed test, no design dates, return model trusted
 def make_prices(mode: Literal["noise", "signal", "risk", "jump"], n_tickers: int = 40,
                 n_days: int = 1500, seed: int = 0) -> pd.DataFrame
+def make_extra_prices(prices, seed=0) -> pd.DataFrame   # YARDSTICKS and names with planted links
 def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame
 def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.DataFrame
 
@@ -295,6 +302,10 @@ def fetch_headlines(tickers: list[str], limit: int = 10) -> pd.DataFrame
 def score_headlines(headlines: pd.DataFrame) -> pd.DataFrame        # adds `score`
 def read_snapshot(path) -> pd.DataFrame                             # with fetched_at, UTC
 def summarise_sentiment(headlines: pd.DataFrame, asof: pd.Timestamp, cfg: Config) -> pd.DataFrame
+def log_collection(path, fetched, new) -> None                      # one row per full run
+def read_collections(path) -> pd.DatetimeIndex                      # UTC
+def missed_collections(collected, now) -> list[pd.Timestamp]        # a day runs 18:00 to 18:00, New York
+def collection_due(collected, now) -> bool
 def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.csv") -> int
 
 # finbert.py   (optional packages and model; never downloads; display only)
@@ -326,6 +337,31 @@ def analyse(prices, cfg, source, earnings=None, past=None) -> Analysis  # everyt
 def recommend(analysis, prices, watchlist, cfg, headlines=None) -> pd.DataFrame
 def run_pipeline(prices, watchlist, cfg, source, headlines=None, earnings=None) -> RunResult
 
+# valuation.py   (arithmetic on stated assumptions; untested; never ranks a stock)
+class Company: sales, margin, tax_rate, depreciation, shares, dividend, cash, debt, interest, other_claims
+class Drivers: growth_early, growth_late, growth_forever, margin, return_on_new, cost_of_equity,
+    dividend_growth, exit_multiple
+    # .problem -> str | None: why no value can be given
+class Value(NamedTuple): total, first_years, later_years, cash_and_claims     # per share; NaN if .problem
+class Refinanced(NamedTuple): interest, coverage, cash_change
+def forecast(company, drivers) -> pd.DataFrame       # index year 1-10; sales ... owner_cash, dividend
+def share_value(company, drivers) -> Value
+def exit_price(company, drivers) -> float
+def shareholder_return(company, drivers, price) -> float
+def value_by_growth(company, drivers) -> pd.Series   # index: steady growth, years 1-10
+def implied_growth(company, drivers, price) -> list[float]   # none, one or several answers
+def scenarios(base) -> dict[str, Drivers]            # Bear, Base, Bull
+def sensitivity(company, drivers, costs, growths) -> pd.DataFrame
+def refinance(debt, rate, profit, tax_rate, amount, new_rate) -> Refinanced
+
+# accounts.py
+class Accounts: name, sector, industry, currency, shares, years   # years: ROWS by fiscal year end
+def fetch_accounts(ticker) -> Accounts               # Yahoo; ValueError without accounts
+def quality(years) -> pd.DataFrame                   # cash, returns and debt measures by year
+def starting_point(accounts) -> tuple[Company, list[str]]    # and notes; ValueError says why not
+def past_growth(years) -> float
+def default_drivers(company, years, price) -> Drivers
+
 # views.py   (`close` is wide dates x tickers including the benchmark; nothing looks ahead or back-fills)
 FINGERPRINT: list[str]                                   # features shown per stock
 class MarketSummary(NamedTuple): rising, median_return, benchmark_return, frothy_share
@@ -344,6 +380,21 @@ def spread_cone(close, steps=21, window=63) -> pd.DataFrame         # cols lo80,
 def cone_coverage(close, steps=21, window=63) -> tuple[int, int]    # (inside, total), non-overlapping
 def closest(close, ticker, benchmark, n=8, window=126) -> pd.Series
 def cluster_corr(close, tickers, benchmark, window=126) -> pd.DataFrame
+
+# exposure.py   (display only; two years of 5-day moves)
+YARDSTICKS: dict[str, str]                                          # ticker by name
+def weekly_returns(close) -> pd.DataFrame                           # 5-row blocks that do not overlap
+def overlapping_returns(close) -> pd.DataFrame                      # a 5-day return for every day
+def with_enough_history(returns) -> pd.DataFrame                    # 52 weeks or more
+def group_names(returns, same_bet=0.5) -> pd.DataFrame              # group (1 = largest), link
+def separate_bets(returns) -> float
+def yardstick_returns(returns, yardsticks) -> pd.DataFrame          # technology is beyond the market
+def sensitivities(returns, yardsticks) -> pd.DataFrame
+    # ticker, yardstick, per_point, low, high, clear, usual_week, explained
+
+# currency.py   (display only)
+def listed_in(ticker) -> str | None                                 # "CAD", "USD" or None if unknown
+def in_canadian_dollars(close, rate) -> pd.DataFrame                # drops names of unknown currency
 
 # database.py
 def connect(path, schema, version)      # context manager: one transaction; ValueError on another table layout
@@ -370,20 +421,24 @@ A test block starts at position `s` (first `s = min_train`, then `+= test_size`)
 
 No test label crosses into the AI era. The AI era is one block, whose model learns only from labels that end before it; that is also today's model.
 
+The AI era's block stops before the first outcome that reaches `Config.sealed`, so no command and no page scores those dates. Only `predict_sealed` does, and it refuses until every outcome is known. See `docs/JUMP_TEST_2027.md`.
+
 ## CLI
 ```
 stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|jump] [--from DATE]
-                   [--era history|ai] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
+                   [--era history|ai|sealed] [--to DATE] [--universe F] [--watchlist F] [--model logit|hgb]
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F]
-stockrec snapshot-news [--universe F] [--watchlist F]
+stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
 - `--to` cuts prices before features and labels are built, so no later price is used anywhere.
 - `--from` drops earlier test dates only. Training still starts at the first date.
 - `--era ai` scores the AI-era dates instead of those that count, and says it is a caution.
+- `--era sealed` is the one final run on the sealed dates. It needs `--target jump`, takes no `--from` or `--to`, and needs `sealed_min_dates` test dates to pass.
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
+- `snapshot-news --if-due` does nothing if headlines were collected since the last 18:00 in New York. Full runs are logged in `data/collections.csv`.
 - Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
 
 ## Risk classifier
@@ -439,10 +494,10 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
 
-**watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
+**watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately, with the yardsticks of `exposure.py` (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Screener, Stock, Compare, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.

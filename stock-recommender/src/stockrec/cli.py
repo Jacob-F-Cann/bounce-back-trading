@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
@@ -115,7 +116,10 @@ def _test_jumps(prices, cfg, args, filed):
     feats = jump.jump_features(prices, filed, cfg)
     labels = features.make_jump_labels(prices, cfg.benchmark, cfg.jump_horizon, cfg.jump_size)
     calendar = features.get_calendar(prices, cfg.benchmark)
-    oos = _chosen_rows(jump.predict_jump(feats, labels, calendar, cfg), cfg, args)
+    if args.era == "sealed":
+        oos = jump.predict_sealed(feats, labels, calendar, cfg)
+    else:
+        oos = _chosen_rows(jump.predict_jump(feats, labels, calendar, cfg), cfg, args)
     report = jump.evaluate_jump(oos, labels, feats, cfg)
     return report, _gate_result(report, jump.RULES)
 
@@ -125,8 +129,12 @@ def _evaluate(args) -> None:
     args.model = args.model or only
     if args.target != "return" and args.model != only:
         raise ValueError(f"--target {args.target} supports --model {only} only")
+    if args.era == "sealed" and (args.target != "jump" or args.start or args.end):
+        raise ValueError("--era sealed needs --target jump and takes no --from or --to")
     inputs = _load(args)
     prices, cfg = inputs.prices, inputs.cfg
+    if args.era == "sealed":
+        cfg = replace(cfg, min_test_dates=cfg.sealed_min_dates)
     filed = None
     if args.target == "jump":
         filed = _earnings(args, prices)  # before --to, so that fake dates match fake prices
@@ -224,9 +232,18 @@ def _recommend(args) -> None:
 
 
 def _snapshot_news(args) -> None:
+    """Collect headlines for every ticker. A scheduler can call it hourly with --if-due."""
+    log = Path("data/collections.csv")
+    now = pd.Timestamp.now(tz="UTC")
+    if args.if_due and not news.collection_due(news.read_collections(log), now):
+        return
     tickers = data.read_tickers(args.universe) + data.read_tickers(args.watchlist)
     headlines = news.fetch_headlines(list(dict.fromkeys(tickers)))
-    print(f"Fetched {len(headlines)} headlines, saved {news.save_snapshot(headlines)} new.")
+    if headlines.empty:
+        raise ValueError("no headlines came back")
+    new = news.save_snapshot(headlines)
+    news.log_collection(log, len(headlines), new)
+    print(f"{now:%Y-%m-%d %H:%M} UTC: fetched {len(headlines)} headlines, saved {new} new.")
 
 
 def _update_earnings(args) -> None:
@@ -260,9 +277,11 @@ def _parser() -> argparse.ArgumentParser:
         if run is _evaluate:
             sub.add_argument("--model", choices=["logit", "hgb"])  # default depends on --target
             sub.add_argument("--target", choices=["return", "risk", "jump"], default="return")
-            sub.add_argument("--era", choices=["history", "ai"], default="history")
+            sub.add_argument("--era", choices=["history", "ai", "sealed"], default="history")
             sub.add_argument("--from", dest="start", type=pd.Timestamp, metavar="DATE")
             sub.add_argument("--to", dest="end", type=pd.Timestamp, metavar="DATE")
+        if run is _snapshot_news:
+            sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
         if run is _recommend:
             sub.add_argument("--top", type=int, default=10)
             sub.add_argument("--no-news", action="store_true")

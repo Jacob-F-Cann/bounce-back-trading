@@ -168,6 +168,27 @@ def test_ai_era_outcomes_never_reach_the_gate_or_the_model(planted):
     np.testing.assert_array_equal(before.predict_proba(X), after.predict_proba(X))
 
 
+def test_sealed_dates_are_scored_only_by_the_final_run(planted):
+    features, labels, calendar = planted
+    first, last = calendar[1300], calendar[1450]
+    era = replace(CFG, ai_era_from=str(calendar[1200].date()))
+    cfg = replace(era, sealed=(str(first.date()), str(last.date())))
+    assert jump.predict_jump(features, labels, calendar, cfg).index[-1][0] < first
+
+    final = jump.predict_sealed(features, labels, calendar, cfg)
+    dates = final.index.get_level_values("date")
+    assert first <= dates.min() and dates.max() <= last and dates.nunique() == 31
+    unsealed = jump.predict_jump(features, labels, calendar, era)
+    pd.testing.assert_frame_equal(final, unsealed.loc[final.index])
+
+    # The last outcome is known six trading days after the last sealed date.
+    jump.predict_sealed(features, labels, calendar[: 1451 + 6], cfg)
+    with pytest.raises(ValueError, match="later trading days"):
+        jump.predict_sealed(features, labels, calendar[: 1451 + 5], cfg)
+    with pytest.raises(ValueError, match="no sealed test"):
+        jump.predict_sealed(features, labels, calendar, CFG)
+
+
 def test_one_losing_rival_fails_the_gate(planted):
     features, labels, calendar = planted
     oos = jump.predict_jump(features, labels, calendar, CFG)

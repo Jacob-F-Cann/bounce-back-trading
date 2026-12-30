@@ -103,6 +103,20 @@ BUILDERS = {
     "ic_history": (charts.ic_history, BY_DATE),
     "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
     "news_tone": (charts.news_tone, NEWS),
+    "dependence": (
+        charts.dependence,
+        pd.DataFrame(
+            {
+                "ticker": ["AAA", "AAA", "BBB", "BBB"],
+                "yardstick": ["Market", "Gold"] * 2,
+                "per_point": [1.0, 0.1, -3.0, 0.2],
+                "low": [0.5, -0.1, -4.0, -0.2],
+                "high": [1.5, 0.3, -2.0, 0.6],
+                "clear": [True, False, True, False],
+                "usual_week": [0.02, 0.003, -0.06, 0.006],
+            }
+        ),
+    ),
     "daily_moves": (
         charts.daily_moves,
         pd.DataFrame({"change": [0.05, -0.01], "times_usual": [2.5, -0.4]}, ["AAA", "BBB"]),
@@ -147,6 +161,8 @@ def test_empty_and_all_nan(name):
         nans = data.assign(ret=np.nan)
     elif name == "scatter":
         nans = data.assign(vol_63=np.nan)
+    elif name == "dependence":
+        nans = data.assign(usual_week=np.nan)
     else:
         nans = data * np.nan
     for case in (blank, nans):
@@ -200,3 +216,22 @@ def test_price_panes_cone_and_earnings():
     assert len(marks.x) == 2 and list(marks.marker.symbol) == ["triangle-up", "triangle-up-open"]
     weekly = charts.price(views.weekly_bars(BARS).assign(drawdown=0.0), AVERAGES, CONE, weekly=True)
     assert len(weekly.layout.xaxis.categoryarray) == len(views.weekly_bars(BARS)) + 5
+
+
+def test_valuation_charts():
+    values = pd.Series({"Bear": -2.0, "Base": 12.0, "Bull": np.nan})
+    assert list(charts.scenario_values(values, 10.0).data[0].text) == ["-$2.00", "$12.00"]
+    curve = pd.Series([5.0, 10.0, 90.0], index=[-0.1, 0.0, 0.3])
+    fig = charts.value_by_growth(curve, 10.0, [0.0])
+    assert fig.layout.xaxis.range == (-0.1, 0.0) and fig.data[1].text == ("<b>0.0%</b>",)
+    grid = pd.DataFrame([[5.0, np.nan]], index=[0.08], columns=[0.02, 0.03])
+    labels = [
+        note.text for note in charts.value_grid(grid, 10.0, synthetic=True).layout.annotations
+    ]
+    assert "$5.00" in labels and "SYNTHETIC DATA" in " ".join(labels)
+    for empty in (
+        charts.scenario_values(values[:0], 10.0),
+        charts.value_by_growth(curve[:0], 10.0, []),
+        charts.value_grid(grid[:0], 10.0),
+    ):
+        assert not empty.data and empty.layout.annotations
