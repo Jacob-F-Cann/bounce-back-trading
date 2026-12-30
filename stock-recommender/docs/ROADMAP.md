@@ -21,7 +21,7 @@ Done when: headlines have arrived five evenings in a row.
 
 The Watchlist page and a Canadian-dollar switch on Compare. All descriptions, no forecasts. On 28 December 2026, 66 of the 70 names could be measured: they form 33 groups and work like about 9 separate bets. ANT, SPCX, LIME and CATL have under a year of prices.
 
-## Phase 2: better accounts (built, for v0.4.0)
+## Phase 2: better accounts (released in v0.4.0)
 
 The Valuation page now reads Yahoo and the company's SEC filings, shows the source of each figure, and lists where the two differ by over 2%. It starts from the latest four quarters when they are complete, and also values watchlist companies outside the 240 that report in US dollars.
 
