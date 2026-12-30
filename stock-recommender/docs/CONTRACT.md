@@ -47,8 +47,10 @@ stock-recommender/
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
     exposure.py  groups that move together, sensitivity to yardsticks
-    currency.py  prices in Canadian dollars
-    accounts.py  yearly accounts, quality measures, the start of a valuation
+    currency.py  US and Canadian listings in one currency
+    sec.py       downloads from data.sec.gov
+    accounts.py  accounts from Yahoo, quality measures, the start of a valuation
+    sec_accounts.py  accounts from SEC filings, added to Yahoo's and compared with them
     valuation.py  ten-year forecast, value of a share, growth the price implies
     database.py  SQLite helpers shared by the two databases
     screening_db.py  ranked stocks and the viewer's choices
@@ -63,7 +65,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -264,6 +266,10 @@ def current_risk(features, calendar, cfg, model) -> pd.DataFrame   # model None:
     # last date; index ticker; cols risk_prob, risk_flag, risk_fifth (Int64, NA if not scored)
     # fifth = ceil(per-date pct rank x 5 - 1e-9), from the score used for the flags
 
+# sec.py
+def get_json(path) -> dict                                 # data.sec.gov; <= 8 requests a second, 4 attempts, none after a 404
+def read_ciks(path="ciks.csv") -> dict[str, int]
+
 # earnings.py
 def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
 def update_earnings(tickers, ciks_path="ciks.csv", path="earnings.csv") -> pd.DataFrame
@@ -355,12 +361,30 @@ def sensitivity(company, drivers, costs, growths) -> pd.DataFrame
 def refinance(debt, rate, profit, tax_rate, amount, new_rate) -> Refinanced
 
 # accounts.py
-class Accounts: name, sector, industry, currency, shares, years   # years: ROWS by fiscal year end
-def fetch_accounts(ticker) -> Accounts               # Yahoo; ValueError without accounts
+class Accounts: name, sector, industry, currency, shares
+    years: pd.DataFrame                              # ROWS by fiscal year end
+    recent: pd.DataFrame                             # the latest four quarters, same columns
+    from_sec: frozenset[(period end, column)]        # figures taken from SEC filings
+    # .latest -> pd.Series: the newest 12 months;  .source(column) -> "Yahoo" | "SEC"
+def fetch_accounts(ticker) -> Accounts               # Yahoo, with gaps; ValueError without accounts
+def complete(held) -> Accounts                       # drops periods the forecast cannot start from
+def only_leases(years) -> bool                       # debt is known and was never borrowed money
 def quality(years) -> pd.DataFrame                   # cash, returns and debt measures by year
+def quality_by_period(accounts) -> pd.DataFrame      # the same, then the latest four quarters
 def starting_point(accounts) -> tuple[Company, list[str]]    # and notes; ValueError says why not
 def past_growth(years) -> float
 def default_drivers(company, years, price) -> Drivers
+
+# sec_accounts.py   (Yahoo first; a filing's label must be within 10% of Yahoo in the latest shared year)
+class Filings: amounts, year_ends                    # {label: {(start or None, end): dollars}}
+    # .period_ends;  .balance(label, end);  .flow(label, end): the 12 months to `end`
+def parse_filings(company_facts) -> Filings
+def fetch_filings(cik) -> Filings
+def trusted_labels(filings, years) -> dict[str, list[labels]]
+def add_filings(held, filings) -> Accounts           # fills blanks, adds newer periods
+def differences(held, filings) -> (year | None, pd.DataFrame)    # over 2%; cols Yahoo, SEC, gap
+class CheckedAccounts: accounts, compared, differences
+def fetch_checked_accounts(ticker, cik) -> CheckedAccounts       # Yahoo alone if the SEC fails
 
 # views.py   (`close` is wide dates x tickers including the benchmark; nothing looks ahead or back-fills)
 FINGERPRINT: list[str]                                   # features shown per stock
@@ -395,6 +419,7 @@ def sensitivities(returns, yardsticks) -> pd.DataFrame
 # currency.py   (display only)
 def listed_in(ticker) -> str | None                                 # "CAD", "USD" or None if unknown
 def in_canadian_dollars(close, rate) -> pd.DataFrame                # drops names of unknown currency
+def last_in_us_dollars(prices, rate) -> float                       # ValueError if it cannot be converted
 
 # database.py
 def connect(path, schema, version)      # context manager: one transaction; ValueError on another table layout
@@ -460,7 +485,7 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 
 **Question** (test plan: `docs/JUMP_TEST.md`): will a stock move more than 5%, either way, in one day at the closes t+2 to t+6?
 
-**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `earnings.csv`, which is in git (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
+**Filing dates** are 8-K filings with item 2.02 from data.sec.gov, saved as `earnings.csv`, which is in git (`ticker,date`). `ciks.csv` (`ticker,cik`) maps tickers: the universe, and watchlist names whose number was checked against data.sec.gov. `SEC_USER_AGENT` overrides the User-Agent. At most 8 requests a second. A ticker that fails keeps its old rows.
 
 | earnings column | definition at t (positions in the calendar; a filing counts from the first trading day on or after it) |
 |---|---|

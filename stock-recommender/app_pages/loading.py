@@ -6,8 +6,19 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from stockrec import accounts, data, earnings, exposure, past_scores, recommend, synthetic, views
+from stockrec import (
+    data,
+    earnings,
+    exposure,
+    past_scores,
+    recommend,
+    sec,
+    sec_accounts,
+    synthetic,
+    views,
+)
 from stockrec.config import Config
+from stockrec.sec_accounts import CheckedAccounts
 
 ROOT = Path(__file__).parents[1]
 DEMO = "Demo data"
@@ -20,6 +31,7 @@ PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "earnings.csv"  # in git, because fetching it takes minutes
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
 COLLECTIONS_FILE = ROOT / "data" / "collections.csv"  # when headlines were collected
+CIKS_FILE = ROOT / "ciks.csv"
 PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not refit the tests
 EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 
@@ -130,9 +142,11 @@ def ranked(source, tickers, watchlist, headlines):
 
 
 @st.cache_data(ttl=KEEP_FOR, max_entries=100, show_spinner="Loading the company's accounts...")
-def load_accounts(source: str, ticker: str) -> accounts.Accounts:
-    """One company's yearly accounts; the demo has a single invented company."""
-    return synthetic.make_accounts() if source == DEMO else accounts.fetch_accounts(ticker)
+def load_accounts(source: str, ticker: str) -> CheckedAccounts:
+    """One company's accounts from Yahoo and the SEC; the demo has a single invented company."""
+    if source == DEMO:
+        return CheckedAccounts(synthetic.make_accounts(), None, pd.DataFrame())
+    return sec_accounts.fetch_checked_accounts(ticker, sec.read_ciks(CIKS_FILE).get(ticker))
 
 
 def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:
@@ -171,7 +185,7 @@ def earnings_need_update() -> bool:
 
 def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
     """Download filing dates from the SEC and drop the results that used the old ones."""
-    earnings.update_earnings(list(tickers), ROOT / "ciks.csv", EARNINGS_FILE)
+    earnings.update_earnings(list(tickers), CIKS_FILE, EARNINGS_FILE)
     newest_filing.clear()
     analyse.clear(source, tickers)
     ranked.clear()
