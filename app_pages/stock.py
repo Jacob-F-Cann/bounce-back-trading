@@ -33,8 +33,12 @@ def render(view: View) -> None:
         _tested_stock(view, ticker, beside_picker, bars, close)
     else:
         _prices_only(view, ticker, bars, close)
-    history = bars.assign(data_source=view.data.source)
-    download(f"Download {ticker} prices", history, f"{ticker}.csv")
+    if view.data.synthetic:  # the file must say so too, once it has left the app
+        history = bars.assign(data_source="SYNTHETIC DATA")
+        download(f"Download simulated {ticker} prices", history, f"{ticker}_simulated.csv")
+    else:
+        history = bars.assign(data_source=view.data.source)
+        download(f"Download {ticker} prices", history, f"{ticker}.csv")
 
 
 def _prices_only(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) -> None:
@@ -151,9 +155,9 @@ def _model_answers(view: View, ticker: str, row: pd.Series) -> None:
         ),
         Figure(
             "High volatility next month",
-            _chance(row, "risk_prob"),
+            _chance(row, "risk_prob") if analysis.risk.reliable else "Not proven",
             "Chance of being among the fifth of stocks that swing most. "
-            f"Typical: {analysis.risk.chance:.0%}.",
+            f"Typical: {analysis.risk.chance:.0%}. Shown only if the model has passed its test.",
         ),
         Figure(
             "Beats the market",

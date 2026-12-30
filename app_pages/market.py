@@ -158,7 +158,7 @@ def _group_comparison(view: View) -> None:
     )
     chart(fig, "groups", "AI group, other stocks and benchmark, indexed", index)
     if view.data.synthetic:
-        st.caption(f"This is an example group of invented names. {HINDSIGHT_NOTE}")
+        st.caption("Simulated prices, so this says nothing about the real AI companies.")
     else:
         st.caption(HINDSIGHT_NOTE)
 

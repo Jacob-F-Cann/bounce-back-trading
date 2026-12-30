@@ -181,6 +181,8 @@ def _scatter_selection(view: View, shown: pd.DataFrame) -> pd.DataFrame:
 
 def _ranked_table(view: View, shown: pd.DataFrame) -> None:
     present = [column for column in TABLE_COLUMNS if column in shown]
+    if not view.data.analysis.risk.reliable:  # there is no chance to show for any stock
+        present.remove("risk_prob")
     out = shown[present].rename_axis("ticker").reset_index()
     tickers = list(out["ticker"])
 

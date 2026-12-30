@@ -2,7 +2,6 @@
 
 import sqlite3
 from collections.abc import Callable
-from urllib.parse import urlsplit
 
 import pandas as pd
 import streamlit as st
@@ -17,17 +16,9 @@ MODELLING_DB = loading.ROOT / "data" / "modelling.db"
 PROBLEMS = (sqlite3.Error, OSError, ValueError)
 
 
-def on_own_computer() -> bool:
-    """True if the app is opened at a local address.
-
-    A public host would record its visitors' choices, and lose the files when it restarts.
-    """
-    return urlsplit(st.context.url or "").hostname in ("localhost", "127.0.0.1")
-
-
 def save_run(view: View) -> int | None:
     """Save today's data and results. Return the screening run's id, or None if not saved."""
-    if view.data.synthetic or not on_own_computer():
+    if view.data.synthetic or not loading.on_own_computer():
         return None
     if not (SCREENING_DB.exists() and MODELLING_DB.exists()):
         _save_run.clear()  # a file was moved or deleted, so its run ids are gone

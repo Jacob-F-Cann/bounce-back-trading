@@ -5,7 +5,6 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from stockrec import exposure
 from stockrec.accounts import Accounts
 from stockrec.config import Config
 from stockrec.valuation import Drivers
@@ -33,47 +32,24 @@ EXAMPLE_DRIVERS = Drivers(
     exit_multiple=7.5,
 )
 EXAMPLE_LOAN = {"debt": 100e6, "interest": 4e6}
-# Invented names outside the "universe", so that the demo can show what a watchlist depends on.
-YARDSTICKS = {
-    exposure.MARKET: BENCHMARK,
-    exposure.TECHNOLOGY: "SYN_TECH",
-    "Gold": "SYN_GOLD",
-    "Bonds": "SYN_BOND",
-    exposure.DOLLAR: "SYN_USDCAD",
-    "Bitcoin": "SYN_BTC",
-}
-YARDSTICK_SWINGS = {  # own daily volatility
-    "SYN_TECH": 0.006,
-    "SYN_GOLD": 0.010,
-    "SYN_BOND": 0.007,
-    "SYN_USDCAD": 0.004,
-    "SYN_BTC": 0.030,
-}
-EXTRA_LOADINGS = {  # the move planted for each 1-point move of a yardstick
-    "SYN_MINER_A": {BENCHMARK: 0.5, "SYN_GOLD": 1.8},
-    "SYN_MINER_B": {BENCHMARK: 0.5, "SYN_GOLD": 1.8},
-    "SYN_COIN": {"SYN_BTC": 1.2},
-    "SYN_BANK.TO": {BENCHMARK: 0.7, "SYN_BOND": 0.5},
-    "SYN_NEW": {BENCHMARK: 1.0},
-}
-NEW_DAYS = 60  # SYN_NEW was listed this recently
 PHI = 0.97  # persistence of the latent signal
 EDGE = 0.002  # daily return per unit of yesterday's signal, "signal" mode only
 
+# These name no company, because the app shows them beside real tickers.
 TEMPLATES = [
-    "{} beats earnings expectations with strong growth",
-    "{} wins major contract, shares surge",
-    "Analysts upgrade {} on excellent outlook",
-    "{} misses earnings, warns of weak demand",
-    "{} faces lawsuit over fraud allegations",
-    "Analysts downgrade {} as losses worsen",
-    "{} to hold annual shareholder meeting",
-    "{} publishes quarterly filing",
-    "{} announces date of next report",
+    "Example of good news: earnings beat expectations with strong growth",
+    "Example of good news: major contract won, shares surge",
+    "Example of good news: analysts upgrade on excellent outlook",
+    "Example of bad news: earnings miss, weak demand",
+    "Example of bad news: costs rise and losses widen",
+    "Example of bad news: analysts downgrade on poor outlook",
+    "Example of neutral news: annual shareholder meeting",
+    "Example of neutral news: quarterly filing published",
+    "Example of neutral news: date of next report",
 ]
 
 
-def _bars(rng: np.random.Generator, dates, ticker, returns, base_volume) -> pd.DataFrame:
+def bars(rng: np.random.Generator, dates, ticker, returns, base_volume) -> pd.DataFrame:
     """OHLCV for one ticker from its daily close-to-close returns."""
     n = len(dates)
     start = rng.uniform(50, 150)
@@ -93,7 +69,7 @@ def _bars(rng: np.random.Generator, dates, ticker, returns, base_volume) -> pd.D
     )
 
 
-def _ar1(shocks: np.ndarray, phi: float) -> np.ndarray:
+def ar1(shocks: np.ndarray, phi: float) -> np.ndarray:
     """AR(1) series with unit variance, started in its stationary distribution."""
     s = np.empty(len(shocks))
     s[0] = shocks[0]
@@ -102,7 +78,7 @@ def _ar1(shocks: np.ndarray, phi: float) -> np.ndarray:
     return s
 
 
-def _report_days(n_tickers: int, n_days: int, seed: int) -> list[np.ndarray]:
+def report_days(n_tickers: int, n_days: int, seed: int) -> list[np.ndarray]:
     """Calendar positions of each stock's quarterly filings, a few days either side of regular."""
     rng = np.random.default_rng([seed, 1])
     out = []
@@ -118,7 +94,7 @@ def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
     full `make_prices("jump", seed=seed)` panel has its shocks."""
     dates = prices.index.get_level_values("date").unique().sort_values()
     tickers = sorted(set(prices.index.get_level_values("ticker")) - {BENCHMARK})
-    days = _report_days(len(tickers), len(dates), seed)
+    days = report_days(len(tickers), len(dates), seed)
     frames = [
         pd.DataFrame({"ticker": t, "date": dates[d]}) for t, d in zip(tickers, days, strict=True)
     ]
@@ -137,7 +113,7 @@ def _plant_structure(
         # Volatility has a slow and a fast part. A short window sees the fast part but is
         # noisy, a long one sees only the slow part, so a model that mixes windows can
         # beat any single window.
-        parts = [_ar1(rng.normal(0, 1, n_days), phi) for phi in (0.995, 0.95)]
+        parts = [ar1(rng.normal(0, 1, n_days), phi) for phi in (0.995, 0.95)]
         idio = idio * np.exp(0.4 * sum(parts))
     if mode == "jump":
         # Planted: each stock has its own volatility and its own size of earnings move.
@@ -161,41 +137,22 @@ def make_prices(
     rng = np.random.default_rng(seed)
     end = "2026-12-31" if mode == "jump" else "2024-12-31"  # recent dates suit the demo
     dates = pd.bdate_range(end=end, periods=n_days).as_unit("ns")
-    reports = _report_days(n_tickers, n_days, seed)
+    reports = report_days(n_tickers, n_days, seed)
     market = rng.normal(0.0003, 0.01, n_days)
-    frames = [_bars(rng, dates, BENCHMARK, market, 5e7)]
+    frames = [bars(rng, dates, BENCHMARK, market, 5e7)]
     for i in range(1, n_tickers + 1):
         # Every stock has beta 1, the same idiosyncratic std and zero alpha. Do not vary
         # these by ticker: that would create real cross-sectional predictability and
         # break the null.
         idio = rng.normal(0, 0.018, n_days)
-        signal = _ar1(rng.normal(0, 1, n_days), PHI)
+        signal = ar1(rng.normal(0, 1, n_days), PHI)
         idio = _plant_structure(idio, mode, rng, reports[i - 1])
         returns = market + idio
         if mode == "signal":
             returns[1:] += EDGE * signal[:-1]
         base_volume = rng.uniform(1e6, 3e6) * np.exp(0.5 * signal)
-        frames.append(_bars(rng, dates, f"SYN_{i:03d}", returns, base_volume))
+        frames.append(bars(rng, dates, f"SYN_{i:03d}", returns, base_volume))
     return pd.concat(frames).sort_index()
-
-
-def make_extra_prices(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
-    """The yardsticks other than the benchmark, and the names of EXTRA_LOADINGS, on its dates."""
-    rng = np.random.default_rng([seed, 2])
-    close = prices["close"].xs(BENCHMARK, level="ticker")
-    n_days = len(close)
-    moves = {BENCHMARK: close.pct_change().fillna(0.0).to_numpy()}
-    for ticker, swing in YARDSTICK_SWINGS.items():
-        moves[ticker] = rng.normal(0, swing, n_days)
-    moves["SYN_TECH"] = moves["SYN_TECH"] + moves[BENCHMARK]
-    for ticker, loadings in EXTRA_LOADINGS.items():
-        planted = sum(size * moves[yardstick] for yardstick, size in loadings.items())
-        moves[ticker] = planted + rng.normal(0, 0.008, n_days)
-    del moves[BENCHMARK]
-    frames = {t: _bars(rng, close.index, t, r, 1e6) for t, r in moves.items()}
-    frames["SYN_USDCAD"][["open", "high", "low", "close"]] /= 75  # near a real exchange rate
-    frames["SYN_NEW"] = frames["SYN_NEW"].tail(NEW_DAYS)
-    return pd.concat(frames.values()).sort_index()
 
 
 def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.DataFrame:
@@ -210,7 +167,7 @@ def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.
                 {
                     "ticker": ticker,
                     "published": end - pd.Timedelta(seconds=int(rng.integers(1, 10 * 86400))),
-                    "title": "[SYNTHETIC] " + str(rng.choice(TEMPLATES)).format(ticker),
+                    "title": "[SYNTHETIC] " + str(rng.choice(TEMPLATES)),
                     "publisher": "synthetic",
                     "url": f"https://example.com/synthetic/{seed}/{ticker}/{i}",
                 }
