@@ -216,15 +216,16 @@ def test_watchlist_reranks_without_refitting(monkeypatch):
 
 def test_appearance_changes_page_and_charts_but_keeps_choices():
     at = start("Screener")
+    assert config.get_option("theme.backgroundColor") == TOKENS["blue_dark"]["page"]
     at.sidebar.multiselect[0].set_value(["MSFT"])
     ok(at.run())
-    at.sidebar.toggle(key="dark").set_value(True)
     at.session_state["scheme"] = "Plum"
     ok(at.run())
     colours = TOKENS["plum_dark"]
     assert config.get_option("theme.backgroundColor") == colours["page"]
-    assert config.get_option("theme.dark.backgroundColor") is None
     assert colours["surface"] in at.get("plotly_chart")[0].proto.spec
+    ok(at.sidebar.toggle(key="dark").set_value(False).run())
+    assert config.get_option("theme.backgroundColor") == TOKENS["plum_light"]["page"]
     assert at.sidebar.multiselect[0].value == ["MSFT"]
     assert at.session_state["page"] == "Screener"
 

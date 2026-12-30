@@ -530,7 +530,7 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
-**ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
+**ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
 **ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
 
