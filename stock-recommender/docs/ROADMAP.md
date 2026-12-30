@@ -17,15 +17,9 @@ Written 29 December 2026, after v0.2.0. Each phase is one or more feature branch
 
 Done when: the rules are on GitHub, and headlines have arrived five evenings in a row.
 
-## Phase 1: know the watchlist
+## Phase 1: know the watchlist (built, not yet released)
 
-Of the 70 watchlist names, 55 are outside the 240 stocks and show prices only, so this helps them most. Every price needed is already loaded. One new page, all descriptions, no forecasts.
-
-1. **How many separate bets?** Group names that move together, using the existing correlation code, and count the groups. It holds several index funds and four mining funds, so expect far fewer than 70.
-2. **What does each name depend on?** Sensitivity to the market, technology, gold, long bonds, the US dollar in Canadian dollars, and Bitcoin. Show the uncertainty, and give no figure for names with under a year of prices (now ANT, SPCX, LIME and CATL).
-3. **Returns in Canadian dollars.** A switch on Compare. The exchange rate goes back to September 2003.
-
-Done when: every name has a group or a stated reason for having none, and the sums are tested on invented data with known answers.
+The Watchlist page and a Canadian-dollar switch on Compare. All descriptions, no forecasts. On 28 December 2026, 66 of the 70 names could be measured: they form 33 groups and work like about 9 separate bets. ANT, SPCX, LIME and CATL have under a year of prices.
 
 ## Phase 2: better accounts
 

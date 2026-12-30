@@ -394,6 +394,68 @@ $$
 u_t = \frac{r_t}{s_{63}(r_{t-1}, \dots, r_{t-63})}
 $$
 
+### Separate bets on the Watchlist page
+
+**Link:** the correlation of two names' 5-day returns, $R_5$, over about two years.
+
+$$
+\rho_{ab} = \mathrm{Corr}(R_{5,a},\ R_{5,b})
+$$
+
+**Distance:** names that move together, or in opposite directions, are close. The closest names and groups are joined first. Joining stops when the average distance between two groups is above 0.5.
+
+$$
+d_{ab} = 1 - \lvert \rho_{ab} \rvert
+$$
+
+**Works like:** the number of unrelated names, counted equally, that would be as spread out as these $N$ names.
+
+$$
+N_{\text{eff}} = \frac{N^2}{\sum_{a=1}^{N} \sum_{b=1}^{N} \rho_{ab}^2}
+$$
+
+**Assumptions**
+
+- Every name counts the same, whatever you own of it.
+- 0.5 is a choice. The page shows the number of groups at 0.4 and 0.6 too.
+- Links change, and often tighten when markets fall. Names need 52 weeks of prices.
+
+### What each name depends on
+
+**Sensitivity:** a name's weekly return, split between six yardsticks measured together. $b_k$ is the move that came with a 1% rise in yardstick $k$, the others unchanged.
+
+$$
+R_w = a + \sum_{k=1}^{6} b_k F_{k,w} + e_w
+$$
+
+**Technology:** the return of QQQ beyond the market's, because the two mostly move together.
+
+$$
+F_{\text{tech}} = R_{\text{QQQ}} - R_{\text{SPY}}
+$$
+
+**Clear link:** shown only when the 99% range for $b_k$ excludes zero. The standard error is HC3, which allows for some weeks being wilder than others.
+
+$$
+\lvert b_k \rvert > t_{0.995}\, \mathrm{SE}(b_k)
+$$
+
+**Assumptions**
+
+- Weeks are 5 trading days and do not overlap: up to 104, at least 52. Weeks are used because currencies, crypto and shares close at different hours.
+- A link is not a cause. About 1 in 100 would show by chance.
+- Toronto names are in Canadian dollars. A Canadian fund of US shares shows a US dollar link a little below 1, partly because the prices are taken at different times.
+
+### Canadian dollars on the Compare page
+
+**Converted price:** a US price times the day's value of one US dollar. Prices listed in Canada are unchanged.
+
+$$
+P^{\text{CAD}}_t = P^{\text{USD}}_t \, X_t
+$$
+
+**Assumptions:** no exchange fees. The correlations below the charts use prices as listed.
+
 ### Headline tone
 
 **FinBERT:** a language model turns a headline into three scores, $a_c$, then into shares.

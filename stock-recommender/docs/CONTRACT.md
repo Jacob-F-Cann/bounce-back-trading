@@ -46,6 +46,8 @@ stock-recommender/
     past_scores.py  saves and loads the scores of finished tests
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
+    exposure.py  groups that move together, sensitivity to yardsticks
+    currency.py  prices in Canadian dollars
     accounts.py  yearly accounts, quality measures, the start of a valuation
     valuation.py  ten-year forecast, value of a share, growth the price implies
     database.py  SQLite helpers shared by the two databases
@@ -171,6 +173,7 @@ def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/c
 CONFIG: Config   # no AI era, no sealed test, no design dates, return model trusted
 def make_prices(mode: Literal["noise", "signal", "risk", "jump"], n_tickers: int = 40,
                 n_days: int = 1500, seed: int = 0) -> pd.DataFrame
+def make_extra_prices(prices, seed=0) -> pd.DataFrame   # YARDSTICKS and names with planted links
 def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame
 def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.DataFrame
 
@@ -378,6 +381,21 @@ def cone_coverage(close, steps=21, window=63) -> tuple[int, int]    # (inside, t
 def closest(close, ticker, benchmark, n=8, window=126) -> pd.Series
 def cluster_corr(close, tickers, benchmark, window=126) -> pd.DataFrame
 
+# exposure.py   (display only; two years of 5-day moves)
+YARDSTICKS: dict[str, str]                                          # ticker by name
+def weekly_returns(close) -> pd.DataFrame                           # 5-row blocks that do not overlap
+def overlapping_returns(close) -> pd.DataFrame                      # a 5-day return for every day
+def with_enough_history(returns) -> pd.DataFrame                    # 52 weeks or more
+def group_names(returns, same_bet=0.5) -> pd.DataFrame              # group (1 = largest), link
+def separate_bets(returns) -> float
+def yardstick_returns(returns, yardsticks) -> pd.DataFrame          # technology is beyond the market
+def sensitivities(returns, yardsticks) -> pd.DataFrame
+    # ticker, yardstick, per_point, low, high, clear, usual_week, explained
+
+# currency.py   (display only)
+def listed_in(ticker) -> str | None                                 # "CAD", "USD" or None if unknown
+def in_canadian_dollars(close, rate) -> pd.DataFrame                # drops names of unknown currency
+
 # database.py
 def connect(path, schema, version)      # context manager: one transaction; ValueError on another table layout
 def insert(conn, table, rows, replace=False) -> None
@@ -476,10 +494,10 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
 
-**watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
+**watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately, with the yardsticks of `exposure.py` (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.

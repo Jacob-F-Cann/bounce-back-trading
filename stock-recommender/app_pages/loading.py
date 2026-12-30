@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from stockrec import accounts, data, earnings, past_scores, recommend, synthetic, views
+from stockrec import accounts, data, earnings, exposure, past_scores, recommend, synthetic, views
 from stockrec.config import Config
 
 ROOT = Path(__file__).parents[1]
@@ -24,6 +24,7 @@ PAST_SCORES = ROOT / past_scores.FOLDER  # in git, so that a new host need not r
 EARNINGS_AGE_DAYS = 30  # offer an update when the newest filing is older than this
 
 CONFIGS = {DEMO: synthetic.CONFIG, REAL: Config()}
+YARDSTICKS = {DEMO: synthetic.YARDSTICKS, REAL: exposure.YARDSTICKS}
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,8 @@ class Dataset:
     scores_saved_on: str | None  # date of the saved past scores; None if all were calculated now
     stocks: list[str]  # loaded stock tickers, sorted
     default_watchlist: list[str]  # the watchlist a new session starts with
-    # Saved watchlist names outside the universe: shown, but never part of a model or ranking.
+    # Saved watchlist names and yardsticks outside the universe: shown, but never part of a
+    # model or ranking.
     extra_prices: pd.DataFrame  # like `prices`
     extra_close: pd.DataFrame  # like `close`, on the benchmark's dates
 
@@ -55,6 +57,11 @@ class Dataset:
     @property
     def benchmark(self) -> str:
         return self.cfg.benchmark
+
+    @property
+    def yardsticks(self) -> dict[str, str]:
+        """Ticker by yardstick name, for exposure.sensitivities."""
+        return YARDSTICKS[self.source]
 
     @property
     def all_close(self) -> pd.DataFrame:
@@ -83,7 +90,7 @@ def load(source, tickers, _max_age=float("inf")):  # inf: use cached files, fetc
 
 @st.cache_data(ttl=KEEP_FOR, show_spinner="Loading your watchlist...")
 def load_extra(names, _max_age=float("inf")):
-    """Prices of watchlist names outside the universe, without the benchmark."""
+    """Prices of names outside the universe, without the benchmark."""
     cfg = Config()
     prices = data.load_prices(list(names), cfg, PRICE_CACHE, max_age_hours=_max_age)
     return prices[prices.index.get_level_values("ticker").isin(names)]
@@ -139,8 +146,9 @@ def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) 
 
 
 def _outside_universe(watchlist: list[str], tickers: tuple[str, ...]) -> tuple[str, ...]:
-    """Watchlist names to load separately. The benchmark is always loaded with the universe."""
-    return tuple(name for name in watchlist if name not in {*tickers, Config().benchmark})
+    """Watchlist names and yardsticks to load separately from the universe and benchmark."""
+    wanted = dict.fromkeys([*watchlist, *YARDSTICKS[REAL].values()])
+    return tuple(name for name in wanted if name not in {*tickers, Config().benchmark})
 
 
 @st.cache_data(ttl=KEEP_FOR, show_spinner=False)
@@ -185,8 +193,8 @@ def read_dataset(source: str, tickers: tuple[str, ...], watchlist: list[str]) ->
     close = closes(source, tickers)
     stocks = sorted(analysis.features.index)
     if source == DEMO:
-        watchlist = stocks[:3]
-        extra = prices.iloc[:0]
+        watchlist = [*stocks[:3], *synthetic.EXTRA_LOADINGS]
+        extra = synthetic.make_extra_prices(prices)
     else:
         extra = load_extra(_outside_universe(watchlist, tickers))
     return Dataset(
