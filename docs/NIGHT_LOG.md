@@ -64,10 +64,12 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 ## Experiment 9: logistic regression alone
 
 - **Before the run:** 30 December 2026. Written with experiment 10, before either ran. Added by day, so it needs t of at least 3.5. The simplest model that can use all the current inputs. Versions: `plain` (the project's own logistic regression) and `pairs` (it also sees the product of every two inputs). The choice will be the version with the largest design gain over the current model.
+- **Design result:** `plain` chosen, as the smallest loss: -0.00118 (t = -1.10). It can no longer become a candidate, but the rules ask for one validation run.
 
 ## Experiment 10: logistic regression with splines
 
 - **Before the run:** 30 December 2026. Written with experiment 9. Needs t of at least 3.5. Each ranked input becomes a smooth curve, and the curves are added up, so it bends like trees but without steps or combinations. Versions: `knots_4`, `knots_6` and `knots_10`, the number of points where each curve may bend. The choice will be the version with the largest design gain over the current model.
+- **Design result:** `knots_4` chosen, as the largest gain over the current model: 0.00134 (t = 1.52).
 
 ## Template
 
