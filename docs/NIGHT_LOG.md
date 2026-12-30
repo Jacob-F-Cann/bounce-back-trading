@@ -32,7 +32,7 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Design result:** `both` chosen, as the largest gain over the current model: 0.00201 (t = 2.47). All three versions gained a little.
 - **Validation result:** 0.0087 above the current model (t = 5.66), and above all four simple rules with t of at least 8.2.
 - **Verdict:** candidate. It has earned a daytime test and nothing else.
-- **Notes:** no crashes. The gain was much smaller on the design dates (0.0020, t = 2.47) than on the validation dates, and why is not known. It was the fourth experiment tried. The current models were already scored on these dates, and the stock list holds only today's survivors. The file `experiments/e04_market_volatility.py` is kept exactly as it was run.
+- **Notes:** no crashes. The gain was much smaller on the design dates (0.0020, t = 2.47) than on the validation dates, and why is not known. It was the fourth experiment tried. The current models were already scored on these dates, and the stock list holds only today's survivors. The file `experiments/e04_market_volatility.py` is kept exactly as it was run. Jacob asked for the rules of its daytime test on 30 December 2026: `MARKET_VOLATILITY_TEST.md`.
 
 ## Experiment 5: a small neural network
 
