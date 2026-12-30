@@ -87,6 +87,10 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 
 - **Before the run:** 30 December 2026. Written with experiment 11. Needs t of at least 3.5. The forest of experiment 11 on the volatility model's four inputs, with the same three versions. The choice will be the version with the largest design gain over the current model.
 
+## Experiment 14: a deep network for volatility
+
+- **Before the run:** 30 December 2026. Written after seeing the design results of experiments 11 and 12, where the network was clearly worse than the current model. It stays on the list and its settings are not changed. Needs t of at least 3.5. The network of experiment 12 beside the volatility model's four inputs, averaged over the same three seeds. Versions: `convolution` and `attention`. `recurrent` is left out because this question has far more training blocks, from 1994, and it would take well over the two hours allowed. The choice will be the version with the largest design gain over the current model.
+
 ## Template
 
 ### Experiment N: name
