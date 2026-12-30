@@ -293,6 +293,8 @@ def read_ciks(path="ciks.csv") -> dict[str, int]
 def release_text(filing) -> str                            # first exhibit 99 without markup; "" if none
 def fetch(ticker, cik, before) -> pd.DataFrame             # ticker, date, accepted, accession, text
 def update_releases(tickers, before, folder=FOLDER, ciks_path="ciks.csv") -> list[str]  # failed tickers
+def embed_releases(folder) -> int                          # FinBERT's numbers, into folder/vectors
+def read_vectors(folder) -> tuple[pd.DataFrame, np.ndarray]  # ticker, date; one row of 768 numbers each
 
 # earnings.py
 def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empty if missing; ValueError if malformed
@@ -341,6 +343,7 @@ def save_snapshot(headlines: pd.DataFrame, path: str | Path = "data/headlines.cs
 # finbert.py   (optional packages and model; never downloads; display only)
 def is_installed() -> bool
 def score_titles(titles: list[str]) -> pd.DataFrame     # positive, negative, neutral, tone = positive - negative
+def embed_text(text, pieces) -> np.ndarray             # 768 numbers: average last layer over the first pieces x 510 tokens
 
 # reasons.py
 def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> pd.Series
@@ -479,6 +482,7 @@ stockrec evaluate  [--target return|risk|jump] [--synthetic noise|signal|risk|ju
 stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchlist F] [--top 10] [--no-news]
 stockrec update-earnings [--universe F]
 stockrec fetch-releases --before DATE [--folder F] [--universe F]  # needs SEC_USER_AGENT
+stockrec embed-releases FOLDER                             # needs FinBERT
 stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
@@ -494,7 +498,7 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Night experiments
 
-Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 14) and `VERSIONS` (name -> `Version`, at most three).
+Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 15) and `VERSIONS` (name -> `Version`, at most three).
 ```python
 # night.py: calculates only
 PERIODS, MIN_GAIN, MIN_TSTAT, RESULT_COLUMNS  # rival, auc_new, auc_rival, gain, tstat

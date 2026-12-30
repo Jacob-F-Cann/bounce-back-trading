@@ -98,7 +98,7 @@ def test_only_listed_experiments_with_up_to_three_versions(tmp_path):
     path = tmp_path / "e.py"
     assert night_runs.load_experiment(write(path))[0] == 6
     with pytest.raises(ValueError, match="not listed in the rules"):
-        night_runs.load_experiment(write(path, number=15))
+        night_runs.load_experiment(write(path, number=16))
     with pytest.raises(ValueError, match="1 to 3 versions, not 4"):
         night_runs.load_experiment(write(path, names=("a", "b", "c", "d")))
     path.write_text("x = 1")

@@ -34,3 +34,16 @@ def test_scores_do_not_depend_on_the_other_titles():
 @needs_model
 def test_no_titles():
     assert finbert.score_titles([]).empty
+
+
+@needs_model
+def test_embedding_reads_only_the_first_pieces_and_leaves_tone_alone():
+    before = finbert.score_titles(["Profit rises sharply"])["tone"][0]
+    start = "profit " * finbert.PIECE
+    one = finbert.embed_text(start, 1)
+    assert one.shape == (finbert.VECTOR_SIZE,)
+    assert finbert.embed_text(start + "losses " * 50, 1) == pytest.approx(one)
+    assert finbert.embed_text(start + "losses " * 50, 2) != pytest.approx(one, abs=1e-3)
+    assert finbert.score_titles(["Profit rises sharply"])["tone"][0] == pytest.approx(before)
+    with pytest.raises(ValueError, match="no words"):
+        finbert.embed_text("", 1)

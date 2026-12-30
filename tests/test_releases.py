@@ -1,9 +1,10 @@
 import urllib.error
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from stockrec import releases, sec
+from stockrec import finbert, releases, sec
 
 FILING = """<DOCUMENT>
 <TYPE>8-K
@@ -90,3 +91,23 @@ def test_a_missing_filing_is_empty_but_a_refusal_stops_the_run(web, monkeypatch)
     folder = web[1]
     with pytest.raises(ValueError, match="set SEC_USER_AGENT"):
         releases.update_releases(["AAA"], "2018-01-01", folder / "out", folder / "ciks.csv")
+
+
+def test_each_release_with_text_gets_its_numbers_once(web, monkeypatch):
+    folder = web[1]
+    dates = pd.to_datetime(["2005-01-20", "2005-04-20", "2005-07-20"])
+    saved = pd.DataFrame({"ticker": "AAA", "date": dates, "text": ["one", "", "three"]})
+    saved.to_parquet(folder / "AAA.parquet")
+    read = []
+
+    def embed_text(text, pieces):
+        read.append(text)
+        return np.full(finbert.VECTOR_SIZE, len(text))
+
+    monkeypatch.setattr(finbert, "embed_text", embed_text)
+    with pytest.raises(ValueError, match="run stockrec embed-releases"):
+        releases.read_vectors(folder)
+    assert [releases.embed_releases(folder) for _ in range(2)] == [1, 0]
+    table, numbers = releases.read_vectors(folder)
+    assert read == ["one", "three"] and table["date"].tolist() == [dates[0], dates[2]]
+    assert numbers.shape == (2, finbert.VECTOR_SIZE) and numbers[:, 0].tolist() == [3, 5]

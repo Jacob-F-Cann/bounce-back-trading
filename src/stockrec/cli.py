@@ -13,6 +13,7 @@ from stockrec import (
     earnings,
     evaluate,
     features,
+    finbert,
     jump,
     model,
     news,
@@ -260,6 +261,13 @@ def _fetch_releases(args) -> None:
     print("Every ticker is saved." if not failed else f"Run again for: {', '.join(failed)}")
 
 
+def _embed_releases(args) -> None:
+    """Turn the saved releases into FinBERT's numbers."""
+    if not finbert.is_installed():
+        raise ValueError("FinBERT is not installed: see the README")
+    print(f"{releases.embed_releases(args.folder)} tickers read.")
+
+
 def _save_scores(args) -> None:
     """Refit every past test and save its scores for the app."""
     cfg = Config()
@@ -297,7 +305,13 @@ def _experiment(args) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    plain = (_update_earnings, _fetch_releases, _save_scores, _experiment)  # no watchlist
+    plain = (
+        _update_earnings,
+        _fetch_releases,
+        _embed_releases,
+        _save_scores,
+        _experiment,
+    )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
@@ -321,6 +335,8 @@ def _parser() -> argparse.ArgumentParser:
         if run is _fetch_releases:
             sub.add_argument("--before", required=True, metavar="DATE", help="first day left out")
             sub.add_argument("--folder", default=releases.FOLDER)
+        if run is _embed_releases:
+            sub.add_argument("folder", help="the folder that fetch-releases filled")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
         if run is _recommend:

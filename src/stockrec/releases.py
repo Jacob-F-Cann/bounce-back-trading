@@ -6,15 +6,17 @@ import re
 import urllib.error
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from stockrec import sec
+from stockrec import finbert, sec
 from stockrec.earnings import FIRST_FILING
 
 log = logging.getLogger(__name__)
 
 FOLDER = "data/releases"
 COLUMNS = ["ticker", "date", "accepted", "accession", "text"]
+PIECES = 3  # of each release that FinBERT reads
 
 
 def release_text(filing: str) -> str:
@@ -91,3 +93,34 @@ def update_releases(
         partial.rename(path)
         print(f"{number}/{len(tickers)} {ticker}: {len(table)} releases", flush=True)
     return failed
+
+
+def embed_releases(folder: str | Path) -> int:
+    """Save FinBERT's numbers for each saved ticker that lacks them. Returns how many it did."""
+    done = 0
+    vectors = Path(folder) / "vectors"
+    vectors.mkdir(exist_ok=True)
+    for path in sorted(Path(folder).glob("*.parquet")):
+        if (vectors / path.name).exists():
+            continue
+        table = pd.read_parquet(path).query("text != ''").reset_index(drop=True)
+        numbers = [finbert.embed_text(text, PIECES) for text in table.pop("text")]
+        numbers = np.array(numbers, dtype="float32").reshape(-1, finbert.VECTOR_SIZE)
+        names = [f"v{i}" for i in range(finbert.VECTOR_SIZE)]
+        table = table.join(pd.DataFrame(numbers, columns=names))
+        partial = vectors / f"{path.stem}.partial"
+        table.to_parquet(partial, index=False)
+        partial.rename(vectors / path.name)
+        done += 1
+    return done
+
+
+def read_vectors(folder: str | Path) -> tuple[pd.DataFrame, np.ndarray]:
+    """`ticker` and `date` of every release with text, and FinBERT's numbers, one row each."""
+    tables = [
+        pd.read_parquet(path) for path in sorted((Path(folder) / "vectors").glob("*.parquet"))
+    ]
+    if not tables:
+        raise ValueError(f"{folder}: no vectors: run stockrec embed-releases")
+    table = pd.concat(tables, ignore_index=True)
+    return table[["ticker", "date"]], table.filter(regex=r"^v\d+$").to_numpy("float32")

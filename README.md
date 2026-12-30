@@ -267,6 +267,7 @@ universe.txt + watchlist.txt
 - `stockrec evaluate [--target return|risk|jump] [--era history|ai|sealed] [--from DATE] [--to DATE] [--synthetic ...]`. Jump uses the boosted-tree model; the others use the logit. `--to` cuts prices before any feature or label is built. `--from` drops earlier test dates only. `--era ai` scores the AI era, as a caution. `--era sealed` is the one final test on 2027 dates, which nothing else scores (`docs/JUMP_TEST_2027.md`). It refuses to run before January 2028.
 - `stockrec update-earnings`: SEC filing dates. A ticker that fails keeps its old rows.
 - `stockrec fetch-releases --before DATE`: earnings press releases from SEC filings, into `data/releases/`, for experiments only. Saved tickers are skipped, so it can be stopped and run again.
+- `stockrec embed-releases FOLDER`: turns those releases into the numbers that frozen FinBERT makes of them. It needs FinBERT.
 - `stockrec recommend [--top N] [--no-news]`, `stockrec snapshot-news [--if-due]`. With `--if-due` it collects only if nothing has been collected since the last 18:00 in New York, so a scheduler can call it every hour.
 - `stockrec save-scores` refits every past test and writes `past_scores/`.
 - Real `evaluate` runs of any target append to `artifacts/trials.csv`.
