@@ -107,6 +107,10 @@ One entry per experiment, following `NIGHT_RULES.md`. The numbers are in `night_
 - **Verdict:** no gain.
 - **Notes:** no crashes. The code is deleted; it is in the git history.
 
+## Experiment 15: frozen FinBERT on earnings releases
+
+- **Before the run:** 30 December 2026. Its rules, versions and marks are in `RELEASE_TEST.md`, written before any model saw a release. Needs t of at least 3.5. Versions: `release`, `words_only` and `year_old`, which is a control and can never be chosen. The choice will be `release` or `words_only`, whichever has the larger design gain over the current model. To stay a possible candidate it must also gain more than `year_old`.
+
 ## Template
 
 ### Experiment N: name
