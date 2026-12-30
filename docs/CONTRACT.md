@@ -496,6 +496,8 @@ class Version: fit_predict, ranked=None, raw=(), new_inputs=None, n_fits=1
 JUMP, RISK: Question  # target, inputs, rules, min_dates, and how the current model predicts
 def make_history(prices, earnings, last_day, cfg) -> History  # cuts first, then calculates
 def check_no_lookahead(version, history, cfg) -> None  # ValueError
+def score_rivals(version, question, history, since, cfg) -> tuple[pd.DataFrame, list[str]]  # rows, rivals
+def compare_rivals(daily, rivals) -> pd.DataFrame  # RESULT_COLUMNS, from auc_by_date
 def compare(version, question, history, since, cfg) -> tuple[pd.DataFrame, pd.DatetimeIndex]
 def candidate_checks(validation, n_dates, design_gain, question, min_tstat=MIN_TSTAT) -> dict[str, bool]
 # night_runs.py: files and refusals
@@ -507,6 +509,7 @@ def run(path, period, chosen, prices, earnings, cfg, results_file=RESULTS, repea
 ```
 - `check_no_lookahead` hides later prices after each of `LOOKAHEAD_CUTS` and compares the new inputs.
 - `repeat` allows one more design run after the file was fixed, with the same versions and before any validation score. Both runs stay in the results; the latest one counts.
+- `candidate_test.py` is the one test in `docs/MARKET_VOLATILITY_TEST.md`: `check_allowed()`, `run(prices, earnings, cfg) -> str`, `yearly_gains`, `hit_rates`, `pass_marks`. `stockrec test-candidate` only checks that it may run; `--run-once` runs it. It refuses once `docs/MARKET_VOLATILITY_RESULT.md` exists, or if the experiment file, the current model, the stock list or the software changed.
 - Experiments from 9 on need t of `MIN_TSTAT_ADDED` (3.5) instead of 3.0.
 - The rivals are the current model and the simple rules it had to beat, on identical rows. The current model runs through `predict_jump` or `predict_risk`, with rows sorted by date and ticker.
 - A version with `n_fits` above 1 also faces the current model averaged over as many shuffled copies.

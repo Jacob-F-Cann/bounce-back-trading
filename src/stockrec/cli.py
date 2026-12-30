@@ -9,6 +9,7 @@ from typing import NamedTuple
 import pandas as pd
 
 from stockrec import (
+    candidate_test,
     data,
     earnings,
     evaluate,
@@ -287,14 +288,28 @@ def _experiment(args) -> None:
         print(f"\nVERDICT: {verdict}")
 
 
+def _test_candidate(args) -> None:
+    """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
+    cfg = Config()
+    candidate_test.check_allowed()
+    if not args.run_once:
+        print(
+            "Ready. Nothing was scored. Add --run-once to run the test, which cannot be repeated."
+        )
+        return
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    print(candidate_test.run(prices, earnings.read_earnings(), cfg))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores, _experiment):
+    plain = (_update_earnings, _save_scores, _experiment, _test_candidate)  # no watchlist
+    for run in (_evaluate, _recommend, _snapshot_news, *plain):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        if run not in (_update_earnings, _save_scores, _experiment):
+        if run not in plain:
             sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
@@ -309,6 +324,11 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--period", choices=list(night.PERIODS), required=True)
             sub.add_argument("--version", help="the version chosen for validation")
             sub.add_argument("--repeat", action="store_true", help="design again, after a fix")
+        if run is _test_candidate:
+            sub.add_argument(
+                "--run-once", action="store_true", help="run it; it cannot be repeated"
+            )
+        if run in (_experiment, _test_candidate):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
