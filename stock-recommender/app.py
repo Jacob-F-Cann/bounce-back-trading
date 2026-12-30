@@ -20,6 +20,7 @@ from app_pages import (
     screener,
     stock,
     today,
+    valuation,
 )
 from app_pages.view import build_view
 from ui import appearance
@@ -31,6 +32,7 @@ PAGES = {
     "Screener": screener.render,
     "Stock": stock.render,
     "Compare": compare.render,
+    "Valuation": valuation.render,
     "Models": models.render,
     "Evidence": evidence.render,
     "Equations": equations.render,

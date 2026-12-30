@@ -5,6 +5,7 @@ Ideas ranked by how useful and how honest they can be with the data at hand. Des
 ## Built
 
 - **Today page.** Which watchlist names moved unusually for them, new one-year highs and lows, filings due, and headlines for the biggest movers.
+- **Valuation page.** What a share is worth under assumptions the viewer sets, and the growth its price implies. Accounts come from Yahoo; banks, insurers, property companies, pipelines and utilities are refused.
 - **Daily headline collection**, with the news test rules in `NEWS_TEST.md`.
 
 ## Next: descriptions, no forecasts
@@ -24,7 +25,7 @@ Ideas ranked by how useful and how honest they can be with the data at hand. Des
 
 ## Not worth it now
 
-- Price targets or buy and sell signals: the return model has no trusted edge.
+- Price targets or buy and sell signals: the return model has no trusted edge. The Valuation page is not one: its values follow from chosen assumptions and are untested.
 - Intraday data: free sources are short and unreliable.
 - Larger language models on headlines: the limit is history, not reading skill.
 - Trading or broker links: ruled out by the project.

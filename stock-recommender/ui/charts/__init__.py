@@ -16,6 +16,7 @@ from ui.charts.models import (
 )
 from ui.charts.price import price
 from ui.charts.stock import fingerprint, news_tone, risk_fifths
+from ui.charts.valuation import scenario_values, value_by_growth, value_grid
 
 __all__ = [
     "FLAGGED_SHARE",
@@ -32,8 +33,11 @@ __all__ = [
     "risk_fifths",
     "roc",
     "scatter",
+    "scenario_values",
     "shap_beeswarm",
     "shap_scatter",
     "shap_waterfall",
     "treemap",
+    "value_by_growth",
+    "value_grid",
 ]

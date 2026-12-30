@@ -413,3 +413,114 @@ $$
 $$
 
 **Assumptions:** both judge the wording only, even if the headline is about another company. Neither has been tested against prices, so neither affects a ranking or a model.
+
+## Valuation
+
+For one company. Year 0 is the last fiscal year. Money is per company until it is divided by the number of shares, $N$.
+
+| Symbol | Meaning |
+|---|---|
+| $S_y,\ m_y$ | Sales and operating margin in year $y$ |
+| $g_y,\ g_\infty$ | Sales growth in year $y$, and after year 10 |
+| $T$ | Tax rate: the median of the profitable years held, at most 35% |
+| $k$ | Cost of equity: the yearly return the owner requires |
+| $R$ | Return on new investment |
+| $D,\ C,\ X$ | Debt, cash, and claims of preferred and outside owners |
+| $I$ | Yearly interest |
+
+### Quality of the business
+
+**Free cash flow:** cash from operations less spending on equipment and buildings.
+
+$$
+\text{FCF} = \text{CFO} - \text{Capex}
+$$
+
+**After-tax operating profit:** profit before interest, less tax.
+
+$$
+\text{NOPAT} = \text{Operating profit} \times (1 - T)
+$$
+
+**Return on capital:** that profit over the average money tied up in the business.
+
+$$
+\text{ROIC}_y = \frac{\text{NOPAT}_y}{\tfrac{1}{2}(K_y + K_{y-1})}
+$$
+
+$$
+K = \text{Equity} + D - C
+$$
+
+**Return on newly added capital:** what the money added in the last year earned. It is left out when capital rose by less than 5% or fell.
+
+$$
+\frac{\text{NOPAT}_y - \text{NOPAT}_{y-1}}{K_y - K_{y-1}}
+$$
+
+### Forecast
+
+**Sales and margin:** sales compound, and the margin moves in a straight line to its target $m^*$ by year 5.
+
+$$
+S_y = S_{y-1}(1 + g_y)
+$$
+
+$$
+m_y = m_0 + (m^* - m_0)\,\min\!\left(\frac{y}{5},\ 1\right)
+$$
+
+**Cash to owners:** after-tax profit, less the investment that growth needs, less after-tax interest. Shrinking sales release no cash.
+
+$$
+F_y = \text{NOPAT}_y\left(1 - \frac{\max(g_y, 0)}{R}\right) - I(1 - T)
+$$
+
+### Value of a share
+
+**Discounted cash flow:** future cash is worth less the longer it takes to arrive.
+
+$$
+V = \frac{1}{N}\left(\sum_{y=1}^{10} \frac{F_y}{(1+k)^y} + \frac{F_\infty}{(1+k)^{10}} + C - X\right)
+$$
+
+**Value after year 10:** steady growth forever, less interest that stays the same.
+
+$$
+F_\infty = \frac{\text{NOPAT}_{11}\left(1 - \max(g_\infty, 0) / R\right)}{k - g_\infty} - \frac{I(1 - T)}{k}
+$$
+
+**Growth the price assumes:** the one steady rate for years 1 to 10 that makes the value equal the price $P$.
+
+$$
+V(g) = P
+$$
+
+**Yearly return:** the rate $\rho$ at which the dividends $d_y$ and the sale price $P_{10}$ are worth today's price.
+
+$$
+P = \sum_{y=1}^{10} \frac{d_y}{(1+\rho)^y} + \frac{P_{10}}{(1+\rho)^{10}}
+$$
+
+$$
+P_{10} = \frac{1}{N}\left(\text{Multiple} \times \text{EBITDA}_{10} + C + \sum_{y=1}^{10} (F_y - N d_y) - D - X\right)
+$$
+
+### Refinancing
+
+**Extra yearly cost:** the amount refinanced, $A$, times the rise in its rate from $i_0$ to $i_1$, after tax relief.
+
+$$
+\Delta\text{Cash} = -A\,(i_1 - i_0)(1 - T)
+$$
+
+**Assumptions**
+
+- None of this has been tested against later prices. A small change in $k$ or $g_\infty$ moves the value a lot.
+- The starting values are rules of thumb: past sales growth kept between -5% and 15%, 2.5% growth after year 10, last year's margin, an 8.5% cost of equity, a 15% return on new investment and today's EBITDA multiple. On 29 December 2026 they put about four in five of the stocks with a value below their price, so a low value alone means little.
+- Debt, interest and the number of shares never change. There are no buybacks, share issues or acquisitions. Spare cash not paid out earns nothing in the yearly return.
+- Depreciation equals the spending that keeps the business as it is. Growth needs more, set by $R$.
+- Pay in shares is not deducted from forecast cash, which flatters companies that rely on it.
+- Bear and bull shift the base case by fixed steps: growth by -4 or +4 points at first, margin to 11/16 or 19/16 of the base, the sale multiple to 75% or 110%. They have no probabilities.
+- Figures come from the last fiscal year with all three statements, as Yahoo reports them, and are not checked against the filings. The debt figure includes leases.
+- Banks, insurers, property companies, pipelines and utilities need other models, so they get no value. Neither do companies with an operating loss or accounts outside US dollars.

@@ -17,7 +17,7 @@ stock-recommender/
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    models.py  evidence.py  equations.py
+    valuation.py  models.py  evidence.py  equations.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
@@ -46,6 +46,8 @@ stock-recommender/
     past_scores.py  saves and loads the scores of finished tests
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
+    accounts.py  yearly accounts, quality measures, the start of a valuation
+    valuation.py  ten-year forecast, value of a share, growth the price implies
     database.py  SQLite helpers shared by the two databases
     screening_db.py  ranked stocks and the viewer's choices
     modelling_db.py  model data, tests and scores
@@ -59,7 +61,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `news.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -326,6 +328,31 @@ def analyse(prices, cfg, source, earnings=None, past=None) -> Analysis  # everyt
 def recommend(analysis, prices, watchlist, cfg, headlines=None) -> pd.DataFrame
 def run_pipeline(prices, watchlist, cfg, source, headlines=None, earnings=None) -> RunResult
 
+# valuation.py   (arithmetic on stated assumptions; untested; never ranks a stock)
+class Company: sales, margin, tax_rate, depreciation, shares, dividend, cash, debt, interest, other_claims
+class Drivers: growth_early, growth_late, growth_forever, margin, return_on_new, cost_of_equity,
+    dividend_growth, exit_multiple
+    # .problem -> str | None: why no value can be given
+class Value(NamedTuple): total, first_years, later_years, cash_and_claims     # per share; NaN if .problem
+class Refinanced(NamedTuple): interest, coverage, cash_change
+def forecast(company, drivers) -> pd.DataFrame       # index year 1-10; sales ... owner_cash, dividend
+def share_value(company, drivers) -> Value
+def exit_price(company, drivers) -> float
+def shareholder_return(company, drivers, price) -> float
+def value_by_growth(company, drivers) -> pd.Series   # index: steady growth, years 1-10
+def implied_growth(company, drivers, price) -> list[float]   # none, one or several answers
+def scenarios(base) -> dict[str, Drivers]            # Bear, Base, Bull
+def sensitivity(company, drivers, costs, growths) -> pd.DataFrame
+def refinance(debt, rate, profit, tax_rate, amount, new_rate) -> Refinanced
+
+# accounts.py
+class Accounts: name, sector, industry, currency, shares, years   # years: ROWS by fiscal year end
+def fetch_accounts(ticker) -> Accounts               # Yahoo; ValueError without accounts
+def quality(years) -> pd.DataFrame                   # cash, returns and debt measures by year
+def starting_point(accounts) -> tuple[Company, list[str]]    # and notes; ValueError says why not
+def past_growth(years) -> float
+def default_drivers(company, years, price) -> Drivers
+
 # views.py   (`close` is wide dates x tickers including the benchmark; nothing looks ahead or back-fills)
 FINGERPRINT: list[str]                                   # features shown per stock
 class MarketSummary(NamedTuple): rising, median_return, benchmark_return, frothy_share
@@ -439,10 +466,10 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
 
 **watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Screener, Stock, Compare, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
