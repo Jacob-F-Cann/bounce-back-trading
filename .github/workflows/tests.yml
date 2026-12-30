@@ -1,13 +1,8 @@
-name: stock-recommender
+name: tests
 on:
   push:
-    paths: ["stock-recommender/**", ".github/workflows/stock-recommender.yml"]
+    branches: [main, dev]
   pull_request:
-    paths: ["stock-recommender/**", ".github/workflows/stock-recommender.yml"]
-
-defaults:
-  run:
-    working-directory: stock-recommender
 
 jobs:
   test:

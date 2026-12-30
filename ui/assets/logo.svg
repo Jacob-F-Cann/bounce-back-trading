@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 160">
+  <title>bbt: Bounce Back Trading</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1040"/>
+      <stop offset="1" stop-color="#070b1a"/>
+    </linearGradient>
+    <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="36" y1="0" x2="262" y2="0">
+      <stop offset="0" stop-color="#a855f7"/>
+      <stop offset="0.5" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#22e6e6"/>
+    </linearGradient>
+    <linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="280" y2="0">
+      <stop offset="0" stop-color="#ff3d9a"/>
+      <stop offset="1" stop-color="#ffb02e"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="160" rx="30" fill="url(#night)"/>
+  <g fill="none" stroke-linejoin="miter">
+    <g stroke="url(#neon)" stroke-width="16" transform="translate(27 0) skewX(-12)">
+      <path d="M40 56V132H84L98 118V98L84 84H56"/>
+      <path d="M120 56V132H164L178 118V98L164 84H136"/>
+      <path d="M208 58V118L222 132H246M192 84H244"/>
+    </g>
+    <path stroke="url(#hot)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"
+      d="M22 26Q62 24 80 67Q118 -8 160 67Q196 36 270 22M248 12L270 22L256 41"/>
+  </g>
+</svg>

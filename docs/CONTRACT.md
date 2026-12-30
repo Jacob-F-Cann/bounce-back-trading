@@ -3,13 +3,13 @@
 ## File tree
 
 ```
-stock-recommender/
+bounce-back-trading/
   pyproject.toml  uv.lock  README.md  CLAUDE.md  .gitignore
   universe.txt  watchlist.txt  ai_group.txt   one ticker per line, # comments
   ciks.csv                            ticker,cik for SEC filings
   earnings.csv                        ticker,date of results filings, written by update-earnings
   past_scores/                        scores.parquet and about.json, written by save-scores
-  ../.github/workflows/stock-recommender.yml   tests, run from the repository root
+  .github/workflows/tests.yml         lint and tests on GitHub
   docs/CONTRACT.md  docs/PLAN.md  docs/JUMP_TEST.md  docs/JUMP_TEST_2027.md
   docs/LONG_HISTORY_TEST.md  docs/ENSEMBLE_PLAN.md
   docs/NEWS_TEST.md  docs/ROADMAP.md
@@ -31,6 +31,7 @@ stock-recommender/
     config.py
     data.py  price loading and cache
     synthetic.py  fake prices, filing dates and headlines
+    demo.py      simulated prices under real tickers, for the online app
     features.py  features and labels
     screen.py
     model.py  ranks, splits, fit
@@ -175,9 +176,19 @@ def load_prices(tickers: list[str], cfg: Config, cache_dir: str | Path = "data/c
 CONFIG: Config   # no AI era, no sealed test, no design dates, return model trusted
 def make_prices(mode: Literal["noise", "signal", "risk", "jump"], n_tickers: int = 40,
                 n_days: int = 1500, seed: int = 0) -> pd.DataFrame
-def make_extra_prices(prices, seed=0) -> pd.DataFrame   # YARDSTICKS and names with planted links
 def make_earnings(prices: pd.DataFrame, seed: int = 0) -> pd.DataFrame
 def make_headlines(tickers: list[str], asof: pd.Timestamp, seed: int = 0) -> pd.DataFrame
+def bars(rng, dates, ticker, returns, base_volume) -> pd.DataFrame   # these three also serve demo.py
+def ar1(shocks: np.ndarray, phi: float) -> np.ndarray
+def report_days(n_tickers: int, n_days: int, seed: int) -> list[np.ndarray]
+
+# demo.py   (real tickers, simulated prices, no market data)
+CONFIG: Config   # synthetic.CONFIG with the real benchmark ticker
+STOCKS: dict[str, Stock]; STARTING_WATCHLIST: list[str]
+LINKED: dict[str, tuple[dict[str, float], float]]       # {yardstick: planted link}, price
+def make_prices(seed=SEED) -> pd.DataFrame
+def make_earnings(seed=SEED) -> pd.DataFrame
+def make_extra_prices(prices, seed=SEED) -> pd.DataFrame   # other yardsticks and LINKED names
 
 # features.py   (all look-ahead lives in make_labels and make_jump_labels)
 def get_calendar(prices: pd.DataFrame, benchmark: str) -> pd.DatetimeIndex
@@ -502,7 +513,7 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 - Gate: at least `min_test_dates` dates and paired per-date AUC gain over every rival with t >= `jump_min_tstat`. On failure flags use `hand2` and the text says so.
 - Flags: top fifth today. `jump_prob` is NaN if the gate fails.
 
-**Synthetic.** In `make_prices("jump")` each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI and the app's demo use `synthetic.CONFIG`, so every synthetic test date counts.
+**Synthetic.** In `make_prices("jump")` each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI uses `synthetic.CONFIG` and the app `demo.CONFIG`, so every synthetic test date counts.
 
 ## Databases
 
@@ -515,6 +526,8 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 ## Presentation
 
+**ui/assets:** `logo.svg` (bbt, in the sidebar) and `icon.svg` (browser tab).
+
 **ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
@@ -525,4 +538,4 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; demo data by default; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.
