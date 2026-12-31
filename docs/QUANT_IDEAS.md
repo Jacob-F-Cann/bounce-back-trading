@@ -39,4 +39,4 @@ Refitted yearly. The model to beat scores 0.8471 with the same settings.
 | `alphas` alone | 0.8472 | 0.0000 |
 | `own+trend+alphas` | 0.8471 | 0.0000 |
 
-The VIX and trend help a little; the WorldQuant patterns do not. The best is barely above the mark and is the best of nine tries. The gain is all in 2013 to 2017 in most runs, so round 7 first checks how much a random seed alone moves the score.
+The VIX and trend help a little; the WorldQuant patterns do not. The best is barely above the mark and is the best of nine tries. In most runs the gain is larger in the later years than in the earlier ones, so it is not steady. Round 7 first checks how much a random seed alone moves the score.
