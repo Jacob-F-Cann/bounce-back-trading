@@ -54,14 +54,13 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Ready
 
-1. **Finish the quant ideas search** (`feature/quant-ideas`, rules and results in `docs/QUANT_IDEAS.md` there). Round ten is running. Record it, then stop or go on by the rules in that file. *Done when:* the last round is recorded and every test passes.
-2. **Put the search into `dev`.** Keep the input groups that helped, and delete the code of those that did not; their scores stay in `docs/search_results.csv`. Update `docs/MODEL_SEARCH.md` and `docs/CONTRACT.md`. *Done when:* merged, with nothing in the app changed.
-3. **Merge `feature/price-ranges` into `dev`.** It was waiting for v0.6.0, which is out. `README.md` has a small conflict. The Evidence page must still say NOT PROVEN. *Done when:* merged, and the page has been viewed.
-4. **Check that saving works after a live download.** Open the app at a local address, press "Refresh prices", and look at `data/bounce_back.db`. The first save used prices already on the computer. *Done when:* a second run is saved without a warning. Not when unattended.
-5. **Bring the prompt log up to date.** `data/build_log.md` stops at 30 December, and its summary still names v0.5.1 and two database files. Same form as before: each prompt word for word, email addresses replaced. *Done when:* it reaches the latest prompt. Never commit it.
-6. **Bring `docs/ROADMAP.md` up to date.** Rankings are now being saved, and its release column no longer matches what was released. *Done when:* it agrees with this file.
-7. **Moves around earnings** (roadmap phase 3, item 1). For each stock with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction. *Done when:* it is on a page, tested and viewed.
-8. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
+1. **Put the quant ideas search into `dev`** (`feature/quant-ideas`, results in `docs/QUANT_IDEAS.md` there). Keep the input groups that helped, and delete the code of those that did not; their scores stay in `docs/search_results.csv`. Update `docs/MODEL_SEARCH.md` and `docs/CONTRACT.md`. *Done when:* merged, with nothing in the app changed.
+2. **Merge `feature/price-ranges` into `dev`.** It was waiting for v0.6.0, which is out. `README.md` has a small conflict. The Evidence page must still say NOT PROVEN. *Done when:* merged, and the page has been viewed.
+3. **Check that saving works after a live download.** Open the app at a local address, press "Refresh prices", and look at `data/bounce_back.db`. The first save used prices already on the computer. *Done when:* a second run is saved without a warning. Not when unattended.
+4. **Bring the prompt log up to date.** `data/build_log.md` stops at 30 December, and its summary still names v0.5.1 and two database files. Same form as before: each prompt word for word, email addresses replaced. *Done when:* it reaches the latest prompt. Never commit it.
+5. **Bring `docs/ROADMAP.md` up to date.** Rankings are now being saved, and its release column no longer matches what was released. *Done when:* it agrees with this file.
+6. **Moves around earnings** (roadmap phase 3, item 1). For each stock with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction. *Done when:* it is on a page, tested and viewed.
+7. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
 
 ## Needs Jacob
 
@@ -87,3 +86,4 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
 - ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
+- ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.
