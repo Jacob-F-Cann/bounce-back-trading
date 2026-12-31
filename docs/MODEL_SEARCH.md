@@ -85,3 +85,11 @@ The leaders on the app's schedule, refitted every 63 trading days:
 - **The next report date matters most.** The app's model only knows whether a report is due within about a week.
 - **One set of trees is nearly as good as the blend:** 0.8480 against 0.8488, and far simpler to run and explain.
 - The groups, settings and blend members were all chosen on these same dates, so the top scores are somewhat flattering.
+
+## Results with ideas from published strategies, 31 December 2026
+
+69 more tries, 351 in all: rounds six to ten, in `QUANT_IDEAS.md`. `quant_inputs.py` holds the four groups that were kept.
+
+- **The best blend went from 0.8488 to 0.8494** (`r8-blend`, refitted every 63 days). `r10-blend` has 0.8498, a step too small to count under the rules.
+- The VIX, trend and a stock's own part of its moves helped a little. The largest move in the same week of past years helped less than the mark, but with all three random seeds.
+- Two rounds in a row gave no gain, so the search stopped. More inputs from the same prices should add little.

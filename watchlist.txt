@@ -66,6 +66,17 @@ TOU.TO
 CNR.TO
 CP.TO
 PLTR
+GME
+BA
+BRK-B
+DIS
+GE
+HD
+TTWO
+PL
+BCE      # New York listing of BCE.TO
+BLDP     # Nasdaq listing of BLDP.TO
+RCI-B.TO
 
 # Metals: Yahoo has no spot prices, so these are the futures
 GC=F     # gold
@@ -78,8 +89,29 @@ CAD=X    # US dollar in Canadian dollars
 VFV.TO
 SPY
 QQC.TO
+^GSPC    # S&P 500
+^GSPTSE  # S&P/TSX Composite
+^VIX     # expected S&P 500 volatility, not a price
+
+# Funds
+IBIT     # holds bitcoin
+XLK
+XEQT.TO
+XFN.TO
+HHIC.TO
+MART.TO
+XGD.TO
+SVR.TO
+UDN      # rises when the US dollar falls
+
+# Funds that reset daily, made for short holding periods
+SQQQ     # -3x Nasdaq 100
+SCO      # -2x crude oil
+VXX      # VIX futures
 
 # Crypto
 XRP-USD
 ETH-USD
 BTC-USD
+XPTX-USD       # PlatinumBAR, a crypto token and not the metal
+ANTHROPIC-USD  # a token that tracks Anthropic; ANT is the share

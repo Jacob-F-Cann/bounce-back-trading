@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stockrec import database, jump, modelling_db, screening_db, views
+from stockrec import database, jump, modelling_tables, screening_tables, views
 from stockrec.config import JUMP_FEATURES
 from stockrec.explain import explain
 from stockrec.features import get_calendar, make_jump_labels
@@ -49,14 +49,14 @@ def run(full):
 
 @pytest.fixture(scope="module")
 def modelled(run, tmp_path_factory):
-    path = tmp_path_factory.mktemp("db") / "modelling.db"
+    path = tmp_path_factory.mktemp("db") / "saved.db"
     prices, filed, analysis = run
-    return path, modelling_db.save_run(path, analysis, prices, filed, CFG)
+    return path, modelling_tables.save_run(path, analysis, prices, filed, CFG)
 
 
 def save_screen(path, prices, analysis, watch=WATCH):
     table = recommend(analysis, prices, watch, CFG)
-    return screening_db.save_screen(path, analysis, table, prices, watch, ["SYN_003"], 0.2, CFG)
+    return screening_tables.save_screen(path, analysis, table, prices, watch, ["SYN_003"], 0.2, CFG)
 
 
 # database.py
@@ -98,11 +98,11 @@ def test_another_table_layout_is_refused_and_untouched(tmp_path):
     assert count(path, "t") == 1
 
 
-# screening_db.py
+# screening_tables.py
 
 
 def test_screen_is_saved_once_per_watchlist(tmp_path, run):
-    path = tmp_path / "screening.db"
+    path = tmp_path / "saved.db"
     prices, _, analysis = run
     first = save_screen(path, prices, analysis)
     assert save_screen(path, prices, analysis) == first
@@ -112,7 +112,7 @@ def test_screen_is_saved_once_per_watchlist(tmp_path, run):
 
 
 def test_saved_screen_matches_the_ranking(tmp_path, run):
-    path = tmp_path / "screening.db"
+    path = tmp_path / "saved.db"
     prices, _, analysis = run
     save_screen(path, prices, analysis)
     table = recommend(analysis, prices, WATCH, CFG)
@@ -129,7 +129,7 @@ def test_saved_screen_matches_the_ranking(tmp_path, run):
 
 
 def test_performance_starts_at_the_close_after_the_ranking(tmp_path, run, full):
-    path = tmp_path / "screening.db"
+    path = tmp_path / "saved.db"
     prices, filed, analysis = run
     save_screen(path, prices, analysis)
     assert count(path, "performance_since") == 0  # no later prices yet
@@ -144,16 +144,16 @@ def test_performance_starts_at_the_close_after_the_ranking(tmp_path, run, full):
 
 
 def test_choices_are_saved_with_their_run(tmp_path, run):
-    path = tmp_path / "screening.db"
+    path = tmp_path / "saved.db"
     prices, _, analysis = run
     run_id = save_screen(path, prices, analysis)
     names = ["SYN_002", "SYN_001"]
     close = views.close_table(prices, BENCHMARK)[[*names, BENCHMARK]].tail(100)
     falls = views.drawdown(close)
     corr = views.cluster_corr(views.close_table(prices, BENCHMARK), names, BENCHMARK)
-    screening_db.save_filter(path, run_id, {"calm": True}, names)
-    screening_db.save_comparison(path, run_id, close, falls, corr)
-    screening_db.save_selection(path, run_id, names, "stock page")
+    screening_tables.save_filter(path, run_id, {"calm": True}, names)
+    screening_tables.save_comparison(path, run_id, close, falls, corr)
+    screening_tables.save_selection(path, run_id, names, "stock page")
 
     assert count(path, "filter_matches") == count(path, "selections") == 2
     stocks = query(path, "SELECT * FROM compared_stocks").set_index("ticker")
@@ -166,10 +166,10 @@ def test_choices_are_saved_with_their_run(tmp_path, run):
 
 def test_a_choice_needs_a_saved_run(tmp_path):
     with pytest.raises(sqlite3.IntegrityError):
-        screening_db.save_selection(tmp_path / "screening.db", 99, ["SYN_001"], "stock page")
+        screening_tables.save_selection(tmp_path / "saved.db", 99, ["SYN_001"], "stock page")
 
 
-# modelling_db.py
+# modelling_tables.py
 
 
 def test_every_test_result_is_saved(modelled, run):
@@ -231,21 +231,40 @@ def test_shap_values_add_up_to_todays_scores(modelled, run):
 def test_an_identical_run_is_saved_once(modelled, run):
     path, mark = modelled
     prices, filed, analysis = run
-    assert modelling_db.save_run(path, analysis, prices, filed, CFG) == mark
+    assert modelling_tables.save_run(path, analysis, prices, filed, CFG) == mark
     assert count(path, "model_runs") == 1
 
 
-def test_a_new_run_keeps_old_results_but_only_its_own_details(tmp_path, run):
-    path = tmp_path / "modelling.db"
+def test_one_file_links_a_ranking_to_its_models(tmp_path, run):
+    path = tmp_path / "saved.db"
     prices, filed, analysis = run
-    first = modelling_db.save_run(path, analysis, prices, filed, CFG)
+    model_run_id = modelling_tables.save_run(path, analysis, prices, filed, CFG)
+    table = recommend(analysis, prices, WATCH, CFG)
+    rest = (path, analysis, table, prices, WATCH, [], 0.2, CFG)
+    with pytest.raises(sqlite3.IntegrityError):  # there is no such model run
+        screening_tables.save_screen(*rest, model_run_id=model_run_id + 1)
+    screening_tables.save_screen(*rest, model_run_id=model_run_id)
+    joined = query(
+        path,
+        "SELECT ticker, t.probability FROM latest_ranking "
+        "JOIN screen_runs USING (run_id) JOIN today_scores t USING (model_run_id, ticker) "
+        "WHERE t.model = 'jump'",
+    )
+    assert sorted(joined["ticker"]) == sorted(analysis.features.index)
+    assert joined["probability"].between(0, 1).all()
+
+
+def test_a_new_run_keeps_old_results_but_only_its_own_details(tmp_path, run):
+    path = tmp_path / "saved.db"
+    prices, filed, analysis = run
+    first = modelling_tables.save_run(path, analysis, prices, filed, CFG)
     rows = count(path, "model_inputs")
     without = analyse(prices, CFG, "synthetic")  # no filing dates, so no jump model
-    modelling_db.save_run(path, without, prices, None, CFG)
+    modelling_tables.save_run(path, without, prices, None, CFG)
     assert query(path, "SELECT has_details FROM model_runs")["has_details"].tolist() == [0, 1]
     assert count(path, "model_tests") == 6 + 4
     assert "jump" not in set(query(path, "SELECT DISTINCT model FROM predictions")["model"])
     # Returning to the first data brings its details back without a third run.
-    assert modelling_db.save_run(path, analysis, prices, filed, CFG) == first
+    assert modelling_tables.save_run(path, analysis, prices, filed, CFG) == first
     assert query(path, "SELECT has_details FROM model_runs")["has_details"].tolist() == [1, 0]
     assert count(path, "model_inputs") == rows

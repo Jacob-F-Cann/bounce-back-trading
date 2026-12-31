@@ -14,7 +14,7 @@ TOML = tomllib.loads((Path(__file__).parents[1] / ".streamlit/config.toml").read
 def test_config_starts_with_the_default_look():
     mode = SCHEMES[appearance.STARTING_SCHEME]["dark" if appearance.STARTS_DARK else "light"]
     assert mode == "blue_dark"
-    for option, value in appearance.theme_options(mode).items():
+    for option, value in appearance.theme_options(mode, appearance.STARTING_SIZE).items():
         section = TOML
         for key in option.split("."):
             section = section[key]
@@ -26,7 +26,7 @@ def test_schemes_cover_every_palette():
     assert sorted(mode for _, mode in looks) == sorted(TOKENS)
     for base, mode in looks:
         assert TOKENS[mode]["base"] == base and TOKENS[mode].keys() == TOKENS["light"].keys()
-        assert set(appearance.theme_options(mode)) <= set(config.get_config_options())
+        assert set(appearance.theme_options(mode, "Large")) <= set(config.get_config_options())
 
 
 def contrast(first, second):

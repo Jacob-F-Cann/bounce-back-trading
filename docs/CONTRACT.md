@@ -17,6 +17,7 @@ bounce-back-trading/
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
+  docs/QUANT_IDEAS.md                 its rounds six to ten: ideas from published strategies
   docs/STRATEGY_PLAN.md               plan and test rules for three swing strategies, not built
   docs/search_results.csv             every try of the search, written by its commands
   docs/night_results.csv              every result, written by the experiment command
@@ -50,6 +51,7 @@ bounce-back-trading/
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
+    quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
     teaching.py    one made-up problem with a known answer, learned by every approach
@@ -69,11 +71,12 @@ bounce-back-trading/
     accounts.py  accounts from Yahoo, quality measures, the start of a valuation
     sec_accounts.py  accounts from SEC filings, added to Yahoo's and compared with them
     valuation.py  ten-year forecast, value of a share, growth the price implies
-    database.py  SQLite helpers shared by the two databases
-    screening_db.py  ranked stocks and the viewer's choices
-    modelling_db.py  model data, tests and scores
+    database.py  SQLite helpers for the app's database
+    schema.py    every table of the app's database
+    screening_tables.py  saves ranked stocks and the viewer's choices
+    modelling_tables.py  saves model data, tests and scores
     cli.py
-  tests/                              one test file per module; the databases share one
+  tests/                              one test file per module; the database modules share one
 ```
 Generated and git-ignored: `data/`, `artifacts/`.
 
@@ -82,7 +85,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `saved_analysis.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `saved_analysis.py`, `database.py`, `screening_tables.py`, `modelling_tables.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -455,19 +458,19 @@ def in_canadian_dollars(close, rate) -> pd.DataFrame                # drops name
 def last_in_us_dollars(prices, rate) -> float                       # ValueError if it cannot be converted
 
 # database.py
-def connect(path, schema, version)      # context manager: one transaction; ValueError on another table layout
+def connect(path, tables=schema.SCHEMA, version=schema.VERSION)   # context manager: one transaction; ValueError on another table layout
 def insert(conn, table, rows, replace=False) -> None
 def insert_one(conn, table, row: dict) -> int                      # the new row's id
 def frame_hash(frame) -> str        # also: now, settings_text, code_version, fingerprint
 
-# screening_db.py   (tables: see SCHEMA)
-def save_screen(path, analysis, ranking, prices, watchlist, ai_group, frothy_above, cfg, model_run=None) -> int   # run id
+# screening_tables.py   (tables: see schema.py)
+def save_screen(path, analysis, ranking, prices, watchlist, ai_group, frothy_above, cfg, model_run_id=None) -> int   # run id
 def save_filter(path, run_id, settings: dict, tickers) -> None
 def save_comparison(path, run_id, close, falls, corr) -> None
 def save_selection(path, run_id, tickers, how) -> None
 
-# modelling_db.py   (tables: see SCHEMA)
-def save_run(path, analysis, prices, earnings, cfg) -> str         # the run's fingerprint
+# modelling_tables.py   (tables: see schema.py)
+def save_run(path, analysis, prices, earnings, cfg) -> int         # model_run_id
 
 # cli.py
 def main(argv: list[str] | None = None) -> int
@@ -504,10 +507,10 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Model search
 
-Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py`, as in `all+timing+peers`; `target` is `jump` or `level`.
+Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level`.
 
 ```python
-def prepare(prices, earnings, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
+def prepare(prices, earnings, vix, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
 def walk_forward(candidate, data, retrain, cfg) -> pd.Series
 def summarise(scores, data, cfg) -> dict  # auc, auc_early, auc_late, top_fifth
 def run(candidates, data, retrain, cfg, jobs=1, results=RESULTS, folder=SCORES) -> Iterator[dict]
@@ -516,6 +519,7 @@ def read_results(path=RESULTS) -> pd.DataFrame  # best first
 ```
 
 - A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
+- `vix` is the VIX's daily close. The search commands read it from the price cache, as `^VIX`.
 - Each model's scores are kept in `data/search/`, which is not committed.
 
 ## Night experiments
@@ -586,13 +590,13 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **Synthetic.** In `make_prices("jump")` each stock has its own volatility and earnings-move size. `make_earnings(prices, seed)` gives the matching dates for the full panel. The CLI uses `synthetic.CONFIG` and the app `demo.CONFIG`, so every synthetic test date counts.
 
-## Databases
+## Database
 
-- `data/screening.db` and `data/modelling.db`. `screen_runs.model_run` is `model_runs.fingerprint`.
+- One file, `data/bounce_back.db`, with every table in `schema.py`. `screening_tables.py` and `modelling_tables.py` write to it. `screen_runs.model_run_id` refers to `model_runs`; `run_id` always means a screening run.
 - The app saves real prices only, and only when opened at a local address. `View.run_id` is None when nothing is saved.
 - An identical run is saved once. A failed save shows a warning and never stops a page.
-- `modelling_db.DETAIL_TABLES` hold only the run with `has_details = 1`. Other tables keep every run.
-- Changing a table means raising that module's `VERSION`. An older file is refused, never altered.
+- `modelling_tables.DETAIL_TABLES` hold only the run with `has_details = 1`. Other tables keep every run.
+- Changing a table means raising `schema.VERSION`. An older file is refused, never altered.
 - Dates are `YYYY-MM-DD`, times are UTC, true and false are 1 and 0, missing is NULL.
 
 ## Presentation
@@ -601,12 +605,16 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
-**ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
+**ui/appearance.py:** `picker() -> Look(mode, text_size, explain)` draws the sidebar controls, where `mode` is a key of `TOKENS` and `text_size` one of `TEXT_SIZES`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(look) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
 **ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid, learned_map, learned_maps, learned_curve, search_tries, input_gains`. Empty input gives a figure with one sentence, never an exception.
 
 **watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately, with the yardsticks of `exposure.py` (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
+
+**ui/styles.py:** `page_css(mode)`; `menu_icons_css(icons)` draws one Material Symbols icon beneath each tab of the page menu, in the order of `PAGES` in `app.py`. The labels hold no icon, so addresses such as `?page=Stock` stay short.
+
+**app_pages/sidebar.py:** source, refresh, find a stock, watchlist with whole-list switching and saving, the tests' answers (`guide.answers`) and facts about the data.
 
 **App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.

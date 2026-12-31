@@ -22,7 +22,8 @@ HINDSIGHT_NOTE = (
 
 
 def render(view: View) -> None:
-    guide.start_here(view)
+    if view.explain:
+        guide.start_here(view)
     window = pick("Return window", list(WINDOW_DAYS), "1M", "window")
     returns = views.window_returns(view.data.close, WINDOW_DAYS[window])
     _headline_figures(view, returns, window)

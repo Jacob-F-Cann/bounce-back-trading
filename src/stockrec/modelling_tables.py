@@ -1,4 +1,4 @@
-"""The modelling database: what the models learned from, how they tested and what they say.
+"""Saves what the models learned from, how they tested and what they say.
 
 Every run keeps its test results, daily scores and SHAP values. The large tables
 (DETAIL_TABLES) describe only the newest run, because they barely change from day to day.
@@ -18,83 +18,10 @@ from stockrec.features import compute_features, get_calendar, make_jump_labels, 
 from stockrec.jump import jump_features
 from stockrec.model import final_train_dates
 
-VERSION = 1
 # recommend.Analysis key -> (name in the database, outcome column).
 MODELS = {"report": ("return", "beat"), "risk": ("risk", "high_vol"), "jump": ("jump", "jump")}
 DETAIL_TABLES = ["model_inputs", "training_dates", "predictions", "results_by_date"]
 LIBRARIES = ["pandas", "numpy", "scikit-learn", "shap"]
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS model_runs (
-    run_id INTEGER PRIMARY KEY,
-    saved_at TEXT NOT NULL,           -- UTC
-    asof TEXT NOT NULL,               -- last price date
-    first_price_date TEXT NOT NULL,
-    n_stocks INTEGER NOT NULL, n_prices INTEGER NOT NULL, n_filings INTEGER NOT NULL,
-    settings TEXT NOT NULL,           -- JSON of config.Config
-    libraries TEXT NOT NULL,          -- JSON of package versions
-    code_version TEXT NOT NULL,       -- hash of the stockrec source
-    has_details INTEGER NOT NULL,     -- 1 for the run the large tables describe
-    fingerprint TEXT NOT NULL UNIQUE
-);
-CREATE TABLE IF NOT EXISTS model_tests (
-    run_id INTEGER NOT NULL REFERENCES model_runs,
-    model TEXT NOT NULL,              -- 'jump' (5% day), 'risk' (volatility) or 'return'
-    era TEXT NOT NULL,                -- 'history' decides; 'ai' is only a caution
-    n_dates INTEGER NOT NULL, first_date TEXT, last_date TEXT,
-    n_rows INTEGER NOT NULL,
-    base_rate REAL,                   -- how often it happens to any stock
-    met_every_check INTEGER NOT NULL,
-    used_in_app INTEGER NOT NULL,
-    PRIMARY KEY (run_id, model, era)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS test_checks (
-    run_id INTEGER NOT NULL, model TEXT NOT NULL, era TEXT NOT NULL,
-    check_name TEXT NOT NULL, passed INTEGER NOT NULL,
-    PRIMARY KEY (run_id, model, era, check_name),
-    FOREIGN KEY (run_id, model, era) REFERENCES model_tests
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS test_metrics (      -- the model and the simple rules it must beat
-    run_id INTEGER NOT NULL, model TEXT NOT NULL, era TEXT NOT NULL,
-    scorer TEXT NOT NULL, metric TEXT NOT NULL, value REAL,
-    PRIMARY KEY (run_id, model, era, scorer, metric),
-    FOREIGN KEY (run_id, model, era) REFERENCES model_tests
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS today_scores (      -- includes models the app does not use
-    run_id INTEGER NOT NULL REFERENCES model_runs,
-    model TEXT NOT NULL, ticker TEXT NOT NULL, probability REAL NOT NULL,
-    PRIMARY KEY (run_id, model, ticker)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS shap_values (
-    run_id INTEGER NOT NULL REFERENCES model_runs,
-    model TEXT NOT NULL, ticker TEXT NOT NULL, input TEXT NOT NULL,
-    input_rank REAL,                  -- what the model saw: rank that day, -0.5 to 0.5
-    effect REAL,                      -- log-odds
-    PRIMARY KEY (run_id, model, ticker, input)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS model_inputs (      -- each training and test date; raw values
-    date TEXT NOT NULL, ticker TEXT NOT NULL,
-    ret_5 REAL, ret_21 REAL, ret_63 REAL, mom_12_1 REAL, vol_21 REAL, vol_63 REAL,
-    dist_sma_200 REAL, drawdown_252 REAL, rsi_14 REAL, volume_trend REAL, beta_126 REAL,
-    dollar_vol_21 REAL, vol_252 REAL, range_21 REAL,
-    max5 REAL, esize REAL, due5 REAL, due5size REAL, since REAL,
-    excess_ret REAL, beat REAL, high_vol REAL, dropped REAL, jump REAL,   -- outcomes
-    PRIMARY KEY (date, ticker)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS training_dates (    -- the dates that train today's models
-    model TEXT NOT NULL, date TEXT NOT NULL,
-    PRIMARY KEY (model, date)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS predictions (       -- made without having seen the outcome
-    model TEXT NOT NULL, era TEXT NOT NULL, date TEXT NOT NULL, ticker TEXT NOT NULL,
-    probability REAL NOT NULL, happened INTEGER NOT NULL,
-    PRIMARY KEY (model, date, ticker)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS results_by_date (
-    model TEXT NOT NULL, era TEXT NOT NULL, date TEXT NOT NULL,
-    measure TEXT NOT NULL, value REAL,
-    PRIMARY KEY (model, date, measure)
-) WITHOUT ROWID;
-"""
 
 
 def save_run(
@@ -103,24 +30,24 @@ def save_run(
     prices: pd.DataFrame,
     earnings: pd.DataFrame | None,
     cfg: Config,
-) -> str:
-    """Save a recommend.Analysis with its data and return the run's fingerprint.
+) -> int:
+    """Save a recommend.Analysis with its data and return the run's id.
 
-    The same data, settings and code give the same fingerprint, and are saved once.
+    The same data, settings and code are saved once.
     """
     filed = pd.DataFrame(columns=["ticker", "date"]) if earnings is None else earnings
     settings, code = database.settings_text(cfg), database.code_version()
     mark = database.fingerprint(
         database.frame_hash(prices), database.frame_hash(filed), settings, code
     )
-    with database.connect(path, SCHEMA, VERSION) as conn:
+    with database.connect(path) as conn:
         found = conn.execute(
-            "SELECT run_id, has_details FROM model_runs WHERE fingerprint = ?", (mark,)
+            "SELECT model_run_id, has_details FROM model_runs WHERE fingerprint = ?", (mark,)
         ).fetchone()
         if found and found[1]:
-            return mark
+            return found[0]
         if found:
-            run_id = found[0]
+            model_run_id = found[0]
         else:
             dates = prices.index.get_level_values("date")
             run = {
@@ -136,12 +63,12 @@ def save_run(
                 "has_details": 0,
                 "fingerprint": mark,
             }
-            run_id = database.insert_one(conn, "model_runs", run)
-            _save_results(conn, run_id, analysis)
-            _save_today(conn, run_id, analysis)
+            model_run_id = database.insert_one(conn, "model_runs", run)
+            _save_results(conn, model_run_id, analysis)
+            _save_today(conn, model_run_id, analysis)
         _replace_details(conn, analysis, prices, filed, cfg)
-        conn.execute("UPDATE model_runs SET has_details = (run_id = ?)", (run_id,))
-    return mark
+        conn.execute("UPDATE model_runs SET has_details = (model_run_id = ?)", (model_run_id,))
+    return model_run_id
 
 
 def _reports(analysis) -> list[tuple[str, str, str, object]]:
@@ -162,11 +89,11 @@ def _models_in_use(analysis) -> set[str]:
     return {name for name, used in use.items() if used}
 
 
-def _save_results(conn, run_id: int, analysis) -> None:
+def _save_results(conn, model_run_id: int, analysis) -> None:
     """The verdict, checks and metrics of every test."""
     in_use = _models_in_use(analysis)
     for name, outcome, era, report in _reports(analysis):
-        key = {"run_id": run_id, "model": name, "era": era}
+        key = {"model_run_id": model_run_id, "model": name, "era": era}
         dates = report.by_date.index
         test = {
             "n_dates": report.n_test_dates,
@@ -187,7 +114,7 @@ def _save_results(conn, run_id: int, analysis) -> None:
         database.insert(conn, "test_metrics", metrics.assign(**key))
 
 
-def _save_today(conn, run_id: int, analysis) -> None:
+def _save_today(conn, model_run_id: int, analysis) -> None:
     """Each model's score for every stock today, and the SHAP values that add up to it."""
     for key, item in analysis.explainable.items():
         explanation = explain(item)
@@ -196,10 +123,10 @@ def _save_today(conn, run_id: int, analysis) -> None:
         log_odds = explanation.baseline + effects.sum(axis=1)
         scores = (1 / (1 + np.exp(-log_odds))).rename("probability")
         scores = scores.rename_axis("ticker").reset_index()
-        database.insert(conn, "today_scores", scores.assign(run_id=run_id, model=name))
+        database.insert(conn, "today_scores", scores.assign(model_run_id=model_run_id, model=name))
         long = pd.DataFrame({"input_rank": ranks.stack(), "effect": effects.stack()})
         long = long.rename_axis(["ticker", "input"]).reset_index()
-        database.insert(conn, "shap_values", long.assign(run_id=run_id, model=name))
+        database.insert(conn, "shap_values", long.assign(model_run_id=model_run_id, model=name))
 
 
 def _replace_details(conn, analysis, prices, filed, cfg: Config) -> None:

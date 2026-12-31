@@ -26,9 +26,10 @@ INTROS = {
 }
 
 
-def intro(page: str) -> None:
+def intro(page: str, explain: bool) -> None:
     st.header(page)
-    st.caption(INTROS[page])
+    if explain:
+        st.caption(INTROS[page])
 
 
 class Answer(NamedTuple):
@@ -39,9 +40,17 @@ class Answer(NamedTuple):
     detail: str
 
 
+def answers(analysis) -> dict[str, Answer]:
+    """The three questions the app asks, with what the tests say about each."""
+    return {
+        "A 5% day, about a week ahead?": _jump_answer(analysis.jump),
+        "A volatile month ahead?": _risk_answer(analysis.risk),
+        "Ahead of the market next month?": _return_answer(analysis),
+    }
+
+
 def start_here(view: View) -> None:
     """The three questions the app asks and today's short answer to each."""
-    analysis = view.data.analysis
     simulated = (
         " In this online version the prices are simulated, so the answers show how it works, not "
         "what the real companies will do."
@@ -55,9 +64,8 @@ def start_here(view: View) -> None:
             f"fails on dates it has never seen. It never places trades.{simulated}"
         )
         with st.container(key="questions"):
-            _question("A 5% day, about a week ahead?", _jump_answer(analysis.jump))
-            _question("A volatile month ahead?", _risk_answer(analysis.risk))
-            _question("Ahead of the market next month?", _return_answer(analysis))
+            for question, answer in answers(view.data.analysis).items():
+                _question(question, answer)
         st.caption(
             '**A good way in:** open the Stock page, pick a name and read "What the models say". '
             "None of this tells you what to buy."
