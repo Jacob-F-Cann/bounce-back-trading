@@ -115,27 +115,13 @@ def _follow(path: _Path, exits: Exits, signal: int, stop: float) -> list[Sale]:
     return []
 
 
-def _group_returns(bars: Bars) -> dict[str, np.ndarray]:
-    """The average stock's return each day: overnight, from open to close, and both."""
-    before = bars.close.shift(1)
-    parts = {
-        "overnight": bars.open / before - 1,
-        "session": bars.close / bars.open - 1,
-        "day": bars.close / before - 1,
-    }
-    return {name: table.mean(axis=1).to_numpy() for name, table in parts.items()}
+def _group_result(opens: np.ndarray, closes: np.ndarray, start: int, sale: Sale) -> float:
+    """What the average stock returned if bought at the open of `start` and held until the sale.
 
-
-def _group_result(group: dict[str, np.ndarray], start: int, end: int, reason: str) -> float:
-    """What the average stock returned from the open of `start` to the sale on `end`.
-
-    A stop or target is hit at an unknown time, so the average stock is given that whole day.
+    A stop or target is hit at an unknown time, so the average stock is then held to the close.
     """
-    if start == end:
-        return float(group["session"][start])
-    last = group["day" if reason in WITHIN_DAY else "overnight"][end]
-    days = np.prod(1 + group["day"][start + 1 : end])
-    return float((1 + group["session"][start]) * days * (1 + last) - 1)
+    ends = closes if sale.reason in WITHIN_DAY else opens
+    return float(np.nanmean(ends[sale.day] / opens[start] - 1))
 
 
 def _stop_price(setup, paid: float) -> float:
@@ -152,7 +138,7 @@ def simulate(setups: pd.DataFrame, bars: Bars, exits: Exits) -> pd.DataFrame:
     last day are left out. `sold` and `reason` are those of the last sale.
     """
     calendar = bars.close.index
-    group = _group_returns(bars)
+    opens, closes = bars.open.to_numpy(), bars.close.to_numpy()
     rows = []
     for ticker, own in setups.sort_values("signal").groupby("ticker"):
         path = _path(bars, exits, ticker)
@@ -172,9 +158,7 @@ def simulate(setups: pd.DataFrame, bars: Bars, exits: Exits) -> pd.DataFrame:
             last = sales[-1]
             free_from = last.day + 1
             gross = sum(sale.share * (sale.price / paid - 1) for sale in sales)
-            others = sum(
-                sale.share * _group_result(group, start, sale.day, sale.reason) for sale in sales
-            )
+            others = sum(sale.share * _group_result(opens, closes, start, sale) for sale in sales)
             dates = (setup.signal, calendar[start], calendar[last.day])
             rows.append((ticker, *dates, last.day - start + 1, last.reason, gross, others))
     trades = pd.DataFrame(rows, columns=COLUMNS)

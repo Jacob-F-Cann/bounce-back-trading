@@ -82,11 +82,11 @@ def test_a_missing_day_is_skipped():
     assert trade["sold"] == DAYS[5]
 
 
-def test_the_average_stock_is_measured_over_the_same_days():
-    other = [100, 100, 100, 110, 121, 121, 121, 121]  # all of it overnight
+def test_the_average_stock_is_bought_and_held_over_the_same_days():
+    other = [100, 100, 100, 110, 121, 121, 121, 121]
     held = run(make(other=other), longest=3).iloc[0]
-    # Bought on day 1 and sold at the open of day 4: B gained 10% twice and A nothing.
-    assert held["group"] == pytest.approx(1.05**2 - 1)
+    # Bought on day 1 and sold at the open of day 4: B gained 21% and A nothing.
+    assert held["group"] == pytest.approx(0.21 / 2)
 
 
 def test_costs_are_paid_both_ways():
@@ -154,4 +154,4 @@ def test_the_average_stock_is_weighted_like_the_parts():
     other = [100, 100, 100, 110, 121, 121, 121, 121]
     bars = make(high=[100, 100, 112, *FLAT[3:]], other=other)
     held = run(bars, longest=3, **PART).iloc[0]  # part on day 2, the rest at the open of day 4
-    assert held["group"] == pytest.approx(0.75 * (1.05**2 - 1))
+    assert held["group"] == pytest.approx(0.75 * 0.21 / 2)

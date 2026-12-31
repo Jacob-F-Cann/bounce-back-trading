@@ -54,7 +54,8 @@ bounce-back-trading/
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
     teaching.py    one made-up problem with a known answer, learned by every approach
-    drift.py       setups of the strategy that follows earnings reports
+    setups.py      what the three swing strategies share when they look for setups
+    drift.py  breakout.py  dip.py   the setups and exits of each strategy
     trades.py      simulates past trades from setups; it places no orders
     trade_report.py  how a strategy's trades did, as tables and text
     networks.py    SizeNetwork, the search's neural network (PyTorch)
@@ -489,7 +490,7 @@ stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
-stockrec drift [--cache DIR] [--universe F]  # plain rules for drift after earnings
+stockrec strategy drift|breakout|dip [--cache DIR] [--universe F]  # how the plain rules did
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -524,19 +525,25 @@ Rules: `docs/STRATEGY_PLAN.md`. Trades are simulated on past prices only.
 ```python
 # trades.py
 def make_bars(prices, benchmark) -> Bars  # open, high, low, close, volume: dates x tickers
-def simulate(setups, bars, average, longest) -> pd.DataFrame  # ticker, signal, bought, sold, days, reason, gross, group
+Exits(longest, average=None, target=None, part=0.0, part_gain=0.0)
+def simulate(setups, bars, exits) -> pd.DataFrame  # ticker, signal, bought, sold, days, reason, gross, group
 def add_results(trades, cost_bps) -> pd.DataFrame  # adds net, and result = net - group
-# drift.py
-STRICT, BROAD  # JumpRule(rise, volume, gap)
-def find_setups(earnings, bars, rule, cfg) -> pd.DataFrame  # ticker, jump, signal, stop
-def drift_trades(prices, earnings, rule, cfg) -> pd.DataFrame  # nothing after LAST_DAY, 2017-12-31
+# setups.py
+FIRST_DAY, LAST_DAY  # 2006-01-01, 2017-12-31: nothing later is used
+def known_bars(prices, cfg) -> Bars
+def traded_enough(bars, cfg) -> pd.DataFrame
+def busy(bars, times) -> pd.DataFrame
+def list_setups(found, **columns) -> pd.DataFrame
+# drift.py, breakout.py, dip.py: each has STRICT and BROAD rules, and
+def find_setups([earnings,] bars, rule, cfg) -> pd.DataFrame  # only drift takes earnings
+def find_trades(prices, earnings, rule, cfg) -> pd.DataFrame
 # trade_report.py
 def strategy_tables(trades, first_day, cost_bps) -> dict  # periods, years, reasons, failures
 def format_tables(tables) -> str
 ```
 
-- `setups` needs `ticker, signal, stop`. A signal is known at its close; the trade is bought at the next open.
-- `group` is the average stock's return over the same days.
+- `setups` needs `ticker, signal`, and `stop` (a price) or `loss` (a share of the price paid). A signal is known at its close; the trade is bought at the next open.
+- `group` is the average stock's return, bought and held over the same days.
 
 ## Night experiments
 
