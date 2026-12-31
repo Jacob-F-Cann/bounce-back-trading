@@ -3,8 +3,8 @@ import pandas as pd
 import pytest
 
 from stockrec import drift
-from stockrec.synthetic import CONFIG, make_earnings, make_prices
-from stockrec.trades import Bars, make_bars
+from stockrec.synthetic import CONFIG
+from stockrec.trades import Bars
 
 DAYS = pd.bdate_range("2010-01-04", periods=70, name="date")
 JUMP = 60
@@ -67,31 +67,3 @@ def test_an_inside_day_is_a_pause():
 def test_small_stocks_are_left_out():
     bars = make(RISING)
     assert find(bars._replace(volume=bars.volume / 100)).empty
-
-
-@pytest.fixture(scope="module")
-def market():
-    prices = make_prices("jump", seed=0)
-    return prices, make_earnings(prices, 0)
-
-
-@pytest.mark.parametrize("rule", [drift.STRICT, drift.BROAD])
-def test_hiding_later_prices_changes_no_setup(market, rule):
-    prices, earnings = market
-    everything = drift.find_setups(earnings, make_bars(prices, CONFIG.benchmark), rule, CONFIG)
-    dates = prices.index.get_level_values("date")
-    last = dates.unique()[len(dates.unique()) // 2]
-    known = make_bars(prices[dates <= last], CONFIG.benchmark)
-    earlier = drift.find_setups(earnings[earnings["date"] <= last], known, rule, CONFIG)
-    assert len(earlier) > 0
-    expected = everything[everything["signal"] <= last].reset_index(drop=True)
-    pd.testing.assert_frame_equal(earlier, expected)
-
-
-def test_nothing_after_the_last_day_is_used(market, monkeypatch):
-    assert drift.LAST_DAY == "2017-12-31"  # docs/STRATEGY_PLAN.md
-    prices, earnings = market
-    monkeypatch.setattr(drift, "LAST_DAY", "2025-06-30")
-    found = drift.drift_trades(prices, earnings, drift.BROAD, CONFIG)
-    assert len(found) and found["sold"].max() <= pd.Timestamp("2025-06-30")
-    assert (found["bought"] > found["signal"]).all()

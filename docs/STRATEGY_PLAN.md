@@ -98,6 +98,14 @@ This is enough for simple models, not for networks that read chart shapes. If tr
 - Cost: 0.10% each way, as in the rest of the project. Results are also shown at 0.25%.
 - One open trade per stock and strategy. The model does not change which trades exist, only which are kept.
 
+**Points settled later on 30 December 2026,** after the drift run and before any result of breakouts or dips:
+
+- A breakout's EMA rule starts only once the third has been sold. Until then only the stop and the longest hold can end the trade. Both parts count in one result, by their share.
+- If the day opens at or above a target, it sells at that open, even if the stop is touched later that day. That order is known.
+- A dip in the broad set can already be more than 4% below its support. Its stop would be above the price, so it is not bought.
+- RSI is Wilder's, the version most charts show. The project's `rsi_14` uses a simple average instead.
+- A stock can be bought again as soon as its last trade has ended and a setup is there.
+
 **Result of a trade:** its return after costs, minus the average return of all the stocks over the same days. The comparison is not with SPY: our list holds only companies that survived, so it beats SPY without any skill.
 
 ## Step one: do the plain rules work?

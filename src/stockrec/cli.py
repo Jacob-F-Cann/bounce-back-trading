@@ -9,8 +9,10 @@ from typing import NamedTuple
 import pandas as pd
 
 from stockrec import (
+    breakout,
     candidate_test,
     data,
+    dip,
     drift,
     earnings,
     evaluate,
@@ -25,10 +27,13 @@ from stockrec import (
     recommend,
     risk,
     screen,
+    setups,
     synthetic,
     trade_report,
 )
 from stockrec.config import Config
+
+STRATEGIES = {"drift": drift, "breakout": breakout, "dip": dip}  # docs/STRATEGY_PLAN.md
 
 
 class Inputs(NamedTuple):
@@ -313,14 +318,15 @@ def _search_blend(args) -> None:
     print(pd.Series(row).to_string())
 
 
-def _drift(args) -> None:
-    """Report how the plain rules for drift after earnings did on dates up to 2017."""
+def _strategy(args) -> None:
+    """Report how a strategy's plain rules did on dates up to 2017."""
+    strategy = STRATEGIES[args.name]
     cfg = Config()
     prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
     filed = earnings.read_earnings()
-    for name, rule in {"Strict rules": drift.STRICT, "Broad set": drift.BROAD}.items():
-        trades = drift.drift_trades(prices, filed, rule, cfg)
-        tables = trade_report.strategy_tables(trades, drift.FIRST_DAY, cfg.cost_bps)
+    for name, rule in {"Strict rules": strategy.STRICT, "Broad set": strategy.BROAD}.items():
+        trades = strategy.find_trades(prices, filed, rule, cfg)
+        tables = trade_report.strategy_tables(trades, setups.FIRST_DAY, cfg.cost_bps)
         print(f"## {name}\n\n{trade_report.format_tables(tables)}\n")
 
 
@@ -346,7 +352,7 @@ def _parser() -> argparse.ArgumentParser:
         _experiment,
         _search,
         _search_blend,
-        _drift,
+        _strategy,
         _test_candidate,
     )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
@@ -378,11 +384,13 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
             sub.add_argument("--only", nargs="*", metavar="NAME", help="score only these models")
             sub.add_argument("--top", type=int, default=15, help="leaderboard rows to print")
+        if run is _strategy:
+            sub.add_argument("name", choices=list(STRATEGIES))
         if run is _test_candidate:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _search_blend, _drift, _test_candidate):
+        if run in (_experiment, _search, _search_blend, _strategy, _test_candidate):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")

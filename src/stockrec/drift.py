@@ -6,14 +6,12 @@ import numpy as np
 import pandas as pd
 
 from stockrec.config import Config
-from stockrec.trades import Bars, make_bars, simulate
+from stockrec.setups import LAST_DAY, busy, known_bars, traded_enough
+from stockrec.trades import Bars, Exits, simulate
 
-FIRST_DAY = "2006-01-01"  # results are reported from here
-LAST_DAY = "2017-12-31"  # later prices are cut off before anything is calculated
 MAX_WAIT = 5  # trading days after the jump in which to buy
 TRAIL = 50  # days in the average that ends a trade
 LONGEST = 84  # trading days
-USUAL_VOLUME = 50  # days
 COLUMNS = ["ticker", "jump", "signal", "stop"]
 
 
@@ -46,10 +44,7 @@ def _report_days(earnings: pd.DataFrame, bars: Bars) -> np.ndarray:
 def _jumps(earnings: pd.DataFrame, bars: Bars, rule: JumpRule, cfg: Config) -> np.ndarray:
     """True where a stock jumped on a report, as known at that day's close."""
     rise = bars.close / bars.close.shift(1) - 1
-    usual = bars.volume.shift(1).rolling(USUAL_VOLUME).mean()
-    traded = (bars.close * bars.volume).rolling(21).mean()
-    found = (rise >= rule.rise) & (traded >= cfg.min_dollar_vol)
-    found &= bars.volume >= rule.volume * usual
+    found = (rise >= rule.rise) & traded_enough(bars, cfg) & busy(bars, rule.volume)
     if rule.gap:
         found &= bars.open > bars.high.shift(1)
     return found.to_numpy() & _report_days(earnings, bars)
@@ -81,12 +76,10 @@ def find_setups(earnings: pd.DataFrame, bars: Bars, rule: JumpRule, cfg: Config)
     return setups.drop_duplicates(["ticker", "signal"], ignore_index=True)
 
 
-def drift_trades(
+def find_trades(
     prices: pd.DataFrame, earnings: pd.DataFrame, rule: JumpRule, cfg: Config
 ) -> pd.DataFrame:
     """The finished trades of a rule up to LAST_DAY, before costs."""
-    prices = prices[prices.index.get_level_values("date") <= LAST_DAY]
-    earnings = earnings[earnings["date"] <= LAST_DAY]
-    bars = make_bars(prices, cfg.benchmark)
-    setups = find_setups(earnings, bars, rule, cfg)
-    return simulate(setups, bars, bars.close.rolling(TRAIL).mean(), LONGEST)
+    bars = known_bars(prices, cfg)
+    setups = find_setups(earnings[earnings["date"] <= LAST_DAY], bars, rule, cfg)
+    return simulate(setups, bars, Exits(LONGEST, average=bars.close.rolling(TRAIL).mean()))
