@@ -1,4 +1,4 @@
-"""Shared SQLite helpers for the screening and modelling databases."""
+"""SQLite helpers for the app's database."""
 
 import hashlib
 import json
@@ -10,13 +10,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from stockrec import schema
 from stockrec.config import Config
 
 WAIT_SECONDS = 30  # how long to wait while another program is writing
 
 
 @contextmanager
-def connect(path: str | Path, schema: str, version: int) -> Iterator[sqlite3.Connection]:
+def connect(
+    path: str | Path, tables: str = schema.SCHEMA, version: int = schema.VERSION
+) -> Iterator[sqlite3.Connection]:
     """Open a database, creating its tables if needed. Everything is saved, or nothing is."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -24,7 +27,7 @@ def connect(path: str | Path, schema: str, version: int) -> Iterator[sqlite3.Con
         conn.execute("PRAGMA foreign_keys = ON")
         found = conn.execute("PRAGMA user_version").fetchone()[0]
         if found == 0:
-            conn.executescript(f"{schema}\nPRAGMA user_version = {version};")
+            conn.executescript(f"{tables}\nPRAGMA user_version = {version};")
         elif found != version:
             raise ValueError(
                 f"{path.name} has table layout {found}, but this code needs {version}. "
