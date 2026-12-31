@@ -24,14 +24,14 @@ The one test of experiment 4 in `MARKET_VOLATILITY_TEST.md` is on hold for the s
 ## What is searched
 
 - **Models:** logistic regression, splines, boosted trees, random forests, extra trees, neural networks, and averages of the best.
-- **Inputs:** `current` (the app's eight), `market` (those and how calm or stormy the whole market is) and `all` (those and every other input of the project).
+- **Inputs:** `current` (the app's eight), `market` (those and how calm or stormy the whole market is) and `all` (those and every other input of the project). Groups of new inputs can be added to any of them, as in `all+timing+peers`.
 - **Targets:** 5% day or not, and `level`: how many of the sizes 2, 3, 5, 8 and 12% the largest move passed. The second tells a model more than yes or no.
 
 ## What a result means
 
 The best of many tries looks better than it is, so the top score is not a forecast of later accuracy. The stock list also holds only today's survivors. A leader is a reason to look closer, not a better model yet, and it does not enter the app.
 
-## Results so far, 30 December 2026
+## First results, 30 December 2026
 
 201 tries: 107 models in round one, 80 neural networks in rounds two and three, and the leaders refitted and averaged. These are the leaders on the app's schedule, refitted every 63 trading days:
 
@@ -49,3 +49,39 @@ The best of many tries looks better than it is, so the top score is not a foreca
 - **Tuning the neural network took it from 0.7658 to 0.8398.** Wide layers, fast learning and SiLU did best. The best settings then scored within 0.002 of each other, so more tuning of the same inputs should add little.
 - **The practical gain is small:** about 0.7 more 5% days per 100 flagged stocks.
 - The members of the blends were picked by their scores on these same dates, so the blends look a little better than they are.
+
+## Results with new inputs, 30 December 2026
+
+81 more tries, 282 in all. `extra_inputs.py` adds 39 inputs in nine groups. All use only what was known at each close. A stock's peers are the ten that moved most like it over the past year, because today's sector labels were not known then.
+
+What each group adds to the best boosted trees of round one, refitted once a year (0.8404 before):
+
+| Group | Added alone | Lost when left out of all nine |
+|---|---|---|
+| `timing`: days until the next expected report and since the last | +0.0042 | 0.0043 |
+| `peers`: what similar stocks have been doing | +0.0016 | 0.0009 |
+| `gaps`: overnight gaps and the recent daily range | +0.0011 | -0.0001 |
+| `reports`: reactions to past reports | +0.0009 | 0.0001 |
+| `crowd`: how closely all stocks move together | +0.0005 | -0.0006 |
+| `sizes`: volatility as a size, not a rank | +0.0005 | -0.0007 |
+| `moves`: how often and how lately the stock had 5% days | +0.0003 | -0.0001 |
+| `spy`: how calm or stormy SPY is | 0.0000 | -0.0005 |
+| `volume`: unusual volume | -0.0001 | -0.0004 |
+
+The leaders on the app's schedule, refitted every 63 trading days:
+
+| Model | AUC 2006 to 2017 | 2006 to 2012 | 2013 to 2017 | 5% days per 100 in the top fifth |
+|---|---|---|---|---|
+| `r5-blend`: 3 boosted trees, 1 forest, 3 networks | **0.8488** | 0.8450 | 0.8541 | 27.4 |
+| `r5-blend-trees`: the same trees and forest alone | 0.8484 | 0.8444 | 0.8540 | 27.3 |
+| Best boosted trees, `r5-boosted-27` | 0.8480 | 0.8436 | 0.8540 | 27.2 |
+| Best neural network, `r5-network-05` | 0.8459 | 0.8413 | 0.8523 | 27.0 |
+| Best forest, `r5-forest-00` | 0.8441 | 0.8410 | 0.8483 | 27.1 |
+| The app's settings with the new inputs, `r5-app` | 0.8436 | 0.8406 | 0.8475 | 27.1 |
+| Best of the first results, `blend-best` | 0.8420 | 0.8407 | 0.8437 | 27.0 |
+| The app's model today | 0.8316 | 0.8326 | 0.8302 | 26.4 |
+
+- **The inputs did most of the work again.** The app's own settings gain 0.0120 of the blend's 0.0172.
+- **The next report date matters most.** The app's model only knows whether a report is due within about a week.
+- **One set of trees is nearly as good as the blend:** 0.8480 against 0.8488, and far simpler to run and explain.
+- The groups, settings and blend members were all chosen on these same dates, so the top scores are somewhat flattering.
