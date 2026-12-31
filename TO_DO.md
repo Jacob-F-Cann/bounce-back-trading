@@ -1,0 +1,89 @@
+# To do
+
+Open tasks for this project, written so that a new Claude chat can pick one up. Last updated 31 December 2026.
+
+## How to use this file
+
+**When to work from it without being asked.** All of these must be true:
+
+- Jacob has not asked for anything else, and no question to Jacob is waiting for an answer.
+- No other task or experiment is running.
+- Usage is low: under 60% of the 5-hour limit and under 35% of the week. Check before each task. Never use paid extra usage.
+
+**How to work.**
+
+1. Read "Start here" below, then take the first open task under "Ready". Do one at a time.
+2. Work on a feature branch from `dev`, in its own git worktree if the app or anything else is using the project folder.
+3. Run every test and the linter. Merge into `dev` by pull request only when GitHub's tests pass.
+4. Scratch the task out here with `~~text~~`, add the date and the result or pull request, and move it to "Done". Record failures and "no gain" too.
+5. Add new tasks as they come up, under the right heading, with what "done" looks like.
+6. Stop and tell Jacob if a task turns out to need a decision, or a test fails for a reason you do not understand.
+
+**Never without Jacob asking in the chat at that time**, even though they are listed here:
+
+- Merge or push to `main`, tag a version or publish a release.
+- Score any model on dates from 2018 on, or on 2027.
+- Anything under "Needs Jacob" or "Waiting".
+
+If nobody is at the computer, `docs/NIGHT_RULES.md` applies too, and the stricter rule wins: for example, no downloads and no changes to the app. Keep the computer quiet at night: one job at a time on two cores.
+
+## Start here
+
+| Read | For |
+|---|---|
+| `CLAUDE.md` | The rules for every change |
+| `README.md` | What the app does, and how to install, run and query it |
+| `docs/CONTRACT.md` | Schemas and function signatures. Change it in the same commit as an interface |
+| `docs/ROADMAP.md` | The phases, what is decided and what is ruled out |
+| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md` | What has been tried for the models, and the scores |
+| `docs/NIGHT_RULES.md` | Unattended work |
+| `docs/JUMP_TEST_2027.md`, `docs/NEWS_TEST.md` | Tests that are fixed in advance and must not be changed |
+| `docs/STRATEGY_PLAN.md`, `docs/ENSEMBLE_PLAN.md` | Plans that are on hold |
+| `data/build_log.md` | Every prompt so far with its result. Private, only on Jacob's computer, and complete up to 30 December 2026 |
+| Claude's memory for this project | Jacob's decisions and preferences. Claude Code on Jacob's computer loads its index, `MEMORY.md`, by itself |
+
+`docs/PLAN.md` is the old build plan. Skip it.
+
+Decisions that are easy to miss, for a chat without that memory:
+
+- **Git flow:** features go into `dev`. `main` holds releases only. After a release, delete the feature branches that are in it. Never touch `connor-initial` or `dashboard-v1`.
+- **Experiments** means tuning many machine learning models, ranked by validation score on 2006 to 2017. 2018 onward stays held out until Jacob asks.
+- **The public app** shows simulated prices only. Real prices are for the app on Jacob's own computer, and no Yahoo prices go in this repository.
+- **Swing strategies** are stopped, with no edge found. They reopen only with prices of failed companies.
+- **Price ranges** are recorded as not proven. Do not retest the week alone.
+
+## Ready
+
+1. **Merge `feature/price-ranges` into `dev`.** It was waiting for v0.6.0, which is out. `README.md` has a small conflict. The Evidence page must still say NOT PROVEN. *Done when:* merged, and the page has been viewed.
+2. **Check that saving works after a live download.** Open the app at a local address, press "Refresh prices", and look at `data/bounce_back.db`. The first save used prices already on the computer. *Done when:* a second run is saved without a warning. Not when unattended.
+3. **Bring the prompt log up to date.** `data/build_log.md` stops at 30 December, and its summary still names v0.5.1 and two database files. Same form as before: each prompt word for word, email addresses replaced. *Done when:* it reaches the latest prompt. Never commit it.
+4. **Bring `docs/ROADMAP.md` up to date.** Rankings are now being saved, and its release column no longer matches what was released. *Done when:* it agrees with this file.
+5. **Moves around earnings** (roadmap phase 3, item 1). For each stock with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction. *Done when:* it is on a page, tested and viewed.
+6. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
+
+## Needs Jacob
+
+- [ ] **Release what is in `dev`** through a pull request into `main`. So far: icons beneath the page titles, more sidebar options, and one database. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: reboot the Streamlit app and prune released branches. *Ask first, every time.*
+- [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
+- [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
+- [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
+- [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on.
+- [ ] **The ensemble's target** (`docs/ENSEMBLE_PLAN.md`).
+- [ ] **Whether to delete the old `stock-recommender` branch** on GitHub. Everything in it is in v0.6.0.
+- [ ] **GIFs of the app with real prices,** for Jacob's website.
+
+## Waiting
+
+- [ ] **Headlines five evenings in a row,** then mark roadmap phase 0 as done. Check `data/collections.csv`.
+- [ ] **Scorecard of saved rankings.** Needs 12 weekly runs with real prices; the first was saved on 31 December 2026. Opening the app locally once a week is enough.
+- [ ] **Prices of failed companies.** Needs a usable free source. Until then, no test of returns or profits can be trusted.
+- [ ] **The 2027 test of the 5% day model:** once, after the close of 7 January 2028. The headline tone test is January 2028 at the earliest.
+
+## Done
+
+- ~~Release v0.6.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.6.0).
+- ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
+- ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
+- ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
+- ~~Put the quant ideas search into `dev`~~ 31 December 2026. Four groups of inputs kept, four removed. The Visualizations page now counts all 351 tries.
+- ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.

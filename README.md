@@ -100,7 +100,7 @@ Streamlit app (run it yourself; it starts a local web server):
 .venv/bin/streamlit run app.py
 ```
 
-Pages: Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Visualizations explains each modelling approach (linear, boosted trees, random forest, neural network, blend) with diagrams and maps of what it learns from one made-up example, then shows how each scored in the model search. Evidence also shows the price range test: eight learned models against the simple range on the Stock page, none in use (`docs/PRICE_RANGES.md`). Watchlist groups names that move together and shows what each depends on, such as gold or the US dollar. Compare can show returns in Canadian dollars. Valuation uses the latest four quarters from Yahoo and SEC filings, and shows the source of each figure. Equations has the formula and assumptions behind every number. On your own computer it opens on "Real prices": yfinance downloads current prices, in under a minute, and each run is saved to `data/*.db`. The analysis is kept in `data/analysis.pickle`, so the app restarts in a second or two until prices or code change. "Simulated prices" is the second choice, and the only one in the online app (see "Host it"). It starts dark and blue; "Appearance" in the sidebar has a light mode and two other colour schemes. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
+Pages: Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations. The sidebar finds a stock from any page, switches or saves the watchlist, shows what the tests say, and sets the colours, text size and explanations. Market starts with a short guide, and Models has the ROC, precision-recall, calibration and SHAP charts. Visualizations explains each modelling approach (linear, boosted trees, random forest, neural network, blend) with diagrams and maps of what it learns from one made-up example, then shows how each scored in the model search. Evidence also shows the price range test: eight learned models against the simple range on the Stock page, none in use (`docs/PRICE_RANGES.md`). Watchlist groups names that move together and shows what each depends on, such as gold or the US dollar. Compare can show returns in Canadian dollars. Valuation uses the latest four quarters from Yahoo and SEC filings, and shows the source of each figure. Equations has the formula and assumptions behind every number. On your own computer it opens on "Real prices": yfinance downloads current prices, in under a minute, and each run is saved to `data/*.db`. The analysis is kept in `data/analysis.pickle`, so the app restarts in a second or two until prices or code change. "Simulated prices" is the second choice, and the only one in the online app (see "Host it"). It starts dark and blue; "Appearance" in the sidebar has a light mode and two other colour schemes. "High volatility" marks the fifth of stocks expected to swing most over the next month. "5% day likely next week" marks the fifth most likely to move 5% or more in a day, up or down. "Frothy" (20% or more above the 200-day average) is a description, not a warning.
 
 Real data. Edit `watchlist.txt` (your names) and `universe.txt` (the screened list): one Yahoo symbol per line, `#` starts a comment. Only `universe.txt` trains, tests and ranks. Other watchlist names (ETFs, Canadian stocks, crypto) show prices, and a valuation if they report in US dollars. Filing dates (`earnings.csv`) are in git; run `update-earnings` about once a month and commit the result. The SEC asks for a contact in the User-Agent: set `SEC_USER_AGENT` to your own. Then, in this order:
 
@@ -133,13 +133,13 @@ It judges the wording of a headline, which may be about another company. It does
 
 ## Query the saved data
 
-When you open the app on your own computer and load real prices, it saves to two SQLite files. The demo is never saved. Neither is anything on the public site, where it would record visitors' choices.
+When you open the app on your own computer and load real prices, it saves to one SQLite file, `data/bounce_back.db`. The demo is never saved. Neither is anything on the public site, where it would record visitors' choices.
 
-**`data/screening.db`: the stocks.** One run is saved for each new price date, price refresh or watchlist.
+**The stocks.** One run is saved for each new price date, price refresh or watchlist.
 
 | Table or view | Contents |
 |---|---|
-| `screen_runs` | Date, watchlist, settings, and whether each ranking or flag came from a model or a simple rule |
+| `screen_runs` | Date, watchlist, settings, the model run behind it (`model_run_id`), and whether each ranking or flag came from a model or a simple rule |
 | `screened_stocks` | Every stock in a run: rank, screen checks, scores, warnings, returns, volatility, reasons |
 | `prices` | Daily prices from the first saved run on |
 | `filters`, `filter_matches` | Screener filters you used, and the stocks that matched |
@@ -148,7 +148,7 @@ When you open the app on your own computer and load real prices, it saves to two
 | `latest_ranking` (view) | The newest run, in rank order |
 | `performance_since` (view) | How each ranked stock has done since, against SPY. Empty until there are two later price dates |
 
-**`data/modelling.db`: the models.** `model` is `jump` (5% day), `risk` (volatility) or `return`. `era` is `history` (decides pass or fail) or `ai` (a caution only).
+**The models.** `model` is `jump` (5% day), `risk` (volatility) or `return`. `era` is `history` (decides pass or fail) or `ai` (a caution only).
 
 | Table | Contents |
 |---|---|
@@ -159,30 +159,29 @@ When you open the app on your own computer and load real prices, it saves to two
 | `training_dates` | The dates that trained today's models |
 | `predictions`, `results_by_date` | Each out-of-sample prediction with what happened, and scores per test date |
 
-The last three rows of that table cover the newest run only (`has_details = 1`), which keeps the file near 140 MB. Everything else is kept for every run. The comments in `screening_db.py` and `modelling_db.py` explain the columns.
+The last three rows of that table cover the newest run only (`has_details = 1`), which keeps the file near 140 MB. Everything else is kept for every run. The comments in `schema.py` explain the columns. Earlier versions saved two files, `screening.db` and `modelling.db`; the app leaves them alone and no longer reads them.
 
-Open a file with `sqlite3 -header -column data/screening.db`, or in Python with `pandas.read_sql_query(sql, sqlite3.connect("data/screening.db"))`. Examples:
+Open it with `sqlite3 -header -column data/bounce_back.db`, or in Python with `pandas.read_sql_query(sql, sqlite3.connect("data/bounce_back.db"))`. Examples:
 
 ```sql
--- screening.db: best-ranked stocks without a volatility warning
+-- Best-ranked stocks without a volatility warning
 SELECT rank, ticker, final_score, vol_63 FROM latest_ranking
 WHERE passed AND NOT risk_flag LIMIT 10;
 
--- screening.db: have the top 20 beaten SPY since each run?
+-- Have the top 20 beaten SPY since each run?
 SELECT asof, until, AVG(excess_return) FROM performance_since
 WHERE rank <= 20 GROUP BY run_id;
 
--- modelling.db: when the 5% day model said 30%, how often did it happen?
+-- When the 5% day model said 30%, how often did it happen?
 SELECT ROUND(probability, 1) AS said, COUNT(*) AS n, AVG(happened) AS happened
 FROM predictions WHERE model = 'jump' AND era = 'history' GROUP BY said;
 
--- modelling.db: today's ranking beside the 5% day score
-ATTACH 'data/screening.db' AS screening;
+-- Today's ranking beside the 5% day score
 SELECT s.ticker, s.rank, t.probability
-FROM screening.latest_ranking s
-JOIN screening.screen_runs r USING (run_id)
-JOIN model_runs m ON m.fingerprint = r.model_run
-JOIN today_scores t ON t.run_id = m.run_id AND t.ticker = s.ticker AND t.model = 'jump'
+FROM latest_ranking s
+JOIN screen_runs r USING (run_id)
+JOIN today_scores t USING (model_run_id, ticker)
+WHERE t.model = 'jump'
 ORDER BY t.probability DESC LIMIT 10;
 ```
 
@@ -229,7 +228,7 @@ universe.txt + watchlist.txt
         |
   cli.py / app.py ---- output
         |
-  screening_db.py, modelling_db.py ---- real runs saved by the app (data/*.db)
+  schema.py, screening_tables.py, modelling_tables.py ---- real runs saved by the app (data/bounce_back.db)
 ```
 
 - `config.py`: settings in one frozen dataclass, and the feature lists.
@@ -256,7 +255,7 @@ universe.txt + watchlist.txt
 - `accounts.py`: company accounts from Yahoo and measures of quality.
 - `sec_accounts.py`: accounts from SEC filings, which fill Yahoo's gaps and are compared with it.
 - `valuation.py`: value of a share under stated assumptions, and the growth its price implies (untested, display only).
-- `screening_db.py`, `modelling_db.py`: tables and saving for the two SQLite files.
+- `schema.py`: every table of the app's SQLite file; `screening_tables.py` and `modelling_tables.py` save to it.
 - `database.py`: the SQLite helpers they share.
 - `cli.py`: the commands.
 - `app.py`: the Streamlit entry point. `app_pages/` has one module per page, plus loading and shared sections.

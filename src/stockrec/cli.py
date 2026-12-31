@@ -21,6 +21,7 @@ from stockrec import (
     night,
     night_runs,
     past_scores,
+    quant_inputs,
     range_search,
     recommend,
     risk,
@@ -290,14 +291,20 @@ def _experiment(args) -> None:
         print(f"\nVERDICT: {verdict}")
 
 
+def _search_data(args, cfg: Config) -> model_search.SearchData:
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    vix = data.read_cached_prices([quant_inputs.VIX], cfg, args.cache)["close"]
+    vix = vix.xs(quant_inputs.VIX, level="ticker")
+    return model_search.prepare(prices, earnings.read_earnings(), vix, cfg)
+
+
 def _search(args) -> None:
     """Score the models of a search file on dates up to 2017, and print the leaderboard."""
     cfg = Config()
     candidates = model_search.load_candidates(Path(args.file))
     if args.only:
         candidates = [each for each in candidates if each.name in args.only]
-    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
-    ready = model_search.prepare(prices, earnings.read_earnings(), cfg)
+    ready = _search_data(args, cfg)
     for row in model_search.run(candidates, ready, args.retrain, cfg, args.jobs):
         print(f"{row['name']}: {row['auc']:.4f}", flush=True)
     print(model_search.read_results().head(args.top).to_string(float_format="{:.4f}".format))
@@ -306,8 +313,7 @@ def _search(args) -> None:
 def _search_blend(args) -> None:
     """Score the average rank of several models of the search, on dates up to 2017."""
     cfg = Config()
-    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
-    ready = model_search.prepare(prices, earnings.read_earnings(), cfg)
+    ready = _search_data(args, cfg)
     row = model_search.blend(args.name, args.members, ready, args.retrain, cfg)
     print(pd.Series(row).to_string())
 

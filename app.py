@@ -3,11 +3,14 @@
 stockrec calculates, ui/ draws and app_pages/ loads and arranges.
 """
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from app_pages import (
     compare,
@@ -19,52 +22,40 @@ from app_pages import (
     models,
     saving,
     screener,
+    sidebar,
     stock,
     today,
     valuation,
     visualizations,
     watchlist,
 )
-from app_pages.view import build_view
+from app_pages.view import View, build_view
 from ui import appearance
-from ui.styles import page_css
+from ui.styles import menu_icons_css, page_css
 
 NAME = "Bounce Back Trading"
 ASSETS = Path(__file__).parent / "ui" / "assets"
+
+
+class Page(NamedTuple):
+    render: Callable[[View], None]
+    icon: str  # a Material Symbols name, drawn beneath the title in the menu
+
+
 PAGES = {
-    "Market": market.render,
-    "Today": today.render,
-    "Watchlist": watchlist.render,
-    "Screener": screener.render,
-    "Stock": stock.render,
-    "Compare": compare.render,
-    "Valuation": valuation.render,
-    "Models": models.render,
-    "Visualizations": visualizations.render,
-    "Evidence": evidence.render,
-    "Equations": equations.render,
+    "Market": Page(market.render, "monitoring"),
+    "Today": Page(today.render, "today"),
+    "Watchlist": Page(watchlist.render, "star"),
+    "Screener": Page(screener.render, "filter_alt"),
+    "Stock": Page(stock.render, "candlestick_chart"),
+    "Compare": Page(compare.render, "compare_arrows"),
+    "Valuation": Page(valuation.render, "request_quote"),
+    "Models": Page(models.render, "psychology"),
+    "Visualizations": Page(visualizations.render, "account_tree"),
+    "Evidence": Page(evidence.render, "fact_check"),
+    "Equations": Page(equations.render, "function"),
 }
 STALE_AFTER_DAYS = 7
-
-
-def source_picker() -> str:
-    """The viewer's choice of prices. Online there is only one, so nothing is asked."""
-    sources = loading.sources()
-    if len(sources) == 1:
-        return sources[0]
-    return st.segmented_control("Source", sources, default=sources[0], required=True, key="source")
-
-
-def refresh_buttons(source: str, tickers: tuple[str, ...], watchlist: list[str]) -> None:
-    if st.button("Refresh prices", icon=":material/sync:"):
-        loading.refresh_prices(source, tickers, watchlist)
-    if loading.earnings_need_update() and st.button(
-        "Get earnings dates",
-        icon=":material/event:",
-        help="The 5% day model needs them. From SEC filings; takes about 6 minutes.",
-    ):
-        with st.spinner("Getting earnings dates from the SEC, about 6 minutes..."):
-            loading.update_earnings(source, tickers)
 
 
 def load_dataset(source: str, controls) -> loading.Dataset | None:
@@ -73,30 +64,11 @@ def load_dataset(source: str, controls) -> loading.Dataset | None:
         watchlist, tickers = loading.read_ticker_lists(source)
         if source == loading.REAL:
             with controls:
-                refresh_buttons(source, tickers, watchlist)
+                sidebar.refresh_buttons(source, tickers, watchlist)
         return loading.read_dataset(source, tickers, watchlist)
     except Exception as exc:
         st.error(f"Could not analyse these prices: {exc}")
         return None
-
-
-def watchlist_picker(dataset: loading.Dataset) -> list[str]:
-    """The session's watchlist, upper-cased and without repeats."""
-    chosen = st.multiselect(
-        "Watchlist",
-        list(dict.fromkeys([*dataset.stocks, *dataset.default_watchlist])),
-        default=dataset.default_watchlist,
-        key=f"watch_{dataset.source}",
-        accept_new_options=True,
-        persist_state="session",
-    )
-    watch = list(dict.fromkeys(ticker.strip().upper() for ticker in chosen))
-    unchanged = "" if dataset.synthetic else " watchlist.txt is unchanged."
-    st.caption(f"Changes last for this session only.{unchanged}")
-    loaded = {*dataset.close, *dataset.extra_close}
-    if missing := [ticker for ticker in watch if ticker not in loaded]:
-        st.caption(f"{', '.join(missing)}: not in the loaded data.")
-    return watch
 
 
 def header():
@@ -143,20 +115,34 @@ def footer(dataset: loading.Dataset) -> None:
         )
 
 
-def draw(page: str, source: str, mode: str, controls, price_date) -> None:
+class Places(NamedTuple):
+    """Containers drawn before the data is loaded and filled after."""
+
+    controls: DeltaGenerator  # top of the sidebar
+    facts: DeltaGenerator  # bottom of the sidebar
+    price_date: DeltaGenerator  # beside the title
+
+
+def draw(page: str, source: str, look: appearance.Look, places: Places) -> None:
     """Load the data, then draw the rest of the sidebar and the chosen page."""
-    dataset = load_dataset(source, controls)
+    dataset = load_dataset(source, places.controls)
     if dataset is None:
         return
-    price_date.caption(f"{dataset.source} · as of {dataset.analysis.asof:%d %b %Y}")
+    places.price_date.caption(f"{dataset.source} · as of {dataset.analysis.asof:%d %b %Y}")
     ai_group = loading.read_ai_group(dataset.stocks)
-    with controls:
-        watch = watchlist_picker(dataset)
+    with places.controls:
+        finder = st.container()  # above the watchlist, whose names it also offers
+        watch = sidebar.watchlist_picker(dataset, ai_group)
+        with finder:
+            sidebar.stock_finder(dataset, watch)
+    with places.facts:
+        sidebar.test_answers(dataset.analysis)
+        sidebar.about_data(dataset)
     data_warnings(dataset)
-    view = build_view(dataset, watch, ai_group, mode)
-    view = replace(view, run_id=saving.save_run(view))
-    guide.intro(page)
-    PAGES[page](view)
+    view = build_view(dataset, watch, ai_group, look.mode)
+    view = replace(view, run_id=saving.save_run(view), explain=look.explain)
+    guide.intro(page, look.explain)
+    PAGES[page].render(view)
     st.space("small")
     footer(dataset)
 
@@ -171,13 +157,14 @@ def main() -> None:
     st.logo(str(ASSETS / "logo.svg"), size=48)
     with st.sidebar:
         controls = st.container()  # above the appearance settings, which are needed first
-        mode = appearance.picker()
-    theme_changed = appearance.apply(mode)
-    st.html(page_css(mode))
+        look = appearance.picker()
+        facts = st.container()
+    theme_changed = appearance.apply(look)
+    st.html(page_css(look.mode) + menu_icons_css([each.icon for each in PAGES.values()]))
     with controls:
-        source = source_picker()
+        source = sidebar.source_picker()
     page, price_date = header()  # before the slow work, so that the menu shows at once
-    draw(page, source, mode, controls, price_date)
+    draw(page, source, look, Places(controls, facts, price_date))
     if theme_changed:
         st.rerun()  # Last, because an earlier rerun would reset the widgets not yet drawn.
 

@@ -46,7 +46,7 @@ CONFIGS = {DEMO: demo.CONFIG, REAL: Config()}
 def on_own_computer() -> bool:
     """True if the app is opened at a local address.
 
-    Only then does it download prices and save databases. A public host would pass on Yahoo's
+    Only then does it download prices and save the database. A public host would pass on Yahoo's
     data, record its visitors' choices, and lose the files when it restarts.
     """
     return urlsplit(st.context.url or "").hostname in ("localhost", "127.0.0.1")

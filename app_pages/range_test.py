@@ -65,7 +65,7 @@ def _figures(summaries: dict[int, pd.DataFrame], chosen: str) -> list[Figure]:
         held = table.loc[chosen, "held_80"]
         when = "week" if horizon == 5 else "month"
         out += [
-            Figure(f"Lower loss, {when}", f"{gain:.1%}", "Against the simple rule."),
+            Figure(f"Loss cut, {when}", f"{gain:.1%}", "Against the simple rule."),
             Figure(f"80% held, {when}", f"{held:.1%}", "How often the 80% range held."),
         ]
     return out

@@ -1,3 +1,4 @@
+import re
 import socket
 import sqlite3
 from contextlib import closing
@@ -8,6 +9,7 @@ import pandas as pd
 import pytest
 import streamlit as st
 from streamlit import config
+from streamlit.material_icon_names import ALL_MATERIAL_ICONS
 from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving, visualizations
@@ -74,7 +76,7 @@ def fresh():
 @pytest.fixture
 def real(monkeypatch, fresh, tmp_path):
     """The real-price path on the viewer's own computer, with fake loaders and temporary
-    databases. Returns what analyse was given."""
+    database. Returns what analyse was given."""
     prices = synthetic.make_prices("jump", n_tickers=15)
     names = {"SYN_MKT": "SPY", "SYN_001": "AAPL", "SYN_002": "MSFT", "SYN_003": "COST"}
     prices = prices.rename(index=names, level="ticker").sort_index()
@@ -93,8 +95,7 @@ def real(monkeypatch, fresh, tmp_path):
     monkeypatch.setattr(sec_accounts, "fetch_filings", lambda cik: sec_accounts.Filings({}, []))
     monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
     monkeypatch.setattr(loading, "on_own_computer", lambda: True)
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     return seen
 
 
@@ -268,6 +269,58 @@ def test_page_and_ticker_round_trip():
     assert at.selectbox(key="ticker").value == "COST"
 
 
+def test_find_a_stock_opens_it_from_any_page():
+    at = start("Equations")
+    at.selectbox(key="find").set_value("COST")
+    ok(at.run())
+    assert at.session_state["page"] == "Stock"
+    assert at.selectbox(key="ticker").value == "COST"
+    assert at.selectbox(key="find").value is None  # ready for the next search
+
+
+def test_the_watchlist_can_be_switched_as_a_whole():
+    at = start("Today")
+    before = at.sidebar.multiselect[0].value
+    at.sidebar.multiselect[0].set_value(["MSFT"])
+    ok(at.run())
+    for choice, expected in (("Empty", []), ("Starting list", before)):
+        at.menu_button(key="watch_menu").click(choice)
+        ok(at.run())
+        assert at.sidebar.multiselect[0].value == expected
+    assert "AI group" in at.menu_button(key="watch_menu").options
+
+
+def test_sidebar_repeats_the_answers_and_opens_the_evidence():
+    at = start()
+    in_sidebar = " ".join(each.value for each in at.sidebar.markdown)
+    for question in ("A 5% day", "A volatile month", "Ahead of the market"):
+        assert question in in_sidebar
+    at.button(key="see_evidence").click()
+    ok(at.run())
+    assert at.session_state["page"] == "Evidence"
+
+
+def test_explanations_and_text_size():
+    at = start()
+    assert "New here? Start with this" in [each.label for each in at.expander]
+    at.sidebar.toggle(key="explain").set_value(False)
+    at.session_state["text"] = "Large"
+    ok(at.run())
+    assert "New here? Start with this" not in [each.label for each in at.expander]
+    assert config.get_option("theme.baseFontSize") == 18
+
+
+def test_every_page_has_its_own_known_icon():
+    at = start()
+    css = " ".join(each.proto.body for each in at.get("html"))
+    icons = re.findall(r'nth-of-type\((\d+)\)::after \{content:"(\w+)"', css)
+    pages = next(w for w in at.segmented_control if w.key == "page").options
+    assert pages[0] == "Market"  # the address stays ?page=Stock, without an icon in it
+    assert [int(place) for place, _ in icons] == list(range(1, len(pages) + 1))
+    names = {name for _, name in icons}
+    assert len(names) == len(pages) and names <= ALL_MATERIAL_ICONS
+
+
 def test_open_from_market_tile():
     at = start()
     at.button(key="open_NVDA").click()
@@ -396,9 +449,8 @@ def test_news_failure_and_unsafe_link(monkeypatch, real):
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
-    """Send both databases to a temporary folder, as if the app ran on the viewer's computer."""
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    """Send the database to a temporary folder, as if the app ran on the viewer's computer."""
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     monkeypatch.setattr(loading, "on_own_computer", lambda: True)
     return tmp_path
 
@@ -420,8 +472,7 @@ def test_the_online_app_has_only_simulated_prices(monkeypatch, fresh, tmp_path):
     monkeypatch.setattr("yfinance.download", forbidden)
     monkeypatch.setattr("yfinance.Ticker", forbidden)
     monkeypatch.setattr("urllib.request.urlopen", forbidden)
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     for page in PAGES:
         at = start(page)
         said = texts(at)
@@ -443,9 +494,9 @@ def test_the_viewers_own_computer_opens_on_real_prices(real):
 def test_real_runs_and_choices_are_saved_once(real, saved):
     at = start("Stock", "Real prices")
     ok(at.run())
-    path = saved / "screening.db"
-    linked = rows(path, "SELECT model_run FROM screen_runs")
-    assert linked == rows(saved / "modelling.db", "SELECT fingerprint FROM model_runs")
+    path = saved / "saved.db"
+    linked = rows(path, "SELECT model_run_id FROM screen_runs")
+    assert linked == rows(path, "SELECT model_run_id FROM model_runs")
     assert len(linked) == 1
     assert len(rows(path, "SELECT * FROM selections")) == 1
 
@@ -614,7 +665,7 @@ def test_headlines_show_finbert_only_if_installed(monkeypatch, fresh, installed)
 
 
 def test_a_failed_save_does_not_stop_the_page(real, saved):
-    (saved / "screening.db").write_text("this is not a database, it is a text file")
+    (saved / "saved.db").write_text("this is not a database, it is a text file")
     at = start("Stock", "Real prices")
     assert "was not saved" in texts(at)
     assert "What the models say" in texts(at)
