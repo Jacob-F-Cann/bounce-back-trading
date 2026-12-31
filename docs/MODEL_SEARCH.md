@@ -30,3 +30,22 @@ The one test of experiment 4 in `MARKET_VOLATILITY_TEST.md` is on hold for the s
 ## What a result means
 
 The best of many tries looks better than it is, so the top score is not a forecast of later accuracy. The stock list also holds only today's survivors. A leader is a reason to look closer, not a better model yet, and it does not enter the app.
+
+## Results so far, 30 December 2026
+
+201 tries: 107 models in round one, 80 neural networks in rounds two and three, and the leaders refitted and averaged. These are the leaders on the app's schedule, refitted every 63 trading days:
+
+| Model | AUC 2006 to 2017 | 2006 to 2012 | 2013 to 2017 | 5% days per 100 in the top fifth |
+|---|---|---|---|---|
+| `blend-best`: 2 boosted trees, 1 forest, 3 networks | **0.8420** | 0.8407 | 0.8437 | 27.0 |
+| `blend-trees`: the same trees and forest alone | 0.8410 | 0.8393 | 0.8433 | 27.1 |
+| Best boosted trees, `r1-boosted-03` | 0.8408 | 0.8388 | 0.8437 | 27.0 |
+| Best neural network, `r3-network-15` | 0.8398 | 0.8385 | 0.8415 | 26.9 |
+| The app's settings with all inputs | 0.8381 | 0.8367 | 0.8401 | 26.9 |
+| Best random forest, `r1-forest-07` | 0.8374 | 0.8364 | 0.8388 | 26.9 |
+| The app's model today | 0.8316 | 0.8326 | 0.8302 | 26.4 |
+
+- **Inputs helped most.** All inputs with the app's own settings give 0.0065 of the blend's 0.0104 gain.
+- **Tuning the neural network took it from 0.7658 to 0.8398.** Wide layers, fast learning and SiLU did best. The best settings then scored within 0.002 of each other, so more tuning of the same inputs should add little.
+- **The practical gain is small:** about 0.7 more 5% days per 100 flagged stocks.
+- The members of the blends were picked by their scores on these same dates, so the blends look a little better than they are.
