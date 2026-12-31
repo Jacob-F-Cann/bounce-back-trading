@@ -42,9 +42,11 @@ def test_nothing_after_the_last_day_is_used(data):
 
 
 def test_inputs_are_complete_and_grouped(data):
-    groups = model_search.input_groups(data.inputs.columns)
-    assert set(groups["current"]) < set(groups["market"]) < set(groups["all"])
-    assert set(groups["all"]) == set(data.inputs.columns)
+    names = data.inputs.columns
+    asked = ["current", "market", "all", "all+gaps", "all+everything"]
+    groups = [set(model_search.input_columns(each, names)) for each in asked]
+    assert all(small < large for small, large in zip(groups, groups[1:], strict=False))
+    assert groups[-1] == set(names)
     assert not data.inputs.isna().any(axis=None)
     market = [name for name in data.inputs.columns if name.startswith("market_")]
     assert data.inputs[market].groupby(level="date").nunique().eq(1).all(axis=None)
