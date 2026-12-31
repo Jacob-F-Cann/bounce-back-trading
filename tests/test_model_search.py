@@ -6,7 +6,8 @@ import pytest
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 
-from stockrec import model_search
+from stockrec import model_search, quant_inputs
+from stockrec.features import get_calendar
 from stockrec.model_search import Candidate
 from stockrec.synthetic import CONFIG, make_earnings, make_prices
 
@@ -14,12 +15,17 @@ LAST_DAY = "2026-03-31"
 LOGISTIC = LogisticRegression()
 
 
+def make_vix(prices):
+    dates = get_calendar(prices, CONFIG.benchmark)
+    return pd.Series(18 + 6 * np.sin(np.arange(len(dates)) / 30), index=dates)
+
+
 @pytest.fixture(scope="module")
 def data():
     prices = make_prices("jump", seed=0)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(model_search, "LAST_DAY", LAST_DAY)
-        return model_search.prepare(prices, make_earnings(prices, 0), CONFIG)
+        return model_search.prepare(prices, make_earnings(prices, 0), make_vix(prices), CONFIG)
 
 
 @pytest.fixture
@@ -46,7 +52,13 @@ def test_inputs_are_complete_and_grouped(data):
     asked = ["current", "market", "all", "all+gaps", "all+everything"]
     groups = [set(model_search.input_columns(each, names)) for each in asked]
     assert all(small < large for small, large in zip(groups, groups[1:], strict=False))
-    assert groups[-1] == set(names)
+    quant = (quant_inputs.RANKED | quant_inputs.RAW).values()
+    new = {name for group in quant for name in group}
+    assert groups[-1] | new == set(names) and not groups[-1] & new
+    assert set(model_search.input_columns("all+vix+own", names)) - groups[2] == {
+        *quant_inputs.RAW["vix"],
+        *quant_inputs.RANKED["own"],
+    }
     assert not data.inputs.isna().any(axis=None)
     market = [name for name in data.inputs.columns if name.startswith("market_")]
     assert data.inputs[market].groupby(level="date").nunique().eq(1).all(axis=None)
