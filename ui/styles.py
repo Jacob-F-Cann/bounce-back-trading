@@ -28,3 +28,23 @@ background:{tokens["raised"]}; color:{tokens["ink"]}; border:1px solid {tokens["
 [class*="st-key-watch_"] [data-tag] button {{color:{tokens["muted"]}}}
 @media (max-width:1100px) {{[data-testid="stColumn"] {{min-width:100%}}}}
 </style>"""
+
+
+def menu_icons_css(icons: list[str]) -> str:
+    """Draw one Material Symbols icon beneath the title of each tab of the page menu, in order.
+
+    Icons inside the labels would sit beside the title and end up in the page's address. The empty
+    text after the slash keeps screen readers from reading the icon's name.
+    """
+    tabs = "\n".join(
+        f'.st-key-page button:nth-of-type({place})::after {{content:"{icon}" / ""}}'
+        for place, icon in enumerate(icons, 1)
+    )
+    return f"""<style>
+.st-key-page button {{
+display:flex; flex-direction:column; align-items:center; gap:2px; height:auto; padding:8px 14px}}
+.st-key-page button::after {{
+font-family:"Material Symbols Rounded"; font-size:1.4rem; line-height:1; font-weight:400;
+font-feature-settings:"liga"; opacity:.8}}
+{tabs}
+</style>"""

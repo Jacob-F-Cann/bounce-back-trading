@@ -601,12 +601,16 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/theme.py:** `TOKENS` (one palette per key), `SCHEMES` (Teal, Blue, Plum; each names its light and dark key), `CONFIG`, `finish(fig, mode, title, subtitle="", synthetic=False, height=420)`.
 
-**ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
+**ui/appearance.py:** `picker() -> Look(mode, text_size, explain)` draws the sidebar controls, where `mode` is a key of `TOKENS` and `text_size` one of `TEXT_SIZES`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(look) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
 **ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid, learned_map, learned_maps, learned_curve, search_tries, input_gains`. Empty input gives a figure with one sentence, never an exception.
 
 **watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately, with the yardsticks of `exposure.py` (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
+
+**ui/styles.py:** `page_css(mode)`; `menu_icons_css(icons)` draws one Material Symbols icon beneath each tab of the page menu, in the order of `PAGES` in `app.py`. The labels hold no icon, so addresses such as `?page=Stock` stay short.
+
+**app_pages/sidebar.py:** source, refresh, find a stock, watchlist with whole-list switching and saving, the tests' answers (`guide.answers`) and facts about the data.
 
 **App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.
