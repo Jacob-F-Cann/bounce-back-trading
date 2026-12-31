@@ -17,6 +17,7 @@ bounce-back-trading/
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
+  docs/QUANT_IDEAS.md                 its rounds six to ten: ideas from published strategies
   docs/STRATEGY_PLAN.md               plan and test rules for three swing strategies, not built
   docs/search_results.csv             every try of the search, written by its commands
   docs/night_results.csv              every result, written by the experiment command
@@ -50,6 +51,7 @@ bounce-back-trading/
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
+    quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
     teaching.py    one made-up problem with a known answer, learned by every approach
@@ -505,10 +507,10 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Model search
 
-Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py`, as in `all+timing+peers`; `target` is `jump` or `level`.
+Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level`.
 
 ```python
-def prepare(prices, earnings, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
+def prepare(prices, earnings, vix, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
 def walk_forward(candidate, data, retrain, cfg) -> pd.Series
 def summarise(scores, data, cfg) -> dict  # auc, auc_early, auc_late, top_fifth
 def run(candidates, data, retrain, cfg, jobs=1, results=RESULTS, folder=SCORES) -> Iterator[dict]
@@ -517,6 +519,7 @@ def read_results(path=RESULTS) -> pd.DataFrame  # best first
 ```
 
 - A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
+- `vix` is the VIX's daily close. The search commands read it from the price cache, as `^VIX`.
 - Each model's scores are kept in `data/search/`, which is not committed.
 
 ## Night experiments

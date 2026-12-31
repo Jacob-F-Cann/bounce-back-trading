@@ -21,6 +21,8 @@ Not used: following funds' holdings, insider purchases, futures positions and sh
 - At most six rounds. The loop stops after two rounds in a row without a gain, or when usage reaches 60% of the 5-hour limit or 35% of the week.
 - Nothing is merged into `dev`, `main` or the app overnight.
 
+**Code:** `own`, `trend`, `vix` and `seasons` are in `quant_inputs.py`. The code of `alphas`, `shape`, `factors` and `links`, and of rounds six and nine that tried them, was removed when the search ended. It is in the git history at commit `189e6ec`.
+
 ## Results
 
 ### Round 6: one group at a time
