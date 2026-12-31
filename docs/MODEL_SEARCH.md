@@ -29,7 +29,7 @@ The one test of experiment 4 in `MARKET_VOLATILITY_TEST.md` is on hold for the s
 
 ## What a result means
 
-The best of many tries looks better than it is, so the top score is not a forecast of later accuracy. The stock list also holds only today's survivors. A leader is a reason to look closer, not a better model yet, and it does not enter the app.
+The best of many tries looks better than it is, so the top score is not a forecast of later accuracy. The stock list also holds only today's survivors. A leader is a reason to look closer, not a better model yet, and the app does not use it. The Visualizations page shows the scores, with that warning.
 
 ## First results, 30 December 2026
 

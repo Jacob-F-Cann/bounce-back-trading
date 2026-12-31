@@ -23,14 +23,15 @@ bounce-back-trading/
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    valuation.py  models.py  evidence.py  equations.py
+    valuation.py  models.py  visualizations.py  evidence.py  equations.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
     theme.py  colour schemes and the shared chart look
     appearance.py  dark mode and colour scheme controls
     styles.py  components.py  flags.py   page CSS, widgets and warning labels
-    charts/   common.py  market.py  price.py  stock.py  models.py  evidence.py
+    charts/   common.py  market.py  price.py  stock.py  models.py  evidence.py  approaches.py
+    diagrams.py  Mermaid text for how each modelling approach works
   notebooks/eda.ipynb                 one notebook, outputs stripped
   src/stockrec/
     __init__.py
@@ -49,6 +50,8 @@ bounce-back-trading/
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
+    search_summary.py  reads the leaderboard for the Visualizations page
+    teaching.py    one made-up problem with a known answer, learned by every approach
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
@@ -593,10 +596,10 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 
 **ui/appearance.py:** `picker() -> str` draws the sidebar controls and returns a key of `TOKENS`, starting with `STARTING_SCHEME` (Blue) and `STARTS_DARK`; `apply(mode) -> bool` sets Streamlit's theme and says whether a rerun is needed. The theme is shared by everyone on the same server.
 
-**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid`. Empty input gives a figure with one sentence, never an exception.
+**ui/charts:** pure functions returning `go.Figure`, each with keyword-only `mode="light", synthetic=False`, where `mode` is a key of `TOKENS`: `treemap, daily_moves, dependence, price, lines, scatter, fingerprint, heatmap, risk_fifths, ic_history, hit_rates, news_tone, roc, precision_recall, calibration, shap_beeswarm, shap_scatter, shap_waterfall, scenario_values, value_by_growth, value_grid, learned_map, learned_maps, learned_curve, search_tries, input_gains`. Empty input gives a figure with one sentence, never an exception.
 
 **watchlist.txt:** any Yahoo symbols. Only `universe.txt` trains, tests and ranks. Watchlist names outside it are loaded separately, with the yardsticks of `exposure.py` (`Dataset.extra_prices`, `extra_close`) and show prices only (`View.prices_only`).
 
 **ai_group.txt:** same format as `watchlist.txt`; chosen with hindsight, and the app says so.
 
-**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.
+**App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.
