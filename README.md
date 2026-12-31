@@ -268,6 +268,7 @@ universe.txt + watchlist.txt
 - `stockrec update-earnings`: SEC filing dates. A ticker that fails keeps its old rows.
 - `stockrec recommend [--top N] [--no-news]`, `stockrec snapshot-news [--if-due]`. With `--if-due` it collects only if nothing has been collected since the last 18:00 in New York, so a scheduler can call it every hour.
 - `stockrec save-scores` refits every past test and writes `past_scores/`.
+- `stockrec drift` reports how simulated trades after earnings jumps did on prices up to 2017: see `docs/STRATEGY_RESULTS.md`. It needs the saved prices in `data/cache`, and places no orders.
 - Real `evaluate` runs of any target append to `artifacts/trials.csv`.
 
 ## Synthetic check

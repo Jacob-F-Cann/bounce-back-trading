@@ -17,7 +17,8 @@ bounce-back-trading/
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
-  docs/STRATEGY_PLAN.md               plan and test rules for three swing strategies, not built
+  docs/STRATEGY_PLAN.md               plan and test rules for three swing strategies
+  docs/STRATEGY_RESULTS.md            their results, on dates up to 2017
   docs/search_results.csv             every try of the search, written by its commands
   docs/night_results.csv              every result, written by the experiment command
   docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
@@ -53,6 +54,9 @@ bounce-back-trading/
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
     teaching.py    one made-up problem with a known answer, learned by every approach
+    drift.py       setups of the strategy that follows earnings reports
+    trades.py      simulates past trades from setups; it places no orders
+    trade_report.py  how a strategy's trades did, as tables and text
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
@@ -485,6 +489,7 @@ stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
+stockrec drift [--cache DIR] [--universe F]  # plain rules for drift after earnings
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -511,6 +516,27 @@ def read_results(path=RESULTS) -> pd.DataFrame  # best first
 
 - A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
 - Each model's scores are kept in `data/search/`, which is not committed.
+
+## Swing strategies
+
+Rules: `docs/STRATEGY_PLAN.md`. Trades are simulated on past prices only.
+
+```python
+# trades.py
+def make_bars(prices, benchmark) -> Bars  # open, high, low, close, volume: dates x tickers
+def simulate(setups, bars, average, longest) -> pd.DataFrame  # ticker, signal, bought, sold, days, reason, gross, group
+def add_results(trades, cost_bps) -> pd.DataFrame  # adds net, and result = net - group
+# drift.py
+STRICT, BROAD  # JumpRule(rise, volume, gap)
+def find_setups(earnings, bars, rule, cfg) -> pd.DataFrame  # ticker, jump, signal, stop
+def drift_trades(prices, earnings, rule, cfg) -> pd.DataFrame  # nothing after LAST_DAY, 2017-12-31
+# trade_report.py
+def strategy_tables(trades, first_day, cost_bps) -> dict  # periods, years, reasons, failures
+def format_tables(tables) -> str
+```
+
+- `setups` needs `ticker, signal, stop`. A signal is known at its close; the trade is bought at the next open.
+- `group` is the average stock's return over the same days.
 
 ## Night experiments
 
