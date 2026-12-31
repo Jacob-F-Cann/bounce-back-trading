@@ -40,3 +40,17 @@ Refitted yearly. The model to beat scores 0.8471 with the same settings.
 | `own+trend+alphas` | 0.8471 | 0.0000 |
 
 The VIX and trend help a little; the WorldQuant patterns do not. The best is barely above the mark and is the best of nine tries. In most runs the gain is larger in the later years than in the earlier ones, so it is not steady. Round 7 first checks how much a random seed alone moves the score.
+
+### Round 7: is it luck, and does tuning help?
+
+The same two models with four random seeds each (seed 0 is round 6's):
+
+| Inputs | Lowest | Mean | Highest |
+|---|---|---|---|
+| Round 5's | 0.8471 | 0.8472 | 0.8473 |
+| With `own+trend+vix` | 0.8476 | 0.8478 | 0.8480 |
+
+- **The gain is not from the random seed:** every new model beat every old one, by 0.0006 on average. The inputs were still picked on these same years, so the true gain is probably smaller.
+- **Tuning added nothing.** The best of 14 new settings scored 0.8471, below the settings already in use. This counts as the first round without a gain.
+
+Round 8 gives the three groups to all seven members of the best blend, and compares each with its old self.
