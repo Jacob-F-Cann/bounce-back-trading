@@ -22,3 +22,21 @@ Not used: following funds' holdings, insider purchases, futures positions and sh
 - Nothing is merged into `dev`, `main` or the app overnight.
 
 ## Results
+
+### Round 6: one group at a time
+
+Refitted yearly. The model to beat scores 0.8471 with the same settings.
+
+| Added | AUC | Gain |
+|---|---|---|
+| `own+trend+vix` | 0.8479 | +0.0008 |
+| `trend+alphas+vix` | 0.8478 | +0.0007 |
+| `vix` alone | 0.8477 | +0.0006 |
+| `trend` alone | 0.8477 | +0.0005 |
+| All four | 0.8476 | +0.0005 |
+| `own+alphas+vix` | 0.8475 | +0.0004 |
+| `own` alone | 0.8474 | +0.0003 |
+| `alphas` alone | 0.8472 | 0.0000 |
+| `own+trend+alphas` | 0.8471 | 0.0000 |
+
+The VIX and trend help a little; the WorldQuant patterns do not. The best is barely above the mark and is the best of nine tries. The gain is all in 2013 to 2017 in most runs, so round 7 first checks how much a random seed alone moves the score.

@@ -281,3 +281,12 @@ r4-without-sizes,63,all+reports+moves+gaps+volume+peers+timing+spy+crowd,jump,0.
 r5-forest-00,63,all+timing+peers,jump,0.844069,0.840968,0.848294,27.1465
 r5-blend-trees,63,r4-without-sizes+r5-boosted-27+r5-boosted-22+r5-forest-00,blend,0.84844,0.844395,0.853951,27.3381
 r5-blend,63,r4-without-sizes+r5-boosted-27+r5-boosted-22+r5-forest-00+r5-network-05+r5-network-17+r5-network-08,blend,0.84882,0.844958,0.854082,27.3963
+r6-alphas,252,all+timing+peers+reports+moves+gaps+alphas,jump,0.847153,0.842444,0.853569,27.1013
+r6-own,252,all+timing+peers+reports+moves+gaps+own,jump,0.847416,0.842841,0.85365,27.1999
+r6-trend,252,all+timing+peers+reports+moves+gaps+trend,jump,0.847665,0.842783,0.854316,27.2163
+r6-vix,252,all+timing+peers+reports+moves+gaps+vix,jump,0.8477,0.84259,0.854662,27.1753
+r6-without-own,252,all+timing+peers+reports+moves+gaps+trend+alphas+vix,jump,0.847811,0.842648,0.854847,27.2287
+r6-quant,252,all+timing+peers+reports+moves+gaps+own+trend+alphas+vix,jump,0.84758,0.842379,0.854665,27.2246
+r6-without-trend,252,all+timing+peers+reports+moves+gaps+own+alphas+vix,jump,0.847483,0.842378,0.854439,27.1506
+r6-without-alphas,252,all+timing+peers+reports+moves+gaps+own+trend+vix,jump,0.847933,0.84283,0.854886,27.1711
+r6-without-vix,252,all+timing+peers+reports+moves+gaps+own+trend+alphas,jump,0.84713,0.842335,0.853662,27.1876
