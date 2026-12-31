@@ -93,6 +93,9 @@ def waterfall(view: View, ticker: str, key: str, model: str | None = None) -> No
         model = usable[pick("Explain", list(usable), next(iter(usable)), key)]
     explanation = explanation_of(view, model)
     values = explanation.today.values
+    if ticker in view.prices_only:
+        st.caption(f"{ticker} is not among the stocks the models were tested on.")
+        return
     if ticker not in values.index:
         st.caption(f"The model did not score {ticker} today: some of its inputs are missing.")
         return

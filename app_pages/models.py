@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 import streamlit as st
 
-from app_pages import shap_views
+from app_pages import selected_stock, shap_views
 from app_pages.view import View
 from stockrec import diagnostics
 from ui import charts
@@ -134,10 +134,4 @@ def _drivers(view: View, model: str) -> None:
     shap_views.beeswarm(view, model)
     shap_views.related_inputs(view, model)
     st.subheader("One stock, step by step")
-    scored = list(view.data.analysis.explainable[model].today.index)
-    first = next((ticker for ticker in view.watch if ticker in scored), None)
-    ticker = st.selectbox(
-        "Stock", scored, index=scored.index(first) if first else 0, key="why", width=240
-    )
-    if ticker:
-        shap_views.waterfall(view, ticker, "models_why", model)
+    shap_views.waterfall(view, selected_stock.picker(view), "models_why", model)

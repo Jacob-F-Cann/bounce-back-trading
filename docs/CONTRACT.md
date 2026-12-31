@@ -26,6 +26,7 @@ bounce-back-trading/
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
     valuation.py  models.py  visualizations.py  evidence.py  range_test.py  equations.py
+    selected_stock.py                 the one stock selected, and the line that names it on every page
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
@@ -635,5 +636,7 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 **ui/styles.py:** `page_css(mode)`; `menu_icons_css(icons)` draws one Material Symbols icon beneath each tab of the page menu, in the order of `PAGES` in `app.py`. The labels hold no icon, so addresses such as `?page=Stock` stay short.
 
 **app_pages/sidebar.py:** source, refresh, find a stock, watchlist with whole-list switching and saving, the tests' answers (`guide.answers`) and facts about the data.
+
+**app_pages/selected_stock.py:** one selection for the whole app, `ticker` in the session and the address. `picker(view) -> str` draws the choice on Stock, Valuation (real prices only) and Models; `current(view) -> str` reads it anywhere; `line(view, page)` names it beneath the menu and says what the page covers, from `APPLIES_TO`, which needs an entry for every page.
 
 **App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.
