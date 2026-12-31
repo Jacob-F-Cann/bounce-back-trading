@@ -11,6 +11,7 @@ import pandas as pd
 from stockrec import (
     candidate_test,
     data,
+    drift,
     earnings,
     evaluate,
     features,
@@ -25,6 +26,7 @@ from stockrec import (
     risk,
     screen,
     synthetic,
+    trade_report,
 )
 from stockrec.config import Config
 
@@ -311,6 +313,17 @@ def _search_blend(args) -> None:
     print(pd.Series(row).to_string())
 
 
+def _drift(args) -> None:
+    """Report how the plain rules for drift after earnings did on dates up to 2017."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    filed = earnings.read_earnings()
+    for name, rule in {"Strict rules": drift.STRICT, "Broad set": drift.BROAD}.items():
+        trades = drift.drift_trades(prices, filed, rule, cfg)
+        tables = trade_report.strategy_tables(trades, drift.FIRST_DAY, cfg.cost_bps)
+        print(f"## {name}\n\n{trade_report.format_tables(tables)}\n")
+
+
 def _test_candidate(args) -> None:
     """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
     cfg = Config()
@@ -333,6 +346,7 @@ def _parser() -> argparse.ArgumentParser:
         _experiment,
         _search,
         _search_blend,
+        _drift,
         _test_candidate,
     )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
@@ -368,7 +382,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _search_blend, _test_candidate):
+        if run in (_experiment, _search, _search_blend, _drift, _test_candidate):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
