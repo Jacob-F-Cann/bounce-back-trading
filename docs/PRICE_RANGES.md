@@ -15,6 +15,7 @@ Written 30 December 2026, before any model was scored.
 | Former members | Companies that left one of those indexes and still have prices | In the "wide" runs | No, reported only |
 
 - The wider list is in `training_universe.csv`, from Wikipedia's lists of index members and changes on 30 December 2026. A former member counts only if its prices start at least a year before it left, because symbols get reused. A company also needs 400 days of prices by the end of 2017, and $1 million of daily trading on a date to be used on it.
+- Left out as bad data: any company with a price of zero or less, or with more than two one-day moves above 100%, up to the end of 2017.
 - Companies that failed or were bought mostly have no prices on Yahoo. The wider list makes that problem smaller, not absent.
 - Only 2006 to 2017 is scored. Later prices are cut off before anything is calculated, and 2018 onward stays held out until Jacob asks.
 
