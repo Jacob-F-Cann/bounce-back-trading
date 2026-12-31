@@ -71,7 +71,7 @@ Decisions that are easy to miss, for a chat without that memory:
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
 - [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on.
 - [ ] **The ensemble's target** (`docs/ENSEMBLE_PLAN.md`).
-- [ ] **Delete the leftover `stock-recommender/` folder** on Jacob's computer, and the old branch of that name. Look inside first.
+- [ ] **Delete the leftover `stock-recommender/` folder** on Jacob's computer, and the old branch of that name. **Not yet safe:** the Streamlit skill in `.claude/` and `.agents/` is a link into `stock-recommender/.venv`. Point it at the project's own `.venv` first, and check that nothing else uses the old folder.
 - [ ] **GIFs of the app with real prices,** for Jacob's website.
 
 ## Waiting
