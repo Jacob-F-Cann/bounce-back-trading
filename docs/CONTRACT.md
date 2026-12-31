@@ -17,6 +17,7 @@ bounce-back-trading/
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
+  docs/STRATEGY_PLAN.md               plan and test rules for three swing strategies, not built
   docs/search_results.csv             every try of the search, written by its commands
   docs/night_results.csv              every result, written by the experiment command
   docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
