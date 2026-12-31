@@ -63,7 +63,7 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`. So far: icons beneath the page titles, more sidebar options, and one database. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: reboot the Streamlit app and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`. So far: nothing since v0.7.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -87,3 +87,4 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
 - ~~Put the quant ideas search into `dev`~~ 31 December 2026. Four groups of inputs kept, four removed. The Visualizations page now counts all 351 tries.
 - ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.
+- ~~Release v0.7.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.7.0). Icons, sidebar options, one database, the longer watchlist and the finished search.
