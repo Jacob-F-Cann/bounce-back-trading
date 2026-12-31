@@ -58,3 +58,25 @@ def test_trend_and_vix_values(prices, vix, table):
     premium = np.log(vix.iloc[-1] / 100) - np.log(spy)
     assert np.allclose(table.loc[day, "vix_premium"], premium)
     assert table["trend_clean"].dropna().between(0, 1 + 1e-9).all()
+
+
+def test_shares_and_seasons(prices, table):
+    for name in ("top_days_63", "down_share_63", "factor_own_share"):
+        assert table[name].dropna().between(0, 1).all()
+        assert table[name].notna().any()
+    # The coming week of last year: the six trading days that follow this day one year ago.
+    sizes = prices["close"].xs("SYN_001", level="ticker").pct_change().abs()
+    day = 252 + 100  # only one earlier year is known here
+    date = sizes.index[day]
+    assert table.loc[(date, "SYN_001"), "season_max"] == pytest.approx(
+        sizes.iloc[day - 251 : day - 245].max()
+    )
+
+
+def test_own_moves_vanish_when_all_stocks_move_together():
+    dates = pd.bdate_range("2020-01-01", periods=400)
+    shared = np.random.default_rng(0).normal(0, 0.01, len(dates))
+    returns = pd.DataFrame({f"S{i}": shared * (i + 1) for i in range(8)}, index=dates)
+    out = quant_inputs._factor_inputs(returns)
+    assert out["factor_own_share"].iloc[-1].abs().max() < 1e-6
+    assert (out["factor_own_vol"].iloc[-1] < 0.1 * returns.std()).all()

@@ -54,3 +54,27 @@ The same two models with four random seeds each (seed 0 is round 6's):
 - **Tuning added nothing.** The best of 14 new settings scored 0.8471, below the settings already in use. This counts as the first round without a gain.
 
 Round 8 gives the three groups to all seven members of the best blend, and compares each with its old self.
+
+### Round 8: the best blend with the new inputs
+
+Same seven models and settings as `r5-blend`, with `own+trend+vix` added to each.
+
+| Model | Refitted | Before | After | Gain |
+|---|---|---|---|---|
+| Best single trees | yearly | 0.8471 | 0.8479 | +0.0008 |
+| Best single trees | every 63 days | 0.8480 | 0.8488 | +0.0009 |
+| Blend | yearly | 0.8484 | 0.8488 | +0.0004 |
+| Blend | every 63 days | 0.8488 | **0.8494** | +0.0006 |
+
+- The best score yet, and one set of trees now equals the old blend.
+- Every member gained when refitted every 63 days, by 0.0003 to 0.0009. Refitted yearly, two of the three networks did not.
+- The blend's top fifth caught slightly fewer 5% days than before: 27.3% against 27.4%.
+
+Round 9 adds four more groups to the best single trees. The mark is 0.8488.
+
+| Group | Idea | Source |
+|---|---|---|
+| `shape` | Whether volatility comes from few days or many, from falls or rises, and whether it repeats | Skew and semivariance studies |
+| `factors` | What five shared movements of all the stocks leave over | Avellaneda and Lee's eigenportfolios |
+| `links` | How a stock moves with the VIX and with SPY | Volatility strategies in `ruuOnChain/101-Quant-Strategies` |
+| `seasons` | The largest move in the same week of the last three years | Its calendar strategies |

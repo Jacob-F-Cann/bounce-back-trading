@@ -6,12 +6,11 @@ Each group is added to round five's best trees, then all of them, then all but o
 from pathlib import Path
 
 from stockrec.model_search import Candidate, load_candidates
-from stockrec.quant_inputs import RANKED, RAW
 
 round_5 = load_candidates(Path("experiments/search_round_5.py"))
 BEST = next(each for each in round_5 if each.name == "r5-boosted-27")
 
-GROUPS = [*RANKED, *RAW]
+GROUPS = ["own", "trend", "alphas", "vix"]
 
 
 def added(name: str, groups: list[str]) -> Candidate:
