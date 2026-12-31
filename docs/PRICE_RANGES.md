@@ -14,7 +14,7 @@ Written 30 December 2026, before any model was scored.
 | Other members | Other companies in the S&P 500, 400 and 600 today | In the "wide" runs | No, reported only |
 | Former members | Companies that left one of those indexes and still have prices | In the "wide" runs | No, reported only |
 
-- The wider list is in `training_universe.txt`. A former member counts only if its prices start at least a year before it left, because symbols get reused.
+- The wider list is in `training_universe.csv`, from Wikipedia's lists of index members and changes on 30 December 2026. A former member counts only if its prices start at least a year before it left, because symbols get reused. A company also needs 400 days of prices by the end of 2017, and $1 million of daily trading on a date to be used on it.
 - Companies that failed or were bought mostly have no prices on Yahoo. The wider list makes that problem smaller, not absent.
 - Only 2006 to 2017 is scored. Later prices are cut off before anything is calculated, and 2018 onward stays held out until Jacob asks.
 
@@ -37,7 +37,7 @@ The learned models are run twice: trained on the app's stocks, and on the wide l
 
 ## Marks to pass
 
-The simplest model within 0.5% of the best loss is chosen, in the order listed above. It passes if, on the app's stocks and for both horizons:
+The simplest model within 0.5% of the best loss, averaged over both horizons, is chosen: in the order listed above, and for the same model the one trained on fewer stocks first. It passes if, on the app's stocks and for both horizons:
 
 1. Its loss is lower than the rule's in 2006 to 2012 and in 2013 to 2017.
 2. The gain over the rule has a t-statistic of at least 3 across dates whose outcomes do not overlap.

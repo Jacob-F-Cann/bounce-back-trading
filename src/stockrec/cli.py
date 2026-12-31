@@ -21,6 +21,7 @@ from stockrec import (
     night,
     night_runs,
     past_scores,
+    range_search,
     recommend,
     risk,
     screen,
@@ -311,6 +312,23 @@ def _search_blend(args) -> None:
     print(pd.Series(row).to_string())
 
 
+def _compare_ranges(args) -> None:
+    """Score the models of price ranges on 2006 to 2017, and check the chosen one."""
+    cfg = Config()
+    own = data.read_tickers(args.universe)
+    groups = range_search.read_companies()
+    prices = data.read_cached_prices([*own, *groups.index, range_search.VIX], cfg, args.cache)
+    results = range_search.compare(prices, earnings.read_earnings(), own, groups, cfg, args.jobs)
+    results.to_csv(range_search.RESULTS, float_format="%.5g")
+    print(results.to_string(float_format="{:.3f}".format))
+    summaries = {horizon: results.loc[horizon, "own"] for horizon in range_search.HORIZONS}
+    chosen = range_search.choose(summaries)
+    print(f"\nChosen: {chosen}")
+    for horizon, summary in summaries.items():
+        for mark, passed in range_search.marks(summary, chosen).items():
+            print(f"- {horizon} days, {mark}: {'pass' if passed else 'FAIL'}")
+
+
 def _test_candidate(args) -> None:
     """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
     cfg = Config()
@@ -333,6 +351,7 @@ def _parser() -> argparse.ArgumentParser:
         _experiment,
         _search,
         _search_blend,
+        _compare_ranges,
         _test_candidate,
     )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
@@ -364,11 +383,13 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
             sub.add_argument("--only", nargs="*", metavar="NAME", help="score only these models")
             sub.add_argument("--top", type=int, default=15, help="leaderboard rows to print")
+        if run is _compare_ranges:
+            sub.add_argument("--jobs", type=int, default=1, help="years to fit at once")
         if run is _test_candidate:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _search_blend, _test_candidate):
+        if run in (_experiment, _search, _search_blend, _compare_ranges, _test_candidate):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
