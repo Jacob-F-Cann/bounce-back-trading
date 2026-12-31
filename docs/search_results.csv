@@ -337,3 +337,16 @@ r9-without-shape,63,all+timing+peers+reports+moves+gaps+own+trend+vix+factors+li
 r9-without-factors,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+links+seasons,jump,0.849027,0.844659,0.854979,27.2615
 r9-without-links,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+factors+seasons,jump,0.849224,0.845102,0.85484,27.1917
 r9-without-seasons,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+factors+links,jump,0.848917,0.844249,0.855276,27.2369
+r10-without-sizes,63,all+reports+moves+gaps+volume+peers+timing+spy+crowd+own+trend+vix+seasons,jump,0.848167,0.84305,0.855138,27.2862
+r10-boosted-27,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons,jump,0.849308,0.844464,0.855909,27.2328
+r10-boosted-22,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons,jump,0.848544,0.844335,0.85428,27.3026
+r10-forest-00,63,all+timing+peers+own+trend+vix+seasons,jump,0.845152,0.841253,0.850464,27.1629
+r10-network-05,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons,level,0.8471,0.842957,0.852745,27.1835
+r10-network-17,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons,level,0.845912,0.842246,0.850908,27.1465
+r10-network-08,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons,level,0.846154,0.843246,0.850116,27.2163
+r10-old-seed-1,63,all+timing+peers+reports+moves+gaps+own+trend+vix,jump,0.848668,0.843827,0.855264,27.2451
+r10-seasons-seed-1,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons,jump,0.84918,0.844851,0.855078,27.2122
+r10-old-seed-2,63,all+timing+peers+reports+moves+gaps+own+trend+vix,jump,0.848462,0.84392,0.85465,27.3108
+r10-seasons-seed-2,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons,jump,0.848907,0.844798,0.854505,27.2697
+r10-blend-trees,63,r10-without-sizes+r10-boosted-27+r10-boosted-22+r10-forest-00,blend,0.84933,0.844952,0.855295,27.3616
+r10-blend,63,r10-without-sizes+r10-boosted-27+r10-boosted-22+r10-forest-00+r10-network-05+r10-network-17+r10-network-08,blend,0.849815,0.84592,0.855122,27.3608

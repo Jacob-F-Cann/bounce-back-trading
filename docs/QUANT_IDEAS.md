@@ -100,3 +100,25 @@ Refitted every 63 days. The mark is 0.8488.
 - The run was stopped once, before any score was saved, because the computer's fan was loud. It was started again unchanged.
 
 Round 10 adds only `seasons` to every member of the best blend, whose mark is 0.8494, and refits the single trees with two more random seeds, with and without it. If the blend gains less than 0.0005, the search stops.
+
+### Round 10: the best blend with the same week of past years
+
+Refitted every 63 days, with `seasons` added to each of the seven members.
+
+| Model | Before | After | Gain |
+|---|---|---|---|
+| Blend | 0.8494 | 0.8498 | +0.0004 |
+| Blend of the trees only | 0.8490 | 0.8493 | +0.0003 |
+| Best single trees, seed 0 | 0.8488 | 0.8493 | +0.0005 |
+| Best single trees, seed 1 | 0.8487 | 0.8492 | +0.0005 |
+| Best single trees, seed 2 | 0.8485 | 0.8489 | +0.0004 |
+
+- **No gain by the rule set beforehand.** The blend rose by 0.00038, under the 0.0005 mark. This is the second round in a row without a gain, so the search stops.
+- `seasons` helped the single trees with all three seeds, by 0.00048 on average. It is probably a real effect, and too small to matter.
+- The blend's top fifth caught 27.4% of stocks with a 5% day, against 27.3% before.
+
+## Conclusion
+
+Ideas from the two repositories moved the best score from 0.8488 to 0.8494 by the rule, or 0.8498 counting a last step too small to accept. What helped was the VIX, trend, the stock's own part of its moves, and slightly the same week of past years. The formulas from WorldQuant, the shape of volatility, shared factors and links to the VIX did not.
+
+These scores are on 2006 to 2017, the same years used to choose the models, so they are flattering. Nothing here was scored on 2018 or later, and nothing is in the app.
