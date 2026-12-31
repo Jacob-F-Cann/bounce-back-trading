@@ -1,6 +1,6 @@
 # Three swing strategies: plan and test rules
 
-Written 30 December 2026, before any result of these strategies was calculated. Setups were counted, to check that there are enough; what happened after them was not looked at. Results are in `STRATEGY_RESULTS.md`. The plain rules of all three have been run; no model has.
+Written 30 December 2026, before any result of these strategies was calculated. Setups were counted, to check that there are enough; what happened after them was not looked at. Results are in `STRATEGY_RESULTS.md`. Steps 1 to 5 are done: the plain rules and the models have been run.
 
 ## Question
 

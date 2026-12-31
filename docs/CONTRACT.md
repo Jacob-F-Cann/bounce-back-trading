@@ -55,7 +55,8 @@ bounce-back-trading/
     search_summary.py  reads the leaderboard for the Visualizations page
     teaching.py    one made-up problem with a known answer, learned by every approach
     setups.py      what the three swing strategies share when they look for setups
-    drift.py  breakout.py  dip.py   the setups and exits of each strategy
+    drift.py  breakout.py  dip.py   the setups, exits and own inputs of each strategy
+    trade_models.py  models that choose which of a strategy's trades to keep
     trades.py      simulates past trades from setups; it places no orders
     trade_report.py  how a strategy's trades did, as tables and text
     networks.py    SizeNetwork, the search's neural network (PyTorch)
@@ -491,6 +492,7 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
 stockrec strategy drift|breakout|dip [--cache DIR] [--universe F]  # how the plain rules did
+stockrec strategy-models drift|breakout|dip FILE [--jobs N] [--cache DIR] [--universe F]
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -532,11 +534,22 @@ def add_results(trades, cost_bps) -> pd.DataFrame  # adds net, and result = net 
 FIRST_DAY, LAST_DAY  # 2006-01-01, 2017-12-31: nothing later is used
 def known_bars(prices, cfg) -> Bars
 def traded_enough(bars, cfg) -> pd.DataFrame
+def times_usual_volume(bars) -> pd.DataFrame
 def busy(bars, times) -> pd.DataFrame
+def values_at(table, tickers, days) -> np.ndarray
 def list_setups(found, **columns) -> pd.DataFrame
-# drift.py, breakout.py, dip.py: each has STRICT and BROAD rules, and
-def find_setups([earnings,] bars, rule, cfg) -> pd.DataFrame  # only drift takes earnings
-def find_trades(prices, earnings, rule, cfg) -> pd.DataFrame
+def find_trades(strategy, bars, earnings, rule, cfg) -> pd.DataFrame  # strategy: one of the next three
+# drift.py, breakout.py, dip.py: each has STRICT and BROAD rules, FIRST_SCORED, and
+def find_setups(bars, earnings, rule, cfg) -> pd.DataFrame
+def exits(bars) -> Exits
+def own_inputs(setups, bars, earnings) -> pd.DataFrame  # known at the signal's close
+# trade_models.py
+Picker(name, model, inputs="own", target="result")
+def prepare(strategy, prices, earnings, cfg) -> TradeData
+def keep_by_model(picker, data, cfg) -> pd.Series  # True for the strict trades to keep
+def summarise(kept, data, cfg) -> dict
+def checks(row) -> dict  # the plan's four marks
+def run(strategy, pickers, data, cfg, jobs=1, results=RESULTS) -> pd.DataFrame
 # trade_report.py
 def strategy_tables(trades, first_day, cost_bps) -> dict  # periods, years, reasons, failures
 def format_tables(tables) -> str
@@ -544,6 +557,8 @@ def format_tables(tables) -> str
 
 - `setups` needs `ticker, signal`, and `stop` (a price) or `loss` (a share of the price paid). A signal is known at its close; the trade is bought at the next open.
 - `group` is the average stock's return, bought and held over the same days.
+- A models file defines `PICKERS`. `inputs` is `own`, `price` (adds `FEATURES`) or `all` (adds `extra_inputs.py`); `target` is `result` or `beat`.
+- A name is tried once per strategy. `docs/strategy_tries.csv` has one row per try: `strategy, name, inputs, target`, the columns of `summarise`, and `passed`. Never edit it.
 
 ## Night experiments
 

@@ -1,6 +1,6 @@
 # Three swing strategies: results
 
-Rules: `STRATEGY_PLAN.md`. All results are on dates up to 2017. Nothing from 2018 on has been scored. No model has been tried yet.
+Rules: `STRATEGY_PLAN.md`. All results are on dates up to 2017. Nothing from 2018 on has been scored.
 
 ## Verdict on the plain rules: no edge in any of the three
 
@@ -19,6 +19,34 @@ Strict rules, 2006 to 2017, average per trade. "Random" means buying random stoc
 - **Breakouts lose to the average stock** in 9 of 12 years.
 
 For a model, results spread by about 9 points per trade for drift, 8 for breakouts and 3.5 for dips. The kept half has to do better by about twice the spread divided by the square root of the number of trades to stand out from luck: 0.5 points for drift, 0.4 for breakouts and 0.2 for dips.
+
+## Can a model pick the better trades? Not well enough
+
+28 models were tried on each strategy: logistic and ridge regression, boosted trees and random forests. Each learned yearly from earlier trades only. **None of the 84 tries passes all four marks of the plan.** All are in `strategy_tries.csv`.
+
+The try with the highest t for each strategy. Results are per trade, after costs, against the average stock:
+
+| Strategy | Model | Kept | All trades | Kept trades | At 0.25% each way | Gain | t over all | t over calm half | t over strong half |
+|---|---|---|---|---|---|---|---|---|---|
+| Drift | `boosted-8x200-result-all` | 592 of 1,016 | -0.11% | +0.45% | +0.14% | +0.56% | 2.6 | 1.6 | 1.6 |
+| Breakout | `boosted-4x100-result-all` | 1,266 of 1,826 | -0.77% | -0.38% | -0.69% | +0.38% | 2.8 | 2.2 | 2.0 |
+| Dip | `forest-100-beat-all` | 669 of 1,254 | -0.33% | +0.01% | -0.29% | +0.34% | 3.9 | 3.0 | 2.1 |
+
+How many of the 28 meet each mark:
+
+| Strategy | Keeps 30 to 70%, and 300 trades | Kept trades beat the average stock | Gain in both halves, and without any year | t of at least 2 over all trades and both filters |
+|---|---|---|---|---|
+| Drift | 22 | 12 | 16 | 0 |
+| Breakout | 13 | 0 | 10 | 1 |
+| Dip | 26 | 0 | 26 | 1 |
+
+- **Drift comes closest.** Twelve models keep trades that beat the average stock even at the higher cost. But the lead over the two simple filters is never clear: the highest t is 1.8.
+- **Dips are the easiest to sort.** All 28 models gain. They only turn a losing strategy into one that breaks even, and the higher cost makes it lose again.
+- **Breakouts still lose** after every model's choice.
+- **The best of 28 tries looks better than it is.** The models also share data, so many gains above zero are not many separate signs.
+- The missing failed companies flatter all of this, dips the most.
+
+A network was not tried, because the plan allows one only if the simpler models find something. The best try of each strategy was computed again with a separately written loop, and gave the same trades kept and the same results. For dips, the plan's input "whether a report caused it" is covered by the days since the last report, which only the `all` group has.
 
 ## How it was run and checked
 
