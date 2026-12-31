@@ -71,7 +71,7 @@ Decisions that are easy to miss, for a chat without that memory:
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
 - [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on.
 - [ ] **The ensemble's target** (`docs/ENSEMBLE_PLAN.md`).
-- [ ] **Delete the leftover `stock-recommender/` folder** on Jacob's computer, and the old branch of that name. **Not yet safe:** the Streamlit skill in `.claude/` and `.agents/` is a link into `stock-recommender/.venv`. Point it at the project's own `.venv` first, and check that nothing else uses the old folder.
+- [ ] **Whether to delete the old `stock-recommender` branch** on GitHub. Everything in it is in v0.6.0.
 - [ ] **GIFs of the app with real prices,** for Jacob's website.
 
 ## Waiting
@@ -86,3 +86,4 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Release v0.6.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.6.0).
 - ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
 - ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
+- ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
