@@ -1,9 +1,10 @@
 """SHAP values: how much each input pushed a model's score up or down, in log-odds."""
 
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 
 SAMPLE = 2000  # past rows explained: enough for a clear picture, quick to calculate
@@ -23,6 +24,26 @@ class Explanation(NamedTuple):
     interactions: pd.DataFrame  # input x input: average size of each joint effect
 
 
+class Explainable(NamedTuple):
+    """A fitted model with the rows to explain. Explaining trees takes seconds, so it can wait."""
+
+    model: Any
+    today: pd.DataFrame  # ranked inputs, one row per stock
+    past: pd.DataFrame  # ranked inputs of a random sample of the training rows
+
+
+def explainable(model, today: pd.DataFrame, training_rows: pd.DataFrame) -> Explainable:
+    past = training_rows.sample(min(SAMPLE, len(training_rows)), random_state=0)
+    return Explainable(model, today, past)
+
+
+def explain(item: Explainable) -> Explanation:
+    """SHAP values and interactions of a logistic regression or of gradient-boosted trees."""
+    if isinstance(item.model, HistGradientBoostingClassifier):
+        return _explain_trees(item)
+    return _explain_linear(item)
+
+
 def linear_values(model, X: pd.DataFrame) -> pd.DataFrame:
     """SHAP values of a scaler and logistic regression, measured from the training average."""
     if not isinstance(model[-1], LogisticRegression):
@@ -31,41 +52,34 @@ def linear_values(model, X: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(values, index=X.index, columns=X.columns)
 
 
-def _sample(training_rows: pd.DataFrame) -> pd.DataFrame:
-    return training_rows.sample(min(SAMPLE, len(training_rows)), random_state=0)
-
-
-def explain_linear(model, today: pd.DataFrame, training_rows: pd.DataFrame) -> Explanation:
+def _explain_linear(item: Explainable) -> Explanation:
     """Each input acts on its own in a linear model, so every interaction is zero."""
-    past = _sample(training_rows)
-    names = today.columns
+    names = item.today.columns
     return Explanation(
-        baseline=float(model[-1].intercept_[0]),
-        today=Explained(linear_values(model, today), today),
-        past=Explained(linear_values(model, past), past),
+        baseline=float(item.model[-1].intercept_[0]),
+        today=Explained(linear_values(item.model, item.today), item.today),
+        past=Explained(linear_values(item.model, item.past), item.past),
         interactions=pd.DataFrame(0.0, index=names, columns=names),
     )
 
 
-def explain_trees(model, today: pd.DataFrame, training_rows: pd.DataFrame) -> Explanation:
-    """SHAP values and interactions of a gradient-boosted tree classifier."""
+def _explain_trees(item: Explainable) -> Explanation:
     import shap  # here because it takes seconds to import and most commands never need it
 
-    explainer = shap.TreeExplainer(model)
+    explainer = shap.TreeExplainer(item.model)
 
-    def explain(X: pd.DataFrame) -> Explained:
+    def explained(X: pd.DataFrame) -> Explained:
         values = explainer.shap_values(X) if len(X) else np.empty(X.shape)
         return Explained(pd.DataFrame(values, index=X.index, columns=X.columns), X)
 
-    past = _sample(training_rows)
     # A joint effect is split equally between its two inputs, so the two halves are added.
-    joint = 2 * np.abs(explainer.shap_interaction_values(past)).mean(axis=0)
+    joint = 2 * np.abs(explainer.shap_interaction_values(item.past)).mean(axis=0)
     np.fill_diagonal(joint, 0.0)
-    names = today.columns
+    names = item.today.columns
     return Explanation(
         baseline=float(np.ravel(explainer.expected_value)[0]),
-        today=explain(today),
-        past=explain(past),
+        today=explained(item.today),
+        past=explained(item.past),
         interactions=pd.DataFrame(joint, index=names, columns=names),
     )
 

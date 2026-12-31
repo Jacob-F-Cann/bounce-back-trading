@@ -56,7 +56,7 @@ def test_no_edge_falls_back_to_the_screen(prices, now, monkeypatch):
     monkeypatch.setattr(recommend, "evaluate", no_edge)
     analysis = analyse(prices, CFG, "synthetic")  # the failed model is explained, never used
     assert analysis.prob is None and analysis.contributions is None
-    assert "report" in analysis.explanations
+    assert "report" in analysis.explainable
     cfg = replace(CFG, interest_weight=0.0)
     table = run_pipeline(prices, WATCH, cfg, "synthetic").recommendations
     assert (table["signal_source"] == "screen").all()
@@ -237,7 +237,7 @@ def test_the_ai_era_is_reported_but_decides_nothing(jump_prices):
     filed = make_earnings(jump_prices)
     cfg = replace(CFG, ai_era_from="2025-09-01")
     analysis = analyse(jump_prices, cfg, "synthetic", filed)
-    assert set(analysis.ai_era) == set(analysis.explanations) == {"report", "risk", "jump"}
+    assert set(analysis.ai_era) == set(analysis.explainable) == {"report", "risk", "jump"}
     for name, recent in analysis.ai_era.items():
         gate = getattr(analysis, name)
         assert gate.by_date.index.max() < pd.Timestamp("2025-09-01") <= recent.by_date.index.min()

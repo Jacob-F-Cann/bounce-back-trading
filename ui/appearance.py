@@ -25,7 +25,7 @@ SIDEBAR_OPTIONS = {"backgroundColor": "surface", "secondaryBackgroundColor": "ra
 
 def picker() -> str:
     """Draw the controls and return the chosen key of TOKENS. The URL remembers the choice."""
-    with st.sidebar:
+    with st.expander("Appearance", icon=":material/palette:"):
         dark = st.toggle("Dark mode", STARTS_DARK, key="dark", bind="query-params")
         scheme = st.segmented_control(
             "Colour scheme",

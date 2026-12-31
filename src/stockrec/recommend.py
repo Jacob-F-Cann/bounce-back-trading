@@ -7,7 +7,7 @@ import pandas as pd
 
 from stockrec.config import FEATURES, JUMP_FEATURES, RISK_FEATURES, Config
 from stockrec.evaluate import EvalReport, evaluate, in_ai_era
-from stockrec.explain import Explanation, explain_linear, explain_trees
+from stockrec.explain import Explainable, explainable, linear_values
 from stockrec.features import (
     compute_features,
     get_calendar,
@@ -58,7 +58,8 @@ class Analysis:
     jump: JumpReport | None = None  # jump and today_jump are None without earnings data
     today_jump: pd.DataFrame | None = None
     # Keyed by "report", "risk" and "jump". A model is explained even if it failed its gate.
-    explanations: dict[str, Explanation] = field(default_factory=dict)
+    # Pass one to explain.explain for its SHAP values.
+    explainable: dict[str, Explainable] = field(default_factory=dict)
     # The same tests on AI-era dates: a caution that never decides anything. May be empty.
     ai_era: dict[str, EvalReport | RiskReport | JumpReport] = field(default_factory=dict)
     ai_era_froth: pd.Series | None = None  # dist_sma_200 of each row of ai_era["jump"].scored
@@ -70,7 +71,7 @@ class Assessment(NamedTuple):
     report: EvalReport | RiskReport | JumpReport
     ai_era: EvalReport | RiskReport | JumpReport | None
     today: pd.DataFrame | pd.Series | None
-    explanation: Explanation
+    explainable: Explainable
 
 
 def interest_scores(
@@ -180,11 +181,11 @@ def _assess_returns(features, labels, screen, calendar, cfg: Config, saved) -> A
 
     model = fit_final(features, labels, calendar, cfg)
     X = _today_ranks(features, calendar, FEATURES)
-    explanation = explain_linear(model, X, training_rows(features, calendar, cfg))
+    item = explainable(model, X, training_rows(features, calendar, cfg))
     today = None
     if report.has_edge and cfg.trust_return_model:
         today = pd.Series(model.predict_proba(X)[:, 1], index=X.index)
-    return Assessment(report, recent, today, explanation)
+    return Assessment(report, recent, today, item)
 
 
 def _assess_risk(features, labels, calendar, cfg: Config, saved) -> Assessment:
@@ -198,8 +199,8 @@ def _assess_risk(features, labels, calendar, cfg: Config, saved) -> Assessment:
     model = fit_final(features, labels, calendar, cfg, RISK_FEATURES, "high_vol")
     today = current_risk(features, calendar, cfg, model if report.reliable else None)
     past = training_rows(features, calendar, cfg, RISK_FEATURES)
-    explanation = explain_linear(model, _today_ranks(features, calendar, RISK_FEATURES), past)
-    return Assessment(report, recent, today, explanation)
+    item = explainable(model, _today_ranks(features, calendar, RISK_FEATURES), past)
+    return Assessment(report, recent, today, item)
 
 
 def _assess_jumps(
@@ -218,8 +219,8 @@ def _assess_jumps(
     model = fit_today(features, labels, calendar, cfg)
     today = current_jump(features, calendar, cfg, model if report.reliable else None)
     past = training_rows(features, calendar, cfg, JUMP_FEATURES, cfg.jump_horizon)
-    explanation = explain_trees(model, _today_ranks(features, calendar, JUMP_FEATURES), past)
-    return Assessment(report, recent, today, explanation), froth
+    item = explainable(model, _today_ranks(features, calendar, JUMP_FEATURES), past)
+    return Assessment(report, recent, today, item), froth
 
 
 def _assess_monthly(prices, calendar, cfg: Config, saved: dict) -> Monthly:
@@ -270,6 +271,9 @@ def analyse(
     if earnings is not None and len(earnings):
         jump, froth = _assess_jumps(prices, earnings, calendar, cfg, saved.get("jump"))
 
+    contributions = None
+    if returns.today is not None:
+        contributions = linear_values(returns.explainable.model, returns.explainable.today)
     assessed = {"report": returns, "risk": risk} | ({"jump": jump} if jump else {})
     return Analysis(
         source=source,
@@ -280,10 +284,10 @@ def analyse(
         screen=monthly.screen,
         today_risk=risk.today,
         prob=returns.today,
-        contributions=None if returns.today is None else returns.explanation.today.values,
+        contributions=contributions,
         jump=jump.report if jump else None,
         today_jump=jump.today if jump else None,
-        explanations={name: result.explanation for name, result in assessed.items()},
+        explainable={name: result.explainable for name, result in assessed.items()},
         ai_era={name: result.ai_era for name, result in assessed.items() if result.ai_era},
         ai_era_froth=froth,
     )

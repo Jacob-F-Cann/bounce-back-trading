@@ -134,7 +134,7 @@ def _drivers(view: View, model: str) -> None:
     shap_views.beeswarm(view, model)
     shap_views.related_inputs(view, model)
     st.subheader("One stock, step by step")
-    scored = list(view.data.analysis.explanations[model].today.values.index)
+    scored = list(view.data.analysis.explainable[model].today.index)
     first = next((ticker for ticker in view.watch if ticker in scored), None)
     ticker = st.selectbox(
         "Stock", scored, index=scored.index(first) if first else 0, key="why", width=240
