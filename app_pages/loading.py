@@ -14,12 +14,14 @@ from stockrec import (
     exposure,
     past_scores,
     recommend,
+    saved_analysis,
     sec,
     sec_accounts,
     synthetic,
     views,
 )
 from stockrec.config import Config
+from stockrec.explain import Explanation, explain
 from stockrec.sec_accounts import CheckedAccounts
 
 ROOT = Path(__file__).parents[1]
@@ -31,6 +33,7 @@ KEEP_FOR = "12h"  # testing the models on real prices is slow
 # Full paths, because a host may start the app from the repository root.
 PRICE_CACHE = ROOT / "data" / "cache"
 EARNINGS_FILE = ROOT / "earnings.csv"  # in git, because fetching it takes minutes
+ANALYSIS_FILE = ROOT / "data" / "analysis.pickle"  # so that a restart need not repeat it
 HEADLINES_FILE = ROOT / "data" / "headlines.csv"
 COLLECTIONS_FILE = ROOT / "data" / "collections.csv"  # when headlines were collected
 CIKS_FILE = ROOT / "ciks.csv"
@@ -139,8 +142,20 @@ def analyse(source, tickers):
         problem = f"Earnings file ignored: {exc}"
     kind = "synthetic" if source == DEMO else "yfinance"
     past = None if source == DEMO else past_scores.load(PAST_SCORES, tickers)
-    analysis = recommend.analyse(prices, CONFIGS[source], kind, earnings=filed, past=past)
+    cfg = CONFIGS[source]
+    key = None if source == DEMO else saved_analysis.key_for(prices, filed, past, cfg)
+    analysis = saved_analysis.load(ANALYSIS_FILE, key) if key else None
+    if analysis is None:
+        analysis = recommend.analyse(prices, cfg, kind, earnings=filed, past=past)
+        if key:
+            saved_analysis.save(ANALYSIS_FILE, key, analysis)
     return analysis, filed, problem, past.saved_on if past else None
+
+
+@st.cache_data(ttl=KEEP_FOR, max_entries=6, show_spinner="Explaining the model...")
+def explanation(source: str, tickers: tuple[str, ...], model: str) -> Explanation:
+    """SHAP values for one key of Analysis.explainable, worked out when a page first asks."""
+    return explain(analyse(source, tickers)[0].explainable[model])
 
 
 @st.cache_data(ttl=KEEP_FOR)
@@ -168,6 +183,7 @@ def refresh_prices(source: str, tickers: tuple[str, ...], watchlist: list[str]) 
     """Drop the cached results for these names and fetch prices that have gone stale."""
     for cached in (load, analyse, closes):
         cached.clear(source, tickers)
+    explanation.clear()
     ranked.clear()
     load(source, tickers, _max_age=REFRESH_AGE_HOURS)
     load_extra.clear()
@@ -203,6 +219,7 @@ def update_earnings(source: str, tickers: tuple[str, ...]) -> None:
     earnings.update_earnings(list(tickers), CIKS_FILE, EARNINGS_FILE)
     newest_filing.clear()
     analyse.clear(source, tickers)
+    explanation.clear()
     ranked.clear()
 
 

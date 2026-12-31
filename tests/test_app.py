@@ -50,6 +50,11 @@ def no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_saved_analysis(monkeypatch, tmp_path):
+    monkeypatch.setattr(loading, "ANALYSIS_FILE", tmp_path / "analysis.pickle")
+
+
+@pytest.fixture(autouse=True)
 def theme_restored():
     """The app sets Streamlit's theme for the whole process, so put it back."""
     before = {k: config.get_option(k) for k in config.get_config_options() if "theme." in k}
@@ -628,3 +633,31 @@ def test_valuation_shows_where_figures_come_from(real, monkeypatch):
     assert figures.loc["Interest", "Source"] == "SEC"
     assert figures.loc["Sales", "Source"] == "Yahoo"
     assert differences.loc["Operating profit"].tolist() == ["$16.0M", "$12.0M", "-25.0%"]
+
+
+def test_a_restart_reads_the_saved_analysis(real, monkeypatch):
+    before = ok(start("Stock", "Real prices"))
+    assert loading.ANALYSIS_FILE.exists()
+    st.cache_data.clear()
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the analysis was repeated")
+
+    monkeypatch.setattr(recommend, "analyse", refuse)
+    after = ok(start("Stock", "Real prices"))
+    assert [m.value for m in after.metric] == [m.value for m in before.metric]
+
+
+def test_simulated_prices_are_never_saved():
+    ok(start("Market"))
+    assert not loading.ANALYSIS_FILE.exists()
+
+
+def test_the_menu_is_there_even_if_loading_fails(fresh, monkeypatch):
+    def fail(*args):
+        raise ValueError("no prices")
+
+    monkeypatch.setattr(loading, "read_dataset", fail)
+    at = AppTest.from_file(APP, default_timeout=90).run()
+    assert "no prices" in at.error[0].value
+    assert len(next(w for w in at.segmented_control if w.key == "page").options) == 11

@@ -8,6 +8,7 @@ import pytest
 
 from stockrec import database, jump, modelling_db, screening_db, views
 from stockrec.config import JUMP_FEATURES
+from stockrec.explain import explain
 from stockrec.features import get_calendar, make_jump_labels
 from stockrec.model import rank_features
 from stockrec.recommend import analyse, recommend
@@ -223,7 +224,7 @@ def test_shap_values_add_up_to_todays_scores(modelled, run):
     np.testing.assert_allclose(saved["probability"], today[saved.index], atol=1e-6)
     effects = query(path, "SELECT SUM(effect) AS e FROM shap_values WHERE model = 'jump'")
     assert effects["e"][0] == pytest.approx(
-        run[2].explanations["jump"].today.values.to_numpy().sum()
+        explain(run[2].explainable["jump"]).today.values.to_numpy().sum()
     )
 
 

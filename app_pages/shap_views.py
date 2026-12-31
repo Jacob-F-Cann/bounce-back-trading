@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from app_pages import loading
 from app_pages.view import View
 from stockrec import explain, views
 from stockrec.config import FEATURE_NAMES, JUMP_FEATURE_NAMES
@@ -9,10 +10,14 @@ from ui import charts
 from ui.components import chart, pick
 
 INPUT_NAMES = FEATURE_NAMES | JUMP_FEATURE_NAMES
-# Analysis.explanations key -> the model's name in the app.
+# Analysis.explainable key -> the model's name in the app.
 MODEL_NAMES = {"jump": "5% day", "risk": "High volatility", "report": "Beats the market"}
 BEESWARM_ROWS = 600  # more dots hide each other
 PAST, TODAY = "Past dates", "Today"
+
+
+def explanation_of(view: View, model: str) -> explain.Explanation:
+    return loading.explanation(view.data.source, view.data.tickers, model)
 
 
 def in_use(view: View, model: str) -> bool:
@@ -26,7 +31,7 @@ def in_use(view: View, model: str) -> bool:
 
 def beeswarm(view: View, model: str) -> None:
     """Every input's effect on many stocks at once."""
-    explanation = view.data.analysis.explanations[model]
+    explanation = explanation_of(view, model)
     if not in_use(view, model):
         st.warning("The app does not use this model. The charts show what it learned, not advice.")
     when = pick("Show", [PAST, TODAY], PAST, "shap_when")
@@ -47,7 +52,7 @@ def beeswarm(view: View, model: str) -> None:
 
 def related_inputs(view: View, model: str) -> None:
     """A scatterplot for each pair of inputs that changes each other's effect."""
-    explanation = view.data.analysis.explanations[model]
+    explanation = explanation_of(view, model)
     st.subheader("Inputs that work together")
     if not explanation.interactions.to_numpy().any():
         st.caption(
@@ -81,18 +86,18 @@ def related_inputs(view: View, model: str) -> None:
 
 def waterfall(view: View, ticker: str, key: str, model: str | None = None) -> None:
     """How one stock's chance is built up. Without `model`, the viewer picks one in use."""
-    explanations = view.data.analysis.explanations
     if model is None:
         usable = {MODEL_NAMES[name]: name for name in MODEL_NAMES if in_use(view, name)}
         if not usable:
             return
         model = usable[pick("Explain", list(usable), next(iter(usable)), key)]
-    values = explanations[model].today.values
+    explanation = explanation_of(view, model)
+    values = explanation.today.values
     if ticker not in values.index:
         st.caption(f"The model did not score {ticker} today: some of its inputs are missing.")
         return
     contributions = values.loc[ticker].rename(INPUT_NAMES)
-    steps = views.probability_steps(explanations[model].baseline, contributions)
+    steps = views.probability_steps(explanation.baseline, contributions)
     fig = charts.shap_waterfall(
         steps, f"{ticker}: {MODEL_NAMES[model]}", mode=view.mode, synthetic=view.data.synthetic
     )

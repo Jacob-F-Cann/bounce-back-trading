@@ -60,6 +60,7 @@ bounce-back-trading/
     finbert.py  optional headline tone from a language model
     reasons.py  the reasons text of the recommendations
     past_scores.py  saves and loads the scores of finished tests
+    saved_analysis.py  keeps the last real-price analysis in data/, for a quick restart
     recommend.py  interest, ranking, the pipeline
     views.py  look-back calculations for display
     exposure.py  groups that move together, sensitivity to yardsticks
@@ -81,7 +82,7 @@ Generated and git-ignored: `data/`, `artifacts/`.
 - **Calendar**: the benchmark's sorted dates (`pd.DatetimeIndex`). All day counts are positions in this calendar.
 - Data at date *t* means "known after the close of *t*".
 - Floats are float64. Missing means NaN, never a sentinel.
-- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
+- Functions do not mutate inputs. Only `accounts.py`, `data.py`, `earnings.py`, `sec.py`, `sec_accounts.py`, `news.py`, `night_runs.py`, `finbert.py`, `past_scores.py`, `saved_analysis.py`, `database.py`, `screening_db.py`, `modelling_db.py`, `cli.py` and the app do I/O. `src/stockrec` calculates; `ui/` only presents (it computes no metrics).
 - `source` is `"yfinance"` or `"synthetic"`. All user-facing output for synthetic runs must show `SYNTHETIC DATA`.
 
 ## config.py
@@ -240,8 +241,8 @@ class Explanation(NamedTuple): baseline, today, past, interactions
     # today: Explained, index ticker; past: up to SAMPLE training rows, index (date, ticker)
     # interactions: input x input, average size of each joint effect; all zero for a linear model
 def linear_values(model, X) -> pd.DataFrame                  # ValueError unless a logit
-def explain_linear(model, today, training_rows) -> Explanation
-def explain_trees(model, today, training_rows) -> Explanation
+def explainable(model, today, training_rows) -> Explainable  # model, today, past: nothing is calculated yet
+def explain(item: Explainable) -> Explanation  # takes seconds for trees
 def related_inputs(explanation, min_share=0.1, most=4) -> list[tuple[str, str]]  # strongest first
 
 # evaluate.py
@@ -348,6 +349,11 @@ def score_titles(titles: list[str]) -> pd.DataFrame     # positive, negative, ne
 # reasons.py
 def write_reasons(table, features_now, screen_now, cfg, contributions=None) -> pd.Series
 
+# saved_analysis.py   (a pickle: written and read only in data/, never shared)
+def key_for(prices, earnings, past, cfg) -> str  # changes with data, settings, code and libraries
+def save(path, key, analysis) -> None
+def load(path, key) -> Analysis | None  # None unless the key matches
+
 # past_scores.py   (scores only: no prices and no outcomes)
 class PastScores(NamedTuple): saved_on, tables   # tables: "report", "risk", "jump", oos schema
 def save(folder: Path, tables, tickers) -> None
@@ -358,7 +364,7 @@ def load(folder: Path, tickers) -> PastScores | None   # None if the scoring cod
 class RunResult: source, asof, report, recommendations, risk, jump=None
 @dataclass(frozen=True)
 class Analysis: source, asof, report, risk, features, screen, today_risk, prob, contributions, jump=None, today_jump=None,
-    explanations={}, ai_era={}, ai_era_froth=None
+    explainable={}, ai_era={}, ai_era_froth=None
     # both dicts are keyed "report", "risk", "jump"; a failed model is still explained
     # ai_era: the same reports on AI-era dates; ai_era_froth: dist_sma_200 of its jump rows
 def interest_scores(prices, watchlist: list[str], benchmark: str, window: int = 126) -> pd.DataFrame

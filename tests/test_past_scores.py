@@ -6,6 +6,7 @@ import pytest
 
 from stockrec import jump, model, past_scores, recommend
 from stockrec.data import read_tickers
+from stockrec.explain import Explainable, explain
 from stockrec.synthetic import CONFIG, make_earnings, make_prices
 
 ROOT = Path(__file__).parents[1]
@@ -31,6 +32,8 @@ def assert_same(left, right):
         assert left.keys() == right.keys()
         for key in left:
             assert_same(left[key], right[key])
+    elif isinstance(left, Explainable):  # fitted models have no ==, so compare what they say
+        assert_same(explain(left), explain(right))
     elif isinstance(left, tuple):
         for a, b in zip(left, right, strict=True):
             assert_same(a, b)
