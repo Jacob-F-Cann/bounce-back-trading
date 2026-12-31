@@ -13,6 +13,7 @@ import pandas as pd
 
 from stockrec import database
 from stockrec.config import JUMP_FEATURES, Config
+from stockrec.explain import explain
 from stockrec.features import compute_features, get_calendar, make_jump_labels, make_labels
 from stockrec.jump import jump_features
 from stockrec.model import final_train_dates
@@ -188,7 +189,8 @@ def _save_results(conn, run_id: int, analysis) -> None:
 
 def _save_today(conn, run_id: int, analysis) -> None:
     """Each model's score for every stock today, and the SHAP values that add up to it."""
-    for key, explanation in analysis.explanations.items():
+    for key, item in analysis.explainable.items():
+        explanation = explain(item)
         name = MODELS[key][0]
         effects, ranks = explanation.today
         log_odds = explanation.baseline + effects.sum(axis=1)

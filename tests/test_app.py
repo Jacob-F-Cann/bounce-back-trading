@@ -10,7 +10,7 @@ import streamlit as st
 from streamlit import config
 from streamlit.testing.v1 import AppTest
 
-from app_pages import loading, models, saving
+from app_pages import loading, models, saving, visualizations
 from stockrec import (
     data,
     demo,
@@ -36,6 +36,7 @@ PAGES = [
     "Compare",
     "Valuation",
     "Models",
+    "Visualizations",
     "Evidence",
 ]
 
@@ -46,6 +47,11 @@ def no_network(monkeypatch):
         raise AssertionError("the app tried to use the network")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture(autouse=True)
+def no_saved_analysis(monkeypatch, tmp_path):
+    monkeypatch.setattr(loading, "ANALYSIS_FILE", tmp_path / "analysis.pickle")
 
 
 @pytest.fixture(autouse=True)
@@ -143,6 +149,28 @@ def test_equations_page_has_every_section_and_the_settings_in_use():
     cfg = loading.CONFIGS[loading.DEMO]
     assert settings["Days ahead, both monthly models"] == str(cfg.horizon)
     assert settings["Share of stocks flagged"] == f"{cfg.top_frac:.0%}"
+
+
+def test_visualizations_page_explains_every_approach():
+    at = start("Visualizations")
+    assert "real prices from 2006 to 2017" in texts(at)
+    for approach in visualizations.APPROACHES:
+        at.segmented_control(key="approach").set_value(approach)
+        ok(at.run())
+        assert len(at.get("plotly_chart")) == 2
+        assert "flowchart" in texts(at)
+        assert "does not use them" in texts(at)
+        assert "Best AUC" in {metric.label for metric in at.metric}
+
+
+def test_visualizations_slider_changes_what_was_learned():
+    at = start("Visualizations")
+    at.segmented_control(key="approach").set_value("Boosted trees")
+    slider = ok(at.run()).select_slider(key="stage_Boosted trees")
+    assert slider.value == 150
+    before = at.get("plotly_chart")[0].proto.spec
+    ok(slider.set_value(1).run())
+    assert at.get("plotly_chart")[0].proto.spec != before
 
 
 @pytest.mark.parametrize("model, charts", [("5% day", 9), ("High volatility", 5)])
@@ -605,3 +633,31 @@ def test_valuation_shows_where_figures_come_from(real, monkeypatch):
     assert figures.loc["Interest", "Source"] == "SEC"
     assert figures.loc["Sales", "Source"] == "Yahoo"
     assert differences.loc["Operating profit"].tolist() == ["$16.0M", "$12.0M", "-25.0%"]
+
+
+def test_a_restart_reads_the_saved_analysis(real, monkeypatch):
+    before = ok(start("Stock", "Real prices"))
+    assert loading.ANALYSIS_FILE.exists()
+    st.cache_data.clear()
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the analysis was repeated")
+
+    monkeypatch.setattr(recommend, "analyse", refuse)
+    after = ok(start("Stock", "Real prices"))
+    assert [m.value for m in after.metric] == [m.value for m in before.metric]
+
+
+def test_simulated_prices_are_never_saved():
+    ok(start("Market"))
+    assert not loading.ANALYSIS_FILE.exists()
+
+
+def test_the_menu_is_there_even_if_loading_fails(fresh, monkeypatch):
+    def fail(*args):
+        raise ValueError("no prices")
+
+    monkeypatch.setattr(loading, "read_dataset", fail)
+    at = AppTest.from_file(APP, default_timeout=90).run()
+    assert "no prices" in at.error[0].value
+    assert len(next(w for w in at.segmented_control if w.key == "page").options) == 11

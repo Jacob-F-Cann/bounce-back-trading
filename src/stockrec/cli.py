@@ -9,13 +9,17 @@ from typing import NamedTuple
 import pandas as pd
 
 from stockrec import (
+    candidate_test,
     data,
     earnings,
     evaluate,
     features,
     jump,
     model,
+    model_search,
     news,
+    night,
+    night_runs,
     past_scores,
     recommend,
     risk,
@@ -263,14 +267,79 @@ def _save_scores(args) -> None:
     print(f"Saved {sum(map(len, tables.values())):,} past scores in {past_scores.FOLDER}/.")
 
 
+def _experiment(args) -> None:
+    """Score one night experiment under docs/NIGHT_RULES.md."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    results, checks = night_runs.run(
+        Path(args.file),
+        args.period,
+        args.version,
+        prices,
+        earnings.read_earnings(),
+        cfg,
+        repeat=args.repeat,
+    )
+    columns = ["version", "n_dates", "first", "last", *night.RESULT_COLUMNS]
+    print(results[columns].to_string(index=False, float_format="{:.4f}".format))
+    print(f"\nSaved in {night_runs.RESULTS}.")
+    if checks is not None:
+        print("".join(f"\n- {name}: {'pass' if ok else 'FAIL'}" for name, ok in checks.items()))
+        verdict = "CANDIDATE for a daytime test, not proven" if all(checks.values()) else "NO GAIN"
+        print(f"\nVERDICT: {verdict}")
+
+
+def _search(args) -> None:
+    """Score the models of a search file on dates up to 2017, and print the leaderboard."""
+    cfg = Config()
+    candidates = model_search.load_candidates(Path(args.file))
+    if args.only:
+        candidates = [each for each in candidates if each.name in args.only]
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    ready = model_search.prepare(prices, earnings.read_earnings(), cfg)
+    for row in model_search.run(candidates, ready, args.retrain, cfg, args.jobs):
+        print(f"{row['name']}: {row['auc']:.4f}", flush=True)
+    print(model_search.read_results().head(args.top).to_string(float_format="{:.4f}".format))
+
+
+def _search_blend(args) -> None:
+    """Score the average rank of several models of the search, on dates up to 2017."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    ready = model_search.prepare(prices, earnings.read_earnings(), cfg)
+    row = model_search.blend(args.name, args.members, ready, args.retrain, cfg)
+    print(pd.Series(row).to_string())
+
+
+def _test_candidate(args) -> None:
+    """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
+    cfg = Config()
+    candidate_test.check_allowed()
+    if not args.run_once:
+        print(
+            "Ready. Nothing was scored. Add --run-once to run the test, which cannot be repeated."
+        )
+        return
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    print(candidate_test.run(prices, earnings.read_earnings(), cfg))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stockrec", description="Screen and rank stocks.")
     commands = parser.add_subparsers(required=True)
-    for run in (_evaluate, _recommend, _update_earnings, _snapshot_news, _save_scores):
+    plain = (
+        _update_earnings,
+        _save_scores,
+        _experiment,
+        _search,
+        _search_blend,
+        _test_candidate,
+    )  # no watchlist
+    for run in (_evaluate, _recommend, _snapshot_news, *plain):
         sub = commands.add_parser(run.__name__[1:].replace("_", "-"))
         sub.set_defaults(run=run)
         sub.add_argument("--universe", default="universe.txt")
-        if run not in (_update_earnings, _save_scores):
+        if run not in plain:
             sub.add_argument("--watchlist", default="watchlist.txt")
         if run in (_evaluate, _recommend):
             sub.add_argument("--synthetic", choices=["noise", "signal", "risk", "jump"])
@@ -280,6 +349,27 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--era", choices=["history", "ai", "sealed"], default="history")
             sub.add_argument("--from", dest="start", type=pd.Timestamp, metavar="DATE")
             sub.add_argument("--to", dest="end", type=pd.Timestamp, metavar="DATE")
+        if run is _experiment:
+            sub.add_argument("file")
+            sub.add_argument("--period", choices=list(night.PERIODS), required=True)
+            sub.add_argument("--version", help="the version chosen for validation")
+            sub.add_argument("--repeat", action="store_true", help="design again, after a fix")
+        if run in (_search, _search_blend):
+            sub.add_argument("--retrain", type=int, default=252, help="trading days between fits")
+        if run is _search_blend:
+            sub.add_argument("name", help="a name for the blend")
+            sub.add_argument("members", nargs="+", help="models already on the leaderboard")
+        if run is _search:
+            sub.add_argument("file")
+            sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
+            sub.add_argument("--only", nargs="*", metavar="NAME", help="score only these models")
+            sub.add_argument("--top", type=int, default=15, help="leaderboard rows to print")
+        if run is _test_candidate:
+            sub.add_argument(
+                "--run-once", action="store_true", help="run it; it cannot be repeated"
+            )
+        if run in (_experiment, _search, _search_blend, _test_candidate):
+            sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
         if run is _recommend:

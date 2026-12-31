@@ -49,7 +49,16 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 1. **A list of past index members, including failed companies.** This comes first. Without it, any test of returns is flattered by survivorship bias. If no free source is good enough, stop here and say so.
 2. **Does value predict returns?** Possible only after phase 2, using filing dates so that nothing is known early. SEC data starts around 2009, so there are about 13 years before the AI era. Uses the page's fixed starting assumptions, never ones tuned to past returns.
 3. **Ensemble score.** See `ENSEMBLE_PLAN.md`. Its target has to be chosen first.
-4. **2027 test of the 5% day model, and headline tone** (`NEWS_TEST.md`). Both can be run in January 2028 at the earliest.
+4. **Three swing strategies:** drift after earnings, breakouts, and dips. Rules in `STRATEGY_PLAN.md`. Work on dates up to 2017 may start before item 1 is done, but no profit figure is trusted until it is.
+5. **2027 test of the 5% day model, and headline tone** (`NEWS_TEST.md`). Both can be run in January 2028 at the earliest.
+
+## Model search
+
+Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+
+## Night experiments
+
+Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: a fixed list of experiments, on dates up to 2017 only. It may merge features into `dev`, never into `main`, and never releases. The code is in `night.py` and `night_runs.py`. Fourteen of the fifteen experiments are done: experiment 4 is a candidate, not proven, and the others gave no gain. Its one test on 2018 to 2022 has rules in `MARKET_VOLATILITY_TEST.md` and has not been run. Experiment 8 waits for a daytime change to `make_labels`. The results are in `NIGHT_LOG.md`.
 
 ## Decisions for the owner
 

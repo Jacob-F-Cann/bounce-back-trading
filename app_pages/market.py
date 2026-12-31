@@ -37,7 +37,6 @@ def _headline_figures(view: View, returns: pd.Series, window: str) -> None:
     summary = views.market_summary(returns, benchmark, analysis.features["dist_sma_200"], FROTH)
     warned = (view.table["warnings"] != "").sum()
     figures(
-        Figure("As of", f"{analysis.asof:%d %b %y}", "Last price date."),
         Figure("Rising", f"{summary.rising:.0%}", f"Share of stocks up over {window}."),
         Figure(
             "Median stock",
@@ -63,7 +62,7 @@ def _watchlist(view: View, window: str) -> None:
         st.info("Add names to the watchlist in the sidebar to see them here.")
         return
     returns = views.window_returns(close[mine], WINDOW_DAYS[window])
-    with st.container(horizontal=True, key="tiles"):
+    with st.container(key="tiles"):
         for ticker in mine[:MAX_TILES]:
             _tile(view, ticker, close[ticker].dropna(), returns[ticker], window)
     if len(mine) > MAX_TILES:
@@ -85,11 +84,10 @@ def _tile(view: View, ticker: str, close: pd.Series, change: float, window: str)
             chart_data=close.tail(63).tolist(),
             chart_type="area",
         )
-        with st.container(height=84, border=False):
-            if ticker in view.table.index:
-                badges(view.table.loc[ticker])
-            else:
-                st.caption(PRICES_ONLY)
+        if ticker in view.table.index:
+            badges(view.table.loc[ticker])
+        else:
+            st.caption(PRICES_ONLY)
         st.button(
             f"Open {ticker}",
             key=f"open_{ticker}",

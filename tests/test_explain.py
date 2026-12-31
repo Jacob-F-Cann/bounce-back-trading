@@ -20,7 +20,7 @@ def linear():
     labels = make_labels(prices, BENCHMARK, CONFIG.horizon)
     fitted = model.fit_final(features, labels, calendar, CONFIG)
     rows = model.training_rows(features, calendar, CONFIG)
-    return fitted, explain.explain_linear(fitted, rows.tail(40), rows)
+    return fitted, explain.explain(explain.explainable(fitted, rows.tail(40), rows))
 
 
 @pytest.fixture(scope="module")
@@ -31,7 +31,7 @@ def trees():
     labels = make_jump_labels(prices, BENCHMARK, CONFIG.jump_horizon, CONFIG.jump_size)
     fitted = jump.fit_today(features, labels, calendar, CONFIG)
     rows = model.training_rows(features, calendar, CONFIG, JUMP_FEATURES, CONFIG.jump_horizon)
-    return fitted, explain.explain_trees(fitted, rows.tail(40), rows)
+    return fitted, explain.explain(explain.explainable(fitted, rows.tail(40), rows))
 
 
 @pytest.mark.parametrize("kind, columns", [("linear", FEATURES), ("trees", JUMP_FEATURES)])
@@ -68,7 +68,6 @@ def test_linear_values_refuses_trees(trees):
 
 def test_no_stock_to_score_today(trees):
     fitted, explanation = trees
-    empty = explain.explain_trees(
-        fitted, explanation.today.inputs.iloc[:0], explanation.past.inputs
-    )
+    none = explanation.today.inputs.iloc[:0]
+    empty = explain.explain(explain.explainable(fitted, none, explanation.past.inputs))
     assert empty.today.values.empty and list(empty.today.values.columns) == JUMP_FEATURES

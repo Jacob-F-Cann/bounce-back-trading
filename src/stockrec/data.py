@@ -71,6 +71,23 @@ def _download(tickers: list[str], cfg: Config) -> dict[str, pd.DataFrame]:
         return {}
 
 
+def _cache_files(tickers: list[str], cfg: Config, cache_dir: str | Path) -> dict[str, Path]:
+    folder = Path(cache_dir) / f"from_{cfg.start}"  # files with another start would be incomplete
+    return {ticker: folder / f"{ticker}.parquet" for ticker in tickers}
+
+
+def read_cached_prices(
+    tickers: list[str], cfg: Config, cache_dir: str | Path = "data/cache"
+) -> pd.DataFrame:
+    """Saved prices for `tickers` plus the benchmark. Never downloads or writes anything."""
+    wanted = list(dict.fromkeys(t.upper() for t in [*tickers, cfg.benchmark]))
+    paths = _cache_files(wanted, cfg, cache_dir)
+    missing = [ticker for ticker, path in paths.items() if not path.exists()]
+    if missing:
+        raise ValueError(f"no saved prices in {cache_dir} for: {', '.join(missing)}")
+    return pd.concat([pd.read_parquet(path) for path in paths.values()]).sort_index()
+
+
 def load_prices(
     tickers: list[str],
     cfg: Config,
@@ -79,9 +96,8 @@ def load_prices(
 ) -> pd.DataFrame:
     """Adjusted daily prices for `tickers` plus the benchmark, as a (date, ticker) panel."""
     wanted = list(dict.fromkeys(t.upper() for t in [*tickers, cfg.benchmark]))
-    cache = Path(cache_dir) / f"from_{cfg.start}"  # files with another start would be incomplete
-    cache.mkdir(parents=True, exist_ok=True)
-    paths = {t: cache / f"{t}.parquet" for t in wanted}
+    paths = _cache_files(wanted, cfg, cache_dir)
+    paths[wanted[0]].parent.mkdir(parents=True, exist_ok=True)
     stale = [t for t, path in paths.items() if _is_stale(path, max_age_hours)]
     fresh = _download(stale, cfg)
 

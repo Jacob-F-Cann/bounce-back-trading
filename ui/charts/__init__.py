@@ -3,6 +3,7 @@
 Every builder returns a `go.Figure`; empty input gives a figure with one sentence.
 """
 
+from ui.charts.approaches import input_gains, learned_curve, learned_map, learned_maps, search_tries
 from ui.charts.evidence import hit_rates, ic_history
 from ui.charts.exposure import dependence
 from ui.charts.market import daily_moves, heatmap, lines, scatter, treemap
@@ -28,6 +29,10 @@ __all__ = [
     "heatmap",
     "hit_rates",
     "ic_history",
+    "input_gains",
+    "learned_curve",
+    "learned_map",
+    "learned_maps",
     "lines",
     "news_tone",
     "precision_recall",
@@ -36,6 +41,7 @@ __all__ = [
     "roc",
     "scatter",
     "scenario_values",
+    "search_tries",
     "shap_beeswarm",
     "shap_scatter",
     "shap_waterfall",

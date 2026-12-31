@@ -142,6 +142,17 @@ def test_a_cache_with_another_start_is_not_reused(tmp_path, fake_yf):
     assert [kwargs["start"] for _, kwargs in fake_yf.calls] == ["2022-01-01", CFG.start]
 
 
+def test_cached_prices_never_download(tmp_path, fake_yf):
+    with pytest.raises(ValueError, match="no saved prices in .* for: AAA, SPY"):
+        data.read_cached_prices(["AAA"], Config(), tmp_path)
+    assert not any(tmp_path.iterdir()) and not fake_yf.calls
+    loaded = data.load_prices(["AAA"], Config(), tmp_path)
+    calls = len(fake_yf.calls)
+    os.utime(next(tmp_path.rglob("AAA.parquet")), (0, 0))  # however old
+    pd.testing.assert_frame_equal(data.read_cached_prices(["AAA"], Config(), tmp_path), loaded)
+    assert len(fake_yf.calls) == calls
+
+
 def test_todays_bar_dropped(tmp_path, fake_yf):
     today = pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize()
     fake_yf.dates = pd.DatetimeIndex([today - pd.Timedelta(days=1), today])
