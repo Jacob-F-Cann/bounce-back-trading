@@ -1,3 +1,4 @@
+import re
 import socket
 import sqlite3
 from contextlib import closing
@@ -8,6 +9,7 @@ import pandas as pd
 import pytest
 import streamlit as st
 from streamlit import config
+from streamlit.material_icon_names import ALL_MATERIAL_ICONS
 from streamlit.testing.v1 import AppTest
 
 from app_pages import loading, models, saving, visualizations
@@ -266,6 +268,58 @@ def test_page_and_ticker_round_trip():
         at.session_state["page"] = page
         ok(at.run())
     assert at.selectbox(key="ticker").value == "COST"
+
+
+def test_find_a_stock_opens_it_from_any_page():
+    at = start("Equations")
+    at.selectbox(key="find").set_value("COST")
+    ok(at.run())
+    assert at.session_state["page"] == "Stock"
+    assert at.selectbox(key="ticker").value == "COST"
+    assert at.selectbox(key="find").value is None  # ready for the next search
+
+
+def test_the_watchlist_can_be_switched_as_a_whole():
+    at = start("Today")
+    before = at.sidebar.multiselect[0].value
+    at.sidebar.multiselect[0].set_value(["MSFT"])
+    ok(at.run())
+    for choice, expected in (("Empty", []), ("Starting list", before)):
+        at.menu_button(key="watch_menu").click(choice)
+        ok(at.run())
+        assert at.sidebar.multiselect[0].value == expected
+    assert "AI group" in at.menu_button(key="watch_menu").options
+
+
+def test_sidebar_repeats_the_answers_and_opens_the_evidence():
+    at = start()
+    in_sidebar = " ".join(each.value for each in at.sidebar.markdown)
+    for question in ("A 5% day", "A volatile month", "Ahead of the market"):
+        assert question in in_sidebar
+    at.button(key="see_evidence").click()
+    ok(at.run())
+    assert at.session_state["page"] == "Evidence"
+
+
+def test_explanations_and_text_size():
+    at = start()
+    assert "New here? Start with this" in [each.label for each in at.expander]
+    at.sidebar.toggle(key="explain").set_value(False)
+    at.session_state["text"] = "Large"
+    ok(at.run())
+    assert "New here? Start with this" not in [each.label for each in at.expander]
+    assert config.get_option("theme.baseFontSize") == 18
+
+
+def test_every_page_has_its_own_known_icon():
+    at = start()
+    css = " ".join(each.proto.body for each in at.get("html"))
+    icons = re.findall(r'nth-of-type\((\d+)\)::after \{content:"(\w+)"', css)
+    pages = next(w for w in at.segmented_control if w.key == "page").options
+    assert pages[0] == "Market"  # the address stays ?page=Stock, without an icon in it
+    assert [int(place) for place, _ in icons] == list(range(1, len(pages) + 1))
+    names = {name for _, name in icons}
+    assert len(names) == len(pages) and names <= ALL_MATERIAL_ICONS
 
 
 def test_open_from_market_tile():
