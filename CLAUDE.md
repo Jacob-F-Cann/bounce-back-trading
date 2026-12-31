@@ -2,6 +2,9 @@
 
 This is a small learning project that screens and ranks US stocks. It never trades.
 
+## Open tasks
+- `TO_DO.md` lists them, with when to work on them unasked and what always needs Jacob. Scratch tasks out there when they are done.
+
 ## Interfaces
 - `docs/CONTRACT.md` defines schemas and signatures. Change it in the same commit as any interface change.
 

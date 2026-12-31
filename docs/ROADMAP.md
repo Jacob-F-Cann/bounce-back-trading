@@ -37,7 +37,7 @@ Later, if wanted: separate models for banks and property companies, which are mo
 ## Phase 3: earnings and track record
 
 1. **Moves around earnings.** For each of the 239 stocks with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction.
-2. **Scorecard of saved rankings.** `screening.db` already has a `performance_since` view. It needs runs to compare, and none are saved on this computer yet: the app saves one when real prices are opened at a local address. Open it weekly from now on, or schedule it.
+2. **Scorecard of saved rankings.** The app's database already has a `performance_since` view. It needs runs to compare, and none are saved on this computer yet: the app saves one when real prices are opened at a local address. Open it weekly from now on, or schedule it.
 3. **When do the models work?** Skill in calm and stormy markets, from results already saved. Define calm and stormy before looking.
 
 Done when: the page shows these for every stock with enough reports, and at least 12 weekly rankings are saved before any scorecard is shown.
