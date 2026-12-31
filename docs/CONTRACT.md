@@ -16,6 +16,8 @@ bounce-back-trading/
   docs/NIGHT_RULES.md  docs/NIGHT_LOG.md   rules and diary of unattended experiments
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
+  docs/MODEL_SEARCH.md                rules and results of the model search
+  docs/search_results.csv             every try of the search, written by its commands
   docs/night_results.csv              every result, written by the experiment command
   docs/EQUATIONS.md                   shown by the Equations page; change it with any formula
   app.py                              Streamlit entry point
@@ -45,6 +47,8 @@ bounce-back-trading/
     earnings.py  SEC filing dates and earnings features
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
+    model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
+    networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
@@ -474,6 +478,8 @@ stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchl
 stockrec update-earnings [--universe F]
 stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
+stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
+stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -484,6 +490,22 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 - Real runs log to `artifacts/trials.csv`: `time, model, horizon, target, era, from, to`, then `mean_ic, ic_tstat, has_edge` (return) or `auc, gain_tstat` (the smallest), `reliable` (risk, jump). Old rows get target `return`.
 - `snapshot-news --if-due` does nothing if headlines were collected since the last 18:00 in New York. Full runs are logged in `data/collections.csv`.
 - Real `--target jump` needs `earnings.csv`; `recommend` shows the jump flag only if it exists.
+
+## Model search
+
+Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`; `target` is `jump` or `level`.
+
+```python
+def prepare(prices, earnings, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
+def walk_forward(candidate, data, retrain, cfg) -> pd.Series
+def summarise(scores, data, cfg) -> dict  # auc, auc_early, auc_late, top_fifth
+def run(candidates, data, retrain, cfg, jobs=1, results=RESULTS, folder=SCORES) -> Iterator[dict]
+def blend(name, members, data, retrain, cfg, results=RESULTS, folder=SCORES) -> dict
+def read_results(path=RESULTS) -> pd.DataFrame  # best first
+```
+
+- A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
+- Each model's scores are kept in `data/search/`, which is not committed.
 
 ## Night experiments
 
