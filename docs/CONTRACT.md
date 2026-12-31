@@ -25,7 +25,7 @@ bounce-back-trading/
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    valuation.py  models.py  visualizations.py  evidence.py  equations.py
+    valuation.py  models.py  visualizations.py  evidence.py  range_test.py  equations.py
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
   ui/
@@ -54,6 +54,8 @@ bounce-back-trading/
     quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
+    ranges.py      price ranges: inputs, the volatility model and its learned multiples
+    range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
     teaching.py    one made-up problem with a known answer, learned by every approach
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
@@ -494,6 +496,7 @@ stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
+stockrec compare-ranges [--jobs N] [--cache DIR] [--universe F]
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -521,6 +524,22 @@ def read_results(path=RESULTS) -> pd.DataFrame  # best first
 - A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
 - `vix` is the VIX's daily close. The search commands read it from the price cache, as `^VIX`.
 - Each model's scores are kept in `data/search/`, which is not committed.
+
+## Price ranges
+
+Rules and results: `docs/PRICE_RANGES.md`. `training_universe.csv` has `ticker, group` (`member` or `former`) for companies beyond `universe.txt`; only this comparison uses them.
+```python
+def make_range_labels(prices, benchmark, horizon) -> pd.DataFrame  # features.py: move, vol; looks ahead
+def range_inputs(prices, vix, earnings, benchmark, horizon, every=1) -> pd.DataFrame  # INPUTS
+class RangeModel: volatility, horizon, multiples  # fit(inputs, labels), predict(inputs) -> QUANTILES
+def prepare(prices, vix, earnings, own, horizon, cfg) -> RangeData  # nothing after LAST_DAY
+def walk_forward(data, cfg, jobs=1) -> pd.DataFrame  # columns (model, quantile)
+def compare(prices, earnings, own, groups, cfg, jobs=1) -> pd.DataFrame  # by horizon, group, model
+def choose(summaries) -> str
+def marks(summary, name) -> dict[str, bool]
+def read_results(path=RESULTS) -> pd.DataFrame
+```
+- `prices` for `compare` include the VIX under `^VIX`. `docs/range_results.csv` is written by the command; never edit it.
 
 ## Night experiments
 
