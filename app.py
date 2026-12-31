@@ -22,6 +22,7 @@ from app_pages import (
     stock,
     today,
     valuation,
+    visualizations,
     watchlist,
 )
 from app_pages.view import build_view
@@ -39,6 +40,7 @@ PAGES = {
     "Compare": compare.render,
     "Valuation": valuation.render,
     "Models": models.render,
+    "Visualizations": visualizations.render,
     "Evidence": evidence.render,
     "Equations": equations.render,
 }

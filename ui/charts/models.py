@@ -1,10 +1,9 @@
 """Classifier diagnostics: ROC, precision-recall, calibration and SHAP charts."""
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from ui.charts.common import diverging, empty_figure, note
+from ui.charts.common import diverging, empty_figure, note, swarm_offsets
 from ui.theme import TOKENS, finish
 
 FLAGGED_SHARE = 0.2  # the share of names the app warns about, marked on each curve
@@ -110,15 +109,6 @@ def calibration(table: pd.DataFrame, *, mode="light", synthetic=False) -> go.Fig
     return finish(fig, mode, title, sub, synthetic)
 
 
-def _swarm_offsets(values: pd.Series) -> np.ndarray:
-    """Vertical offsets that stop dots with similar values from hiding each other."""
-    spread = values.max() - values.min()
-    cell = np.floor((values - values.min()) / (spread or 1.0) * 60)
-    place = values.groupby(cell).cumcount().to_numpy()
-    steps = (place + 1) // 2 * np.where(place % 2, 1, -1)
-    return 0.38 * steps / max(np.abs(steps).max(), 8)
-
-
 def _row_labels(index: pd.Index) -> list[str]:
     """Hover names: the ticker, with its date if there is one."""
     if isinstance(index, pd.MultiIndex):
@@ -150,7 +140,7 @@ def shap_beeswarm(
         values = contributions[column]
         fig.add_scatter(
             x=values,
-            y=row + _swarm_offsets(values),
+            y=row + swarm_offsets(values),
             mode="markers",
             marker={
                 "size": 7 if len(contributions) < 300 else 5,

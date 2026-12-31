@@ -10,7 +10,7 @@ import streamlit as st
 from streamlit import config
 from streamlit.testing.v1 import AppTest
 
-from app_pages import loading, models, saving
+from app_pages import loading, models, saving, visualizations
 from stockrec import (
     data,
     demo,
@@ -36,6 +36,7 @@ PAGES = [
     "Compare",
     "Valuation",
     "Models",
+    "Visualizations",
     "Evidence",
 ]
 
@@ -143,6 +144,28 @@ def test_equations_page_has_every_section_and_the_settings_in_use():
     cfg = loading.CONFIGS[loading.DEMO]
     assert settings["Days ahead, both monthly models"] == str(cfg.horizon)
     assert settings["Share of stocks flagged"] == f"{cfg.top_frac:.0%}"
+
+
+def test_visualizations_page_explains_every_approach():
+    at = start("Visualizations")
+    assert "real prices from 2006 to 2017" in texts(at)
+    for approach in visualizations.APPROACHES:
+        at.segmented_control(key="approach").set_value(approach)
+        ok(at.run())
+        assert len(at.get("plotly_chart")) == 2
+        assert "flowchart" in texts(at)
+        assert "does not use them" in texts(at)
+        assert "Best AUC" in {metric.label for metric in at.metric}
+
+
+def test_visualizations_slider_changes_what_was_learned():
+    at = start("Visualizations")
+    at.segmented_control(key="approach").set_value("Boosted trees")
+    slider = ok(at.run()).select_slider(key="stage_Boosted trees")
+    assert slider.value == 150
+    before = at.get("plotly_chart")[0].proto.spec
+    ok(slider.set_value(1).run())
+    assert at.get("plotly_chart")[0].proto.spec != before
 
 
 @pytest.mark.parametrize("model, charts", [("5% day", 9), ("High volatility", 5)])

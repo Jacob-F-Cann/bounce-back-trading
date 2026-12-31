@@ -67,6 +67,14 @@ SCORER_LABELS = {"model": "Model", "rule": "Rule"}
 SHAP = pd.DataFrame({"a": np.linspace(-1, 1, 26), "b": 0.0}, index=INDEX)
 SHAP_RANKS = SHAP / 2
 SHAP_NAMES = {"a": "First", "b": "Second"}
+LEARNED = pd.DataFrame([[0.1, 0.2], [0.6, 0.3]], index=[0, 100], columns=[0, 30])
+TRIES = pd.DataFrame(
+    {"auc": [0.84, 0.845, 0.51, 0.83]},
+    index=pd.MultiIndex.from_tuples(
+        [("Trees", "a"), ("Trees", "b"), ("Network", "c"), ("Network", "d")],
+        names=["approach", "name"],
+    ),
+)
 
 BUILDERS = {
     "roc": (lambda d, **k: charts.roc(d, SCORER_LABELS, **k), SWEEP),
@@ -117,6 +125,14 @@ BUILDERS = {
             }
         ),
     ),
+    "learned_map": (lambda d, **k: charts.learned_map(d, "T", "s", **k), LEARNED),
+    "learned_maps": (charts.learned_maps, pd.concat({"Truth": LEARNED, "Linear": LEARNED})),
+    "learned_curve": (
+        lambda d, **k: charts.learned_curve(d, "Main", "T", **k),
+        pd.DataFrame({"Main": [0.7, 0.2], "Truth": [0.6, 0.1], "Tree 1": [0.9, 0.3]}),
+    ),
+    "search_tries": (lambda d, **k: charts.search_tries(d, 0.83, **k), TRIES),
+    "input_gains": (charts.input_gains, pd.Series({"Reports": 0.004, "Volume": -0.001})),
     "daily_moves": (
         charts.daily_moves,
         pd.DataFrame({"change": [0.05, -0.01], "times_usual": [2.5, -0.4]}, ["AAA", "BBB"]),
@@ -235,3 +251,11 @@ def test_valuation_charts():
         charts.value_grid(grid[:0], 10.0),
     ):
         assert not empty.data and empty.layout.annotations
+
+
+def test_search_tries_puts_the_best_on_top_and_counts_what_it_hides():
+    fig = charts.search_tries(TRIES, 0.83)
+    network, trees = fig.layout.yaxis.ticktext
+    assert "Network" in network and "0.8300" in network
+    assert "Trees" in trees and "0.8450" in trees
+    assert "1 tries under 0.80" in fig.layout.template.layout.title.text

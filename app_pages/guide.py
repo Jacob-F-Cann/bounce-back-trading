@@ -18,6 +18,7 @@ INTROS = {
     "assumes. Arithmetic, not a forecast.",
     "Models": "How the models work and how good they are, with the standard machine learning "
     "charts.",
+    "Visualizations": "How each modelling approach works, shown on one simple made-up example.",
     "Evidence": "The pass or fail verdict on each model, with the checks behind it.",
     "Equations": "The formula and the assumptions behind every number in the app.",
 }

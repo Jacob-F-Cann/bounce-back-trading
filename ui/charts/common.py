@@ -1,5 +1,7 @@
 """Pieces shared by the chart modules."""
 
+import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 
 from ui.theme import TOKENS, finish
@@ -37,3 +39,12 @@ def mix(start: str, end: str, share: float) -> str:
 
 def diverging(t: dict) -> list:
     return [[0, t["down"]], [0.5, t["mid"]], [1, t["up"]]]
+
+
+def swarm_offsets(values: pd.Series) -> np.ndarray:
+    """Vertical offsets that stop dots with similar values from hiding each other."""
+    spread = values.max() - values.min()
+    cell = np.floor((values - values.min()) / (spread or 1.0) * 60)
+    place = values.groupby(cell).cumcount().to_numpy()
+    steps = (place + 1) // 2 * np.where(place % 2, 1, -1)
+    return 0.38 * steps / max(np.abs(steps).max(), 8)
