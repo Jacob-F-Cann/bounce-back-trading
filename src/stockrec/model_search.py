@@ -3,6 +3,7 @@
 import runpy
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -14,6 +15,7 @@ from sklearn.base import clone, is_classifier
 from stockrec import night
 from stockrec.config import FEATURES, JUMP_FEATURES, Config
 from stockrec.evaluate import auc_by_date, flag_top
+from stockrec.extra_inputs import RANKED, RAW, extra_inputs
 from stockrec.features import make_jump_labels
 from stockrec.model import rank_features, test_blocks
 
@@ -33,7 +35,7 @@ class Candidate:
 
     name: str
     model: Any
-    inputs: str = "current"  # a key of input_groups()
+    inputs: str = "current"  # see input_columns
     target: str = "jump"  # or "level"
 
 
@@ -55,34 +57,53 @@ def market_inputs(features: pd.DataFrame) -> pd.DataFrame:
     return market
 
 
-def search_inputs(history: night.History) -> pd.DataFrame:
-    """Ranks of every stock input, then the market inputs, for rows with all current inputs.
+def search_inputs(history: night.History, benchmark: str) -> pd.DataFrame:
+    """Every input of the search, for the rows with all current inputs.
 
-    A stock without one of the other inputs gets the middle rank, so that no row is lost.
+    A stock without one of the other inputs gets the middle value of its date, so that no row
+    is lost.
     """
     current = rank_features(history.features, JUMP_FEATURES)
     rows = history.features.loc[current.index]
     others = rows[OTHERS].groupby(level="date").rank(pct=True) - 0.5
     market = market_inputs(rows).reindex(current.index.get_level_values("date"))
     market.index = current.index
-    return pd.concat([current, others.fillna(0.0), market], axis=1).dropna().astype("float32")
+    table = pd.concat([current, others.fillna(0.0), market], axis=1).dropna()
+
+    extra = extra_inputs(history, benchmark).loc[current.index]
+    ranked = [name for group in RANKED.values() for name in group]
+    ranks = extra[ranked].groupby(level="date").rank(pct=True) - 0.5
+    raw = extra.drop(columns=ranked)
+    raw = raw.fillna(raw.groupby(level="date").transform("median"))
+    extra = pd.concat([ranks, raw], axis=1).fillna(0.0)
+    return table.join(extra).astype("float32")
 
 
-def input_groups(names: pd.Index) -> dict[str, list[str]]:
-    """The columns of each group of inputs."""
+def input_columns(inputs: str, names: pd.Index) -> list[str]:
+    """The columns behind a candidate's `inputs`.
+
+    `current`, `market` and `all` each hold the one before. After them come any groups of
+    extra_inputs, as in "all+gaps+peers", or "all+everything" for all of those.
+    """
+    base, *groups = inputs.split("+")
     market = [name for name in names if name.startswith("market_")]
-    return {
+    bases = {
         "current": JUMP_FEATURES,
         "market": [*JUMP_FEATURES, *market],
         "all": [*JUMP_FEATURES, *OTHERS, *market],
     }
+    extra = RANKED | RAW
+    if groups == ["everything"]:
+        groups = list(extra)
+    return [*bases[base], *(name for group in groups for name in extra[group])]
 
 
 def prepare(prices: pd.DataFrame, earnings: pd.DataFrame, cfg: Config) -> SearchData:
     """Inputs, targets and test dates up to LAST_DAY. ValueError if an input looks ahead."""
     history = night.make_history(prices, earnings, LAST_DAY, cfg)
-    night.check_no_lookahead(night.Version(None, new_inputs=search_inputs), history, cfg)
-    inputs = search_inputs(history).sort_index()
+    make_inputs = partial(search_inputs, benchmark=cfg.benchmark)
+    night.check_no_lookahead(night.Version(None, new_inputs=make_inputs), history, cfg)
+    inputs = make_inputs(history).sort_index()
     moves = [
         make_jump_labels(history.prices, cfg.benchmark, cfg.jump_horizon, size)["jump"]
         for size in MOVE_SIZES
@@ -99,7 +120,7 @@ def prepare(prices: pd.DataFrame, earnings: pd.DataFrame, cfg: Config) -> Search
 
 def walk_forward(candidate: Candidate, data: SearchData, retrain: int, cfg: Config) -> pd.Series:
     """The candidate's score for every tested row, refitted every `retrain` trading days."""
-    columns = input_groups(data.inputs.columns)[candidate.inputs]
+    columns = input_columns(candidate.inputs, data.inputs.columns)
     X, y = data.inputs[columns], data.targets[candidate.target]
     first = data.positions[data.tested].min()
     learnable = data.positions % cfg.train_step == 0

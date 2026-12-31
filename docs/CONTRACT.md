@@ -47,6 +47,7 @@ bounce-back-trading/
     earnings.py  SEC filing dates and earnings features
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
+    extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
@@ -493,7 +494,7 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Model search
 
-Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`; `target` is `jump` or `level`.
+Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py`, as in `all+timing+peers`; `target` is `jump` or `level`.
 
 ```python
 def prepare(prices, earnings, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
