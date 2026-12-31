@@ -49,6 +49,11 @@ def read_companies(path: Path = COMPANIES) -> pd.Series:
     return pd.read_csv(path, index_col="ticker", keep_default_na=False)["group"]
 
 
+def read_results(path: Path = RESULTS) -> pd.DataFrame:
+    """The saved comparison, by horizon, group and model."""
+    return pd.read_csv(path, index_col=["horizon", "group", "model"]).sort_index()
+
+
 def _on_one_scale(model):
     return make_pipeline(StandardScaler(), model)
 

@@ -110,6 +110,10 @@ BUILDERS = {
     "risk_fifths": (lambda d, **k: charts.risk_fifths(d, 4, **k), FIFTHS),
     "ic_history": (charts.ic_history, BY_DATE),
     "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
+    "range_shares": (
+        lambda d, **k: charts.range_shares(d, 0.8, "T", **k),
+        pd.DataFrame({"Rule": [0.77, 0.84], "Model": [0.80, 0.81]}, ["Calm", "Volatile"]),
+    ),
     "news_tone": (charts.news_tone, NEWS),
     "dependence": (
         charts.dependence,

@@ -46,3 +46,21 @@ The simplest model within 0.5% of the best loss, averaged over both horizons, is
 4. Its 80% range held 75 to 85% in each third of stocks, from calm to volatile.
 
 A model that fails is reported as such and stays out of the app.
+
+## Result, 31 December 2026
+
+**The chosen model fails.** It is `linear-own`, the regression trained on the app's stocks. It passed all five marks for one week and four of five for one month. The month's gain over the rule is not clear enough: t is 2.5 and the mark is 3. Full numbers: `range_results.csv`.
+
+| App's stocks | Loss, week | t | 80% held | Loss, month | t | 80% held |
+|---|---|---|---|---|---|---|
+| `rule`, used today | 0.866 | | 81.8% | 1.739 | | 81.4% |
+| `linear-own`, chosen | 0.849 | 7.0 | 80.1% | 1.697 | 2.5 | 80.4% |
+| `linear-wide` | 0.849 | 7.5 | 80.3% | 1.699 | 3.1 | 80.9% |
+| `average-own` | 0.849 | 6.7 | 80.3% | 1.694 | 2.6 | 80.6% |
+
+- **The gain is real for a week but small:** 2.0% less loss, from a range 7% narrower that still holds 80%.
+- **The rule's weak spot:** its range is a little too narrow for calm stocks (79.5% held in a week, 77.9% in a month) and too wide for volatile ones (83.9% and 84.5%).
+- **Trees and networks added nothing** over a regression. Volatility mostly follows its own recent past, and a regression captures that.
+- **1,163 more companies hardly helped the app's stocks.** They made forecasts for other companies up to 0.6% better.
+- **`linear-wide` passes all ten marks, but this does not count.** The rules picked the other model, and switching after seeing the scores would make the marks meaningless.
+- For former members the month's 80% range held 78.8%, so forecasts are a little too narrow for companies that later left an index.

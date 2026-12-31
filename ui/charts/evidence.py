@@ -64,3 +64,36 @@ def hit_rates(rates, chance, title, subtitle="", *, mode="light", synthetic=Fals
     )
     fig.update_layout(bargap=0.4, hovermode="closest", showlegend=False)
     return finish(fig, mode, title, subtitle, synthetic, height=max(240, 120 + 48 * len(rates)))
+
+
+def range_shares(
+    shares: pd.DataFrame, target: float, title: str, *, mode="light", synthetic=False
+) -> go.Figure:
+    """How often each model's range held, by group of stocks: a row per group, a dot per model."""
+    if shares.dropna(how="all").empty:
+        return empty_figure("No results to compare yet.", mode, title, synthetic)
+    t = TOKENS[mode]
+    rows = list(range(len(shares)))
+    fig = go.Figure()
+    looks = [(t["muted"], "circle-open"), (t["accent"], "circle")]
+    for name, (colour, symbol) in zip(shares.columns, looks, strict=True):
+        fig.add_scatter(
+            x=shares[name],
+            y=rows,
+            name=name,
+            mode="markers",
+            marker={"size": 13, "color": colour, "symbol": symbol, "line_width": 2},
+            hovertemplate=f"{name}: %{{x:.1%}}<extra></extra>",
+        )
+    fig.add_vline(x=target, line={"color": t["ink"], "width": 1.5, "dash": "dash"}, layer="below")
+    far = max((shares - target).abs().max().max(), 0.02) * 1.3
+    fig.update_xaxes(range=[target - far, target + far], tickformat=".0%", nticks=6)
+    fig.update_yaxes(
+        tickvals=rows,
+        ticktext=[f"{group}  " for group in shares.index],
+        range=[len(rows) - 0.5, -0.5],
+        showgrid=False,
+    )
+    fig.update_layout(hovermode="closest", margin={"r": 24, "b": 40})
+    subtitle = f"The dashed line is the {target:.0%} the range should hold."
+    return finish(fig, mode, title, subtitle, synthetic, height=150 + 48 * len(rows))

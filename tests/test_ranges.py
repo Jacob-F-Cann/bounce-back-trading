@@ -136,3 +136,12 @@ def test_compare_reports_each_group_of_stocks(prices, vix, filed, monkeypatch):
         (horizon, group) for horizon in ranges.HORIZONS for group in ("own", "member", "former")
     }
     assert out["held_80"].between(0, 1).all()
+
+
+def test_saved_results_say_what_the_app_says():
+    results = range_search.read_results()
+    summaries = {horizon: results.loc[horizon, "own"] for horizon in ranges.HORIZONS}
+    assert range_search.choose(summaries) == "linear-own"
+    assert all(range_search.marks(summaries[5], "linear-own").values())
+    month = range_search.marks(summaries[21], "linear-own")
+    assert [mark for mark, ok in month.items() if not ok] == ["clear gain"]
