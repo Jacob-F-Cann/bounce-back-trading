@@ -12,7 +12,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.base import clone, is_classifier
 
-from stockrec import night
+from stockrec import night, quant_inputs
 from stockrec.config import FEATURES, JUMP_FEATURES, Config
 from stockrec.evaluate import auc_by_date, flag_top
 from stockrec.extra_inputs import RANKED, RAW, extra_inputs
@@ -57,7 +57,7 @@ def market_inputs(features: pd.DataFrame) -> pd.DataFrame:
     return market
 
 
-def search_inputs(history: night.History, benchmark: str) -> pd.DataFrame:
+def search_inputs(history: night.History, benchmark: str, vix: pd.Series) -> pd.DataFrame:
     """Every input of the search, for the rows with all current inputs.
 
     A stock without one of the other inputs gets the middle value of its date, so that no row
@@ -71,7 +71,8 @@ def search_inputs(history: night.History, benchmark: str) -> pd.DataFrame:
     table = pd.concat([current, others.fillna(0.0), market], axis=1).dropna()
 
     extra = extra_inputs(history, benchmark).loc[current.index]
-    ranked = [name for group in RANKED.values() for name in group]
+    extra = extra.join(quant_inputs.quant_inputs(history, benchmark, vix))
+    ranked = [name for group in (RANKED | quant_inputs.RANKED).values() for name in group]
     ranks = extra[ranked].groupby(level="date").rank(pct=True) - 0.5
     raw = extra.drop(columns=ranked)
     raw = raw.fillna(raw.groupby(level="date").transform("median"))
@@ -83,7 +84,8 @@ def input_columns(inputs: str, names: pd.Index) -> list[str]:
     """The columns behind a candidate's `inputs`.
 
     `current`, `market` and `all` each hold the one before. After them come any groups of
-    extra_inputs, as in "all+gaps+peers", or "all+everything" for all of those.
+    extra_inputs or quant_inputs, as in "all+gaps+vix", or "all+everything" for all of
+    extra_inputs.
     """
     base, *groups = inputs.split("+")
     market = [name for name in names if name.startswith("market_")]
@@ -95,13 +97,16 @@ def input_columns(inputs: str, names: pd.Index) -> list[str]:
     extra = RANKED | RAW
     if groups == ["everything"]:
         groups = list(extra)
+    extra |= quant_inputs.RANKED | quant_inputs.RAW
     return [*bases[base], *(name for group in groups for name in extra[group])]
 
 
-def prepare(prices: pd.DataFrame, earnings: pd.DataFrame, cfg: Config) -> SearchData:
+def prepare(
+    prices: pd.DataFrame, earnings: pd.DataFrame, vix: pd.Series, cfg: Config
+) -> SearchData:
     """Inputs, targets and test dates up to LAST_DAY. ValueError if an input looks ahead."""
     history = night.make_history(prices, earnings, LAST_DAY, cfg)
-    make_inputs = partial(search_inputs, benchmark=cfg.benchmark)
+    make_inputs = partial(search_inputs, benchmark=cfg.benchmark, vix=vix)
     night.check_no_lookahead(night.Version(None, new_inputs=make_inputs), history, cfg)
     inputs = make_inputs(history).sort_index()
     moves = [
