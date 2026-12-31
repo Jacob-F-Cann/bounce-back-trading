@@ -33,7 +33,7 @@ def make(close=112.0, volume=2.0, base_low=105.0, old_high=110.0, before=80.0):
 
 
 def signals(bars, rule=breakout.STRICT):
-    found = breakout.find_setups(bars, rule, CONFIG)
+    found = breakout.find_setups(bars, None, rule, CONFIG)
     return found.loc[found["ticker"] == "A", "signal"].tolist()
 
 
@@ -53,3 +53,14 @@ def test_the_close_must_pass_the_high_and_not_only_touch_it():
 
 def test_a_base_that_is_too_deep_is_never_a_setup():
     assert DAYS[LAST] not in signals(make(base_low=80.0), breakout.BROAD)
+
+
+def test_the_inputs_describe_the_base():
+    bars = make()
+    found = breakout.find_setups(bars, None, breakout.STRICT, CONFIG)
+    row = breakout.own_inputs(found, bars, None).iloc[-1]
+    assert row["base_depth"] == pytest.approx(1 - 105 / 109)
+    assert row["base_length"] == LAST - 150  # days since the old high
+    assert row["base_volume"] == pytest.approx(1.0) and row["volume_now"] == pytest.approx(2.0)
+    assert row["above_high"] == pytest.approx(112 / 110 - 1)
+    assert row["place_in_day"] == pytest.approx((112 - 107) / (113 - 107))

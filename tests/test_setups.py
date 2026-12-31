@@ -18,13 +18,13 @@ def market():
 
 def find(strategy, prices, earnings, rule):
     bars = make_bars(prices, CONFIG.benchmark)
-    known = (earnings, bars) if strategy is drift else (bars,)
-    return strategy.find_setups(*known, rule, CONFIG)
+    found = strategy.find_setups(bars, earnings, rule, CONFIG)
+    return pd.concat([found, strategy.own_inputs(found, bars, earnings)], axis=1)
 
 
 @pytest.mark.parametrize("strictness", ["STRICT", "BROAD"])
 @pytest.mark.parametrize("strategy", STRATEGIES)
-def test_hiding_later_prices_changes_no_setup(market, strategy, strictness):
+def test_hiding_later_prices_changes_no_setup_and_no_input(market, strategy, strictness):
     prices, earnings = market
     rule = getattr(strategy, strictness)
     dates = prices.index.get_level_values("date")
@@ -39,9 +39,10 @@ def test_hiding_later_prices_changes_no_setup(market, strategy, strictness):
 @pytest.mark.parametrize("strategy", STRATEGIES)
 def test_nothing_after_the_last_day_is_used(market, strategy, monkeypatch):
     assert setups.LAST_DAY == "2017-12-31"  # docs/STRATEGY_PLAN.md
-    for module in (setups, drift):
-        monkeypatch.setattr(module, "LAST_DAY", "2025-06-30")
-    found = strategy.find_trades(*market, strategy.BROAD, CONFIG)
+    monkeypatch.setattr(setups, "LAST_DAY", "2025-06-30")
+    prices, earnings = market
+    bars = setups.known_bars(prices, CONFIG)
+    found = setups.find_trades(strategy, bars, earnings, strategy.BROAD, CONFIG)
     assert len(found) and found["sold"].max() <= pd.Timestamp("2025-06-30")
     assert (found["bought"] > found["signal"]).all()
 

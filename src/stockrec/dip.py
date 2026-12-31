@@ -5,9 +5,10 @@ from dataclasses import dataclass
 import pandas as pd
 
 from stockrec.config import Config
-from stockrec.setups import known_bars, list_setups, traded_enough
-from stockrec.trades import Bars, Exits, simulate
+from stockrec.setups import list_setups, times_usual_volume, traded_enough, values_at
+from stockrec.trades import Bars, Exits
 
+FIRST_SCORED = 2006
 RSI_DAYS = 14
 TREND = 200  # days in the average a rising stock is above
 SUPPORT_FROM, SUPPORT_TO = 6, 63  # support is the lowest price of these days before
@@ -38,10 +39,14 @@ def wilder_rsi(close: pd.DataFrame) -> pd.DataFrame:
     return 100 * gain / (gain + loss)
 
 
-def find_setups(bars: Bars, rule: DipRule, cfg: Config) -> pd.DataFrame:
-    """Every day a stock is in a dip: ticker, signal and stop price."""
+def _support(bars: Bars) -> pd.DataFrame:
     window = SUPPORT_TO - SUPPORT_FROM + 1
-    support = bars.low.shift(SUPPORT_FROM).rolling(window).min()
+    return bars.low.shift(SUPPORT_FROM).rolling(window).min()
+
+
+def find_setups(bars: Bars, earnings: pd.DataFrame, rule: DipRule, cfg: Config) -> pd.DataFrame:
+    """Every day a stock is in a dip: ticker, signal and stop price. Ignores reports."""
+    support = _support(bars)
     found = (wilder_rsi(bars.close) < rule.rsi) & traded_enough(bars, cfg) & support.notna()
     if rule.rising:
         found &= bars.close > bars.close.rolling(TREND).mean()
@@ -50,10 +55,28 @@ def find_setups(bars: Bars, rule: DipRule, cfg: Config) -> pd.DataFrame:
     return list_setups(found, stop=support * (1 - BELOW_SUPPORT))
 
 
-def find_trades(
-    prices: pd.DataFrame, earnings: pd.DataFrame, rule: DipRule, cfg: Config
-) -> pd.DataFrame:
-    """The finished trades of a rule up to LAST_DAY, before costs. Reports are not used."""
-    bars = known_bars(prices, cfg)
-    exits = Exits(LONGEST, target=bars.close.rolling(TARGET).mean().shift(1))
-    return simulate(find_setups(bars, rule, cfg), bars, exits)
+def exits(bars: Bars) -> Exits:
+    return Exits(LONGEST, target=bars.close.rolling(TARGET).mean().shift(1))
+
+
+def own_inputs(setups: pd.DataFrame, bars: Bars, earnings: pd.DataFrame) -> pd.DataFrame:
+    """What is known at the signal about each setup's fall and where the price stands."""
+    close = bars.close
+    returns = close.pct_change(fill_method=None)
+    usual = returns.rolling(63).std()
+    crowd = (close / close.shift(5) - 1).mean(axis=1)
+    tables = {
+        "rsi": wilder_rsi(close),
+        "fall": close / close.rolling(TARGET).max() - 1,
+        "fall_speed": (close / close.shift(3) - 1) / usual,
+        "worst_day": returns.rolling(5).min() / usual,
+        "volume_now": times_usual_volume(bars),
+        "to_support": close / _support(bars) - 1,
+        "to_target": close.rolling(TARGET).mean() / close - 1,
+        "to_trend": close / close.rolling(TREND).mean() - 1,
+        "crowd_fall": pd.DataFrame({ticker: crowd for ticker in close}),
+    }
+    columns = {
+        name: values_at(table, setups["ticker"], setups["signal"]) for name, table in tables.items()
+    }
+    return pd.DataFrame(columns, index=setups.index)

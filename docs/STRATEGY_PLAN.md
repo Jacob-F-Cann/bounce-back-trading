@@ -123,7 +123,7 @@ The rules above are not adjusted after this report. A strategy that loses still 
 - **Learning:** walk-forward, refitted at the start of each year on the broad set, only from trades already closed at least five trading days before.
 - **Targets:** the trade's result, and whether it beat the average stock.
 - **Models:** logistic and ridge regression first, then boosted trees and random forests. A network only if those find something.
-- **Inputs:** the 11 of the return model, the 39 of `extra_inputs.py`, and the setup's own:
+- **Inputs:** the 11 of the return model, the 44 of `extra_inputs.py`, and the setup's own:
 
 | Strategy | Inputs of its own |
 |---|---|

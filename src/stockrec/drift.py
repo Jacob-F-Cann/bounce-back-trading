@@ -6,9 +6,10 @@ import numpy as np
 import pandas as pd
 
 from stockrec.config import Config
-from stockrec.setups import LAST_DAY, busy, known_bars, traded_enough
-from stockrec.trades import Bars, Exits, simulate
+from stockrec.setups import busy, times_usual_volume, traded_enough, values_at
+from stockrec.trades import Bars, Exits
 
+FIRST_SCORED = 2008  # models need some years of reports first, and those begin in 2004
 MAX_WAIT = 5  # trading days after the jump in which to buy
 TRAIL = 50  # days in the average that ends a trade
 LONGEST = 84  # trading days
@@ -26,6 +27,7 @@ class JumpRule:
 
 STRICT = JumpRule(rise=0.04, volume=1.5, gap=True)
 BROAD = JumpRule(rise=0.02)
+PAST_REPORTS = 4
 
 
 def _report_days(earnings: pd.DataFrame, bars: Bars) -> np.ndarray:
@@ -61,7 +63,7 @@ def _pause(high: np.ndarray, low: np.ndarray, close: np.ndarray, jump: int) -> i
     return None
 
 
-def find_setups(earnings: pd.DataFrame, bars: Bars, rule: JumpRule, cfg: Config) -> pd.DataFrame:
+def find_setups(bars: Bars, earnings: pd.DataFrame, rule: JumpRule, cfg: Config) -> pd.DataFrame:
     """Every setup: its ticker, jump date, signal date and stop price (the jump day's low)."""
     high, low, close = (getattr(bars, name).to_numpy() for name in ("high", "low", "close"))
     calendar, tickers = bars.close.index, bars.close.columns
@@ -76,10 +78,49 @@ def find_setups(earnings: pd.DataFrame, bars: Bars, rule: JumpRule, cfg: Config)
     return setups.drop_duplicates(["ticker", "signal"], ignore_index=True)
 
 
-def find_trades(
-    prices: pd.DataFrame, earnings: pd.DataFrame, rule: JumpRule, cfg: Config
-) -> pd.DataFrame:
-    """The finished trades of a rule up to LAST_DAY, before costs."""
-    bars = known_bars(prices, cfg)
-    setups = find_setups(earnings[earnings["date"] <= LAST_DAY], bars, rule, cfg)
-    return simulate(setups, bars, Exits(LONGEST, average=bars.close.rolling(TRAIL).mean()))
+def exits(bars: Bars) -> Exits:
+    return Exits(LONGEST, average=bars.close.rolling(TRAIL).mean())
+
+
+def _earlier_reports(setups: pd.DataFrame, bars: Bars, earnings: pd.DataFrame) -> pd.Series:
+    """The mean two-day move of the last PAST_REPORTS reports before the one of the setup."""
+    calendar = bars.close.index
+    # On the day after a filing: the move over that day and the filing day.
+    moves = (bars.close / bars.close.shift(2) - 1).to_numpy()
+    filed = {name: calendar.searchsorted(own["date"]) for name, own in earnings.groupby("ticker")}
+    means = []
+    for setup in setups.itertuples():
+        days = filed[setup.ticker]
+        days = days[days < calendar.get_loc(setup.jump) - 1][-PAST_REPORTS:]
+        past = moves[days + 1, bars.close.columns.get_loc(setup.ticker)]
+        known = past[np.isfinite(past)]
+        means.append(known.mean() if len(known) else np.nan)
+    return pd.Series(means, setups.index, dtype=float)
+
+
+def own_inputs(setups: pd.DataFrame, bars: Bars, earnings: pd.DataFrame) -> pd.DataFrame:
+    """What is known at the signal about each setup's jump and pause."""
+    close, before = bars.close, bars.close.shift(1)
+    usual_move = close.pct_change(fill_method=None).rolling(63).std().shift(1)
+
+    def at_jump(table):
+        return values_at(table, setups["ticker"], setups["jump"])
+
+    now = values_at(close, setups["ticker"], setups["signal"])
+    old, jumped = at_jump(before), at_jump(close)
+    calendar = close.index
+    waited = calendar.get_indexer(setups["signal"]) - calendar.get_indexer(setups["jump"])
+    return pd.DataFrame(
+        {
+            "rise": jumped / old - 1,
+            "rise_to_usual": (jumped / old - 1) / at_jump(usual_move),
+            "gap": at_jump(bars.open) / old - 1,
+            "jump_volume": at_jump(times_usual_volume(bars)),
+            "kept": (now - old) / (jumped - old),
+            "pullback": now / jumped - 1,
+            "waited": waited,
+            "to_stop": now / setups["stop"] - 1,
+            "past_reports": _earlier_reports(setups, bars, earnings),
+        },
+        index=setups.index,
+    )

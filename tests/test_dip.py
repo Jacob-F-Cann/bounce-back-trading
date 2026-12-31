@@ -20,7 +20,7 @@ def make(bottom=121.0, support=120.0, long_ago=80.0):
 
 
 def last_setup(bars, rule=dip.STRICT):
-    found = dip.find_setups(bars, rule, CONFIG)
+    found = dip.find_setups(bars, None, rule, CONFIG)
     return found[found["signal"] == DAYS[-1]]
 
 
@@ -45,3 +45,13 @@ def test_wilder_rsi_against_a_known_series():
     # Gains and losses alternate, so the latest one weighs slightly more.
     assert rsi.iloc[-1] == pytest.approx(100 * 13 / 27, abs=0.01)
     assert rsi.iloc[-2] == pytest.approx(100 * 14 / 27, abs=0.01)
+
+
+def test_the_inputs_describe_the_fall():
+    bars = make()
+    found = dip.find_setups(bars, None, dip.STRICT, CONFIG)
+    row = dip.own_inputs(found, bars, None).iloc[-1]
+    assert row["rsi"] < 35 and row["fall"] == pytest.approx(121 / 140 - 1)
+    assert row["to_support"] == pytest.approx(121 / 120 - 1)
+    assert row["to_target"] > 0 and row["to_trend"] > 0
+    assert row["fall_speed"] < 0 and row["worst_day"] < 0 and row["crowd_fall"] < 0

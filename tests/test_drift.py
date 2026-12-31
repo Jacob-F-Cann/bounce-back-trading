@@ -26,7 +26,7 @@ def make(after_close, after_low=None, open_=103.0, rise=1.05, volume=2.0):
 
 def find(bars, filed=JUMP, rule=drift.STRICT):
     reports = pd.DataFrame({"ticker": ["A"], "date": [DAYS[filed]]})
-    return drift.find_setups(reports, bars, rule, CONFIG)
+    return drift.find_setups(bars, reports, rule, CONFIG)
 
 
 RISING = [106.0, 107, 106.5, 108, 109, 110, 111, 112, 113]
@@ -67,3 +67,17 @@ def test_an_inside_day_is_a_pause():
 def test_small_stocks_are_left_out():
     bars = make(RISING)
     assert find(bars._replace(volume=bars.volume / 100)).empty
+
+
+def test_the_inputs_describe_the_jump_and_the_pause():
+    bars = make(RISING)
+    reports = pd.DataFrame({"ticker": "A", "date": DAYS[[20, JUMP]]})
+    bars.close.iloc[21] = 104.0  # the earlier report's reaction
+    bars.high.iloc[21], bars.open.iloc[21] = 105.0, 104.0
+    found = drift.find_setups(bars, reports, drift.STRICT, CONFIG)
+    row = drift.own_inputs(found, bars, reports).iloc[-1]
+    assert row["rise"] == pytest.approx(0.05) and row["gap"] == pytest.approx(0.03)
+    assert row["jump_volume"] == pytest.approx(2.0) and row["waited"] == 3
+    assert row["kept"] == pytest.approx(6.5 / 5) and row["pullback"] == pytest.approx(1.5 / 105)
+    assert row["to_stop"] == pytest.approx(106.5 / 102 - 1)
+    assert row["past_reports"] == pytest.approx(0.04)

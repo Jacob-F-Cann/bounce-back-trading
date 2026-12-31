@@ -29,6 +29,7 @@ from stockrec import (
     screen,
     setups,
     synthetic,
+    trade_models,
     trade_report,
 )
 from stockrec.config import Config
@@ -324,10 +325,22 @@ def _strategy(args) -> None:
     cfg = Config()
     prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
     filed = earnings.read_earnings()
+    bars = setups.known_bars(prices, cfg)
     for name, rule in {"Strict rules": strategy.STRICT, "Broad set": strategy.BROAD}.items():
-        trades = strategy.find_trades(prices, filed, rule, cfg)
+        trades = setups.find_trades(strategy, bars, filed, rule, cfg)
         tables = trade_report.strategy_tables(trades, setups.FIRST_DAY, cfg.cost_bps)
         print(f"## {name}\n\n{trade_report.format_tables(tables)}\n")
+
+
+def _strategy_models(args) -> None:
+    """Try the models of a file on a strategy's trades up to 2017, and print them best first."""
+    cfg = Config()
+    prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
+    ready = trade_models.prepare(STRATEGIES[args.name], prices, earnings.read_earnings(), cfg)
+    pickers = trade_models.load_pickers(Path(args.file))
+    tries = trade_models.run(args.name, pickers, ready, cfg, args.jobs)
+    print(tries.to_string(index=False, float_format="{:.4f}".format))
+    print(f"\n{tries['passed'].sum()} of {len(tries)} pass every mark.")
 
 
 def _test_candidate(args) -> None:
@@ -353,6 +366,7 @@ def _parser() -> argparse.ArgumentParser:
         _search,
         _search_blend,
         _strategy,
+        _strategy_models,
         _test_candidate,
     )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
@@ -384,13 +398,23 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
             sub.add_argument("--only", nargs="*", metavar="NAME", help="score only these models")
             sub.add_argument("--top", type=int, default=15, help="leaderboard rows to print")
-        if run is _strategy:
+        if run in (_strategy, _strategy_models):
             sub.add_argument("name", choices=list(STRATEGIES))
+        if run is _strategy_models:
+            sub.add_argument("file")
+            sub.add_argument("--jobs", type=int, default=1, help="models to fit at once")
         if run is _test_candidate:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _search_blend, _strategy, _test_candidate):
+        if run in (
+            _experiment,
+            _search,
+            _search_blend,
+            _strategy,
+            _strategy_models,
+            _test_candidate,
+        ):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
