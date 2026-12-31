@@ -78,3 +78,25 @@ Round 9 adds four more groups to the best single trees. The mark is 0.8488.
 | `factors` | What five shared movements of all the stocks leave over | Avellaneda and Lee's eigenportfolios |
 | `links` | How a stock moves with the VIX and with SPY | Volatility strategies in `ruuOnChain/101-Quant-Strategies` |
 | `seasons` | The largest move in the same week of the last three years | Its calendar strategies |
+
+### Round 9: four more groups on the best single trees
+
+Refitted every 63 days. The mark is 0.8488.
+
+| Added | AUC | Gain |
+|---|---|---|
+| `seasons` alone | 0.8493 | +0.0005 (0.00048) |
+| `shape+factors+seasons` | 0.8492 | +0.0004 |
+| All four | 0.8492 | +0.0004 |
+| `factors+links+seasons` | 0.8492 | +0.0003 |
+| `shape+links+seasons` | 0.8490 | +0.0002 |
+| `shape+factors+links` | 0.8489 | +0.0001 |
+| `links` alone | 0.8487 | -0.0002 |
+| `factors` alone | 0.8482 | -0.0006 |
+| `shape` alone | 0.8482 | -0.0007 |
+
+- **No gain by the rule set beforehand:** the best is just under 0.0005, and it is the best of nine tries. This is one round without a gain.
+- `seasons`, the largest move in the same week of the last three years, is in all five of the best runs. The other three groups add nothing.
+- The run was stopped once, before any score was saved, because the computer's fan was loud. It was started again unchanged.
+
+Round 10 adds only `seasons` to every member of the best blend, whose mark is 0.8494, and refits the single trees with two more random seeds, with and without it. If the blend gains less than 0.0005, the search stops.

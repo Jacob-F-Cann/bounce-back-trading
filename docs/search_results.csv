@@ -328,3 +328,12 @@ r8-network-08,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+
 r8-forest-00,63,all+timing+peers+own+trend+vix,jump,0.844444,0.840591,0.849693,27.1177
 r8-blend-trees,63,r8-without-sizes+r8-boosted-27+r8-boosted-22+r8-forest-00,blend,0.848983,0.845051,0.85434,27.4154
 r8-blend,63,r8-without-sizes+r8-boosted-27+r8-boosted-22+r8-forest-00+r8-network-05+r8-network-17+r8-network-08,blend,0.849432,0.845799,0.854382,27.3056
+r9-shape,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape,jump,0.848172,0.843952,0.853923,27.3355
+r9-factors,63,all+timing+peers+reports+moves+gaps+own+trend+vix+factors,jump,0.848235,0.843552,0.854616,27.3067
+r9-links,63,all+timing+peers+reports+moves+gaps+own+trend+vix+links,jump,0.84867,0.844433,0.854443,27.2122
+r9-seasons,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons,jump,0.849308,0.844464,0.855909,27.2328
+r9-four,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+factors+links+seasons,jump,0.849184,0.844739,0.85524,27.2163
+r9-without-shape,63,all+timing+peers+reports+moves+gaps+own+trend+vix+factors+links+seasons,jump,0.849158,0.844489,0.855519,27.241
+r9-without-factors,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+links+seasons,jump,0.849027,0.844659,0.854979,27.2615
+r9-without-links,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+factors+seasons,jump,0.849224,0.845102,0.85484,27.1917
+r9-without-seasons,63,all+timing+peers+reports+moves+gaps+own+trend+vix+shape+factors+links,jump,0.848917,0.844249,0.855276,27.2369
