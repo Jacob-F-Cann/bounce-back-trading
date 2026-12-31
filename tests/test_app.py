@@ -74,7 +74,7 @@ def fresh():
 @pytest.fixture
 def real(monkeypatch, fresh, tmp_path):
     """The real-price path on the viewer's own computer, with fake loaders and temporary
-    databases. Returns what analyse was given."""
+    database. Returns what analyse was given."""
     prices = synthetic.make_prices("jump", n_tickers=15)
     names = {"SYN_MKT": "SPY", "SYN_001": "AAPL", "SYN_002": "MSFT", "SYN_003": "COST"}
     prices = prices.rename(index=names, level="ticker").sort_index()
@@ -93,8 +93,7 @@ def real(monkeypatch, fresh, tmp_path):
     monkeypatch.setattr(sec_accounts, "fetch_filings", lambda cik: sec_accounts.Filings({}, []))
     monkeypatch.setattr(news, "save_snapshot", lambda *a, **k: 0)
     monkeypatch.setattr(loading, "on_own_computer", lambda: True)
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     return seen
 
 
@@ -396,9 +395,8 @@ def test_news_failure_and_unsafe_link(monkeypatch, real):
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
-    """Send both databases to a temporary folder, as if the app ran on the viewer's computer."""
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    """Send the database to a temporary folder, as if the app ran on the viewer's computer."""
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     monkeypatch.setattr(loading, "on_own_computer", lambda: True)
     return tmp_path
 
@@ -420,8 +418,7 @@ def test_the_online_app_has_only_simulated_prices(monkeypatch, fresh, tmp_path):
     monkeypatch.setattr("yfinance.download", forbidden)
     monkeypatch.setattr("yfinance.Ticker", forbidden)
     monkeypatch.setattr("urllib.request.urlopen", forbidden)
-    monkeypatch.setattr(saving, "SCREENING_DB", tmp_path / "screening.db")
-    monkeypatch.setattr(saving, "MODELLING_DB", tmp_path / "modelling.db")
+    monkeypatch.setattr(saving, "DATABASE", tmp_path / "saved.db")
     for page in PAGES:
         at = start(page)
         said = texts(at)
@@ -443,9 +440,9 @@ def test_the_viewers_own_computer_opens_on_real_prices(real):
 def test_real_runs_and_choices_are_saved_once(real, saved):
     at = start("Stock", "Real prices")
     ok(at.run())
-    path = saved / "screening.db"
-    linked = rows(path, "SELECT model_run FROM screen_runs")
-    assert linked == rows(saved / "modelling.db", "SELECT fingerprint FROM model_runs")
+    path = saved / "saved.db"
+    linked = rows(path, "SELECT model_run_id FROM screen_runs")
+    assert linked == rows(path, "SELECT model_run_id FROM model_runs")
     assert len(linked) == 1
     assert len(rows(path, "SELECT * FROM selections")) == 1
 
@@ -614,7 +611,7 @@ def test_headlines_show_finbert_only_if_installed(monkeypatch, fresh, installed)
 
 
 def test_a_failed_save_does_not_stop_the_page(real, saved):
-    (saved / "screening.db").write_text("this is not a database, it is a text file")
+    (saved / "saved.db").write_text("this is not a database, it is a text file")
     at = start("Stock", "Real prices")
     assert "was not saved" in texts(at)
     assert "What the models say" in texts(at)
