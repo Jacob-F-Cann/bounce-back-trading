@@ -49,7 +49,8 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 1. **A list of past index members, including failed companies.** This comes first. Without it, any test of returns is flattered by survivorship bias. If no free source is good enough, stop here and say so.
 2. **Does value predict returns?** Possible only after phase 2, using filing dates so that nothing is known early. SEC data starts around 2009, so there are about 13 years before the AI era. Uses the page's fixed starting assumptions, never ones tuned to past returns.
 3. **Ensemble score.** See `ENSEMBLE_PLAN.md`. Its target has to be chosen first.
-4. **2027 test of the 5% day model, and headline tone** (`NEWS_TEST.md`). Both can be run in January 2028 at the earliest.
+4. **Three swing strategies:** drift after earnings, breakouts, and dips. Rules in `STRATEGY_PLAN.md`. Work on dates up to 2017 may start before item 1 is done, but no profit figure is trusted until it is.
+5. **2027 test of the 5% day model, and headline tone** (`NEWS_TEST.md`). Both can be run in January 2028 at the earliest.
 
 ## Model search
 
