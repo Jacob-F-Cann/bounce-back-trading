@@ -86,3 +86,8 @@ def test_expected_volatility_keeps_reports_apart():
     # The month after day t holds the closes from t+2 to t+22.
     due = np.isclose(found["expected_252"][400:640], with_report)
     assert np.flatnonzero(due).tolist() == list(range(604 - 22 - 400, 604 - 1 - 400))
+    # The week after day t holds the closes from t+2 to t+6, give or take three days.
+    with_report = np.sqrt((3 * 0.01**2 + 2 * 0.10**2) / 5)
+    due = np.isclose(found["week_252"][400:640], with_report)
+    days_due = [day for day in range(604 - 9, 604 + 2) if day != 603]  # see above
+    assert (np.flatnonzero(due) + 400).tolist() == days_due

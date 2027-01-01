@@ -93,3 +93,13 @@ The leaders on the app's schedule, refitted every 63 trading days:
 - **The best blend went from 0.8488 to 0.8494** (`r8-blend`, refitted every 63 days). `r10-blend` has 0.8498, a step too small to count under the rules.
 - The VIX, trend and a stock's own part of its moves helped a little. The largest move in the same week of past years helped less than the mark, but with all three random seeds.
 - Two rounds in a row gave no gain, so the search stopped. More inputs from the same prices should add little.
+
+## One more round: earnings jumps kept apart
+
+Set out on 1 January 2027, before it was scored. This search had stopped after two rounds without a gain. The volatility search then found inputs that were never tried here: past volatility without the reactions to reports, and with the stock's usual reaction added back if a report is due (`VOLATILITY_SEARCH.md`, round 4). Jacob asked to continue, so this idea gets one round.
+
+- Two groups: `expected`, as in that search, looks a month ahead. `week` is the same for the coming week, and counts a report as due if it is expected within three days of it, because the date is an estimate.
+- Every member of `r10-blend` gets both groups and keeps its settings. So do the best trees with two more random seeds, and the app's own settings on the app's own inputs.
+- All are refitted every 63 days. The mark is `r10-blend`, 0.8498, and 0.8491 for the mean of the best trees' three seeds. A gain under 0.0005 counts as nothing.
+- These models already know the days to the next report and the stock's past reactions, so a small gain or none is likely.
+- The round is not repeated with other versions, whatever it shows.
