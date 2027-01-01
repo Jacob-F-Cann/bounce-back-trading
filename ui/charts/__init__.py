@@ -4,7 +4,7 @@ Every builder returns a `go.Figure`; empty input gives a figure with one sentenc
 """
 
 from ui.charts.approaches import input_gains, learned_curve, learned_map, learned_maps, search_tries
-from ui.charts.evidence import hit_rates, ic_history
+from ui.charts.evidence import hit_rates, ic_history, range_shares
 from ui.charts.exposure import dependence
 from ui.charts.market import daily_moves, heatmap, lines, scatter, treemap
 from ui.charts.models import (
@@ -17,7 +17,7 @@ from ui.charts.models import (
     shap_waterfall,
 )
 from ui.charts.price import price
-from ui.charts.stock import fingerprint, news_tone, risk_fifths
+from ui.charts.stock import earnings_moves, fingerprint, news_tone, risk_fifths
 from ui.charts.valuation import scenario_values, value_by_growth, value_grid
 
 __all__ = [
@@ -25,6 +25,7 @@ __all__ = [
     "calibration",
     "daily_moves",
     "dependence",
+    "earnings_moves",
     "fingerprint",
     "heatmap",
     "hit_rates",
@@ -37,6 +38,7 @@ __all__ = [
     "news_tone",
     "precision_recall",
     "price",
+    "range_shares",
     "risk_fifths",
     "roc",
     "scatter",

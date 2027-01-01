@@ -35,11 +35,11 @@ If nobody is at the computer, `docs/NIGHT_RULES.md` applies too, and the stricte
 | `README.md` | What the app does, and how to install, run and query it |
 | `docs/CONTRACT.md` | Schemas and function signatures. Change it in the same commit as an interface |
 | `docs/ROADMAP.md` | The phases, what is decided and what is ruled out |
-| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md` | What has been tried for the models, and the scores |
+| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md`, `docs/CALM_AND_STORMY.md` | What has been tried for the models, and the scores |
 | `docs/NIGHT_RULES.md` | Unattended work |
 | `docs/JUMP_TEST_2027.md`, `docs/NEWS_TEST.md` | Tests that are fixed in advance and must not be changed |
 | `docs/STRATEGY_PLAN.md`, `docs/ENSEMBLE_PLAN.md` | Plans that are on hold |
-| `data/build_log.md` | Every prompt so far with its result. Private, only on Jacob's computer, and complete up to 30 December 2026 |
+| `data/build_log.md` | Every prompt so far with its result. Private, only on Jacob's computer, and complete up to 31 December 2026 |
 | Claude's memory for this project | Jacob's decisions and preferences. Claude Code on Jacob's computer loads its index, `MEMORY.md`, by itself |
 
 `docs/PLAN.md` is the old build plan. Skip it.
@@ -54,16 +54,11 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Ready
 
-1. **Merge `feature/price-ranges` into `dev`.** It was waiting for v0.6.0, which is out. `README.md` has a small conflict. The Evidence page must still say NOT PROVEN. *Done when:* merged, and the page has been viewed.
-2. **Check that saving works after a live download.** Open the app at a local address, press "Refresh prices", and look at `data/bounce_back.db`. The first save used prices already on the computer. *Done when:* a second run is saved without a warning. Not when unattended.
-3. **Bring the prompt log up to date.** `data/build_log.md` stops at 30 December, and its summary still names v0.5.1 and two database files. Same form as before: each prompt word for word, email addresses replaced. *Done when:* it reaches the latest prompt. Never commit it.
-4. **Bring `docs/ROADMAP.md` up to date.** Rankings are now being saved, and its release column no longer matches what was released. *Done when:* it agrees with this file.
-5. **Moves around earnings** (roadmap phase 3, item 1). For each stock with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction. *Done when:* it is on a page, tested and viewed.
-6. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
+Nothing at the moment. The other open tasks need Jacob or are waiting.
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`. So far: icons beneath the page titles, more sidebar options, and one database. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: reboot the Streamlit app and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`. So far: the price range test on the Evidence page, the selected stock shown on every page, moves around earnings on the Stock page, and chart headings that fit a phone. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -87,3 +82,12 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
 - ~~Put the quant ideas search into `dev`~~ 31 December 2026. Four groups of inputs kept, four removed. The Visualizations page now counts all 351 tries.
 - ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.
+- ~~Release v0.7.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.7.0). Icons, sidebar options, one database, the longer watchlist and the finished search.
+- ~~Merge `feature/price-ranges` into `dev`~~ 31 December 2026, [pull request 39](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/39). The Evidence page shows the test as NOT PROVEN, and the app makes no such forecast.
+- ~~Check that saving works after a live download~~ 31 December 2026. "Refresh prices" took about 30 seconds and saved a new run with prices up to 30 December, without a warning. The app leaves out the current day on purpose, because its prices may still change.
+- ~~Show the selected stock on every page~~ 31 December 2026, [pull request 40](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/40). Stock, Valuation and Models now share one choice.
+- ~~Bring the prompt log up to date~~ 31 December 2026. `data/build_log.md` has all 151 prompts so far.
+- ~~Bring `docs/ROADMAP.md` up to date~~ 31 December 2026. It shows what was released, what is stopped and what is open.
+- ~~Moves around earnings~~ 31 December 2026. On the Stock page, for stocks with at least eight reports. On real prices all 239 stocks with filing dates typically move more around reports than at other times.
+- ~~When do the models work?~~ 31 December 2026, `docs/CALM_AND_STORMY.md`. No clear difference between calm and stormy markets. A 5% day flag was right 14% of the time in calm markets and 50% in stormy ones, because big days are rarer in calm.
+- ~~Chart titles on a phone~~ 31 December 2026. The "SYNTHETIC DATA" tag has its own line above the title, long titles wrap, and legends sit beneath the charts.

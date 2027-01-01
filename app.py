@@ -22,6 +22,7 @@ from app_pages import (
     models,
     saving,
     screener,
+    selected_stock,
     sidebar,
     stock,
     today,
@@ -138,8 +139,9 @@ def draw(page: str, source: str, look: appearance.Look, places: Places) -> None:
     with places.facts:
         sidebar.test_answers(dataset.analysis)
         sidebar.about_data(dataset)
-    data_warnings(dataset)
     view = build_view(dataset, watch, ai_group, look.mode)
+    selected_stock.line(view, page)
+    data_warnings(dataset)
     view = replace(view, run_id=saving.save_run(view), explain=look.explain)
     guide.intro(page, look.explain)
     PAGES[page].render(view)

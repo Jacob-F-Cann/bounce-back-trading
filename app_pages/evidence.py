@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from app_pages import ai_era
+from app_pages import ai_era, range_test
 from app_pages.view import View
 from stockrec import evaluate, jump, risk
 from ui import charts
@@ -54,6 +54,7 @@ def render(view: View) -> None:
         )
     _ranking_history(view)
     _hit_rates(view)
+    range_test.section(view.mode)
     ai_era.section(view)
     with st.container(key="card_caveats"):
         st.markdown(CAVEATS)

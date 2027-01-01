@@ -15,6 +15,7 @@ bounce-back-trading/
   docs/NEWS_TEST.md  docs/ROADMAP.md
   docs/NIGHT_RULES.md  docs/NIGHT_LOG.md   rules and diary of unattended experiments
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
+  docs/CALM_AND_STORMY.md             rules and result of calm against stormy markets; market_results.csv
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
   docs/QUANT_IDEAS.md                 its rounds six to ten: ideas from published strategies
@@ -25,9 +26,11 @@ bounce-back-trading/
   app.py                              Streamlit entry point
   app_pages/                          loading and view state, plus one module per page:
     loading.py  view.py  guide.py  market.py  today.py  screener.py  stock.py  headlines.py  compare.py
-    valuation.py  models.py  visualizations.py  evidence.py  equations.py
+    valuation.py  models.py  visualizations.py  evidence.py  range_test.py  equations.py
+    selected_stock.py                 the one stock selected, and the line that names it on every page
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
+    earnings_section.py               the Stock page's moves around earnings
   ui/
     theme.py  colour schemes and the shared chart look
     appearance.py  dark mode and colour scheme controls
@@ -48,12 +51,16 @@ bounce-back-trading/
     evaluate.py  return-model metrics, gate and report text; helpers shared by all gates
     risk.py  volatility-risk gate, report and flags
     earnings.py  SEC filing dates and earnings features
+    earnings_moves.py  size of past moves around filings, for display
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
     quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
     model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
     search_summary.py  reads the leaderboard for the Visualizations page
+    ranges.py      price ranges: inputs, the volatility model and its learned multiples
+    range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
+    market_states.py  the app's models in calm and stormy markets, for docs/CALM_AND_STORMY.md
     teaching.py    one made-up problem with a known answer, learned by every approach
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
@@ -307,6 +314,13 @@ def update_earnings(tickers, ciks_path="ciks.csv", path="earnings.csv") -> pd.Da
 def earnings_features(prices, earnings, benchmark, horizon) -> pd.DataFrame  # (date, ticker): due5, esize, since
 def upcoming(earnings, calendar, days=14) -> pd.DataFrame        # ticker, date, estimated (always True)
 
+# earnings_moves.py   (display only)
+class MoveSummary(NamedTuple): reports, typical, typical_other, beat, beat_other
+def two_day_moves(close, filings) -> pd.DataFrame
+    # by date, from the close before to the close after; cols size, usual, beat, report, near
+    # usual = 1.2816 x sqrt(2) x std of the 63 daily changes up to the close before
+def summary(moves) -> MoveSummary                                # medians and shares; "other" excludes `near`
+
 # jump.py
 @dataclass(frozen=True)
 class JumpReport:
@@ -494,6 +508,8 @@ stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
+stockrec compare-ranges [--jobs N] [--cache DIR] [--universe F]
+stockrec compare-markets [--cache DIR] [--universe F]   # needs past_scores/; refits nothing
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -521,6 +537,35 @@ def read_results(path=RESULTS) -> pd.DataFrame  # best first
 - A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
 - `vix` is the VIX's daily close. The search commands read it from the price cache, as `^VIX`.
 - Each model's scores are kept in `data/search/`, which is not committed.
+
+## Price ranges
+
+Rules and results: `docs/PRICE_RANGES.md`. `training_universe.csv` has `ticker, group` (`member` or `former`) for companies beyond `universe.txt`; only this comparison uses them.
+```python
+def make_range_labels(prices, benchmark, horizon) -> pd.DataFrame  # features.py: move, vol; looks ahead
+def range_inputs(prices, vix, earnings, benchmark, horizon, every=1) -> pd.DataFrame  # INPUTS
+class RangeModel: volatility, horizon, multiples  # fit(inputs, labels), predict(inputs) -> QUANTILES
+def prepare(prices, vix, earnings, own, horizon, cfg) -> RangeData  # nothing after LAST_DAY
+def walk_forward(data, cfg, jobs=1) -> pd.DataFrame  # columns (model, quantile)
+def compare(prices, earnings, own, groups, cfg, jobs=1) -> pd.DataFrame  # by horizon, group, model
+def choose(summaries) -> str
+def marks(summary, name) -> dict[str, bool]
+def read_results(path=RESULTS) -> pd.DataFrame
+```
+- `prices` for `compare` include the VIX under `^VIX`. `docs/range_results.csv` is written by the command; never edit it.
+
+## Calm and stormy markets
+
+Rules and result: `docs/CALM_AND_STORMY.md`. `docs/market_results.csv` is written by the command; never edit it.
+```python
+# market_states.py   (describes finished tests; changes no model or gate)
+def market_states(benchmark_close) -> pd.Series          # calm, middle, stormy; only what was known that day
+def daily_measures(prices, earnings, saved, cfg) -> dict[str, pd.DataFrame]
+    # "jump", "risk": auc, gain, hit_rate, base_rate, state by date; nothing after LAST_DAY, 2017-12-31
+def compare(table, measure, block) -> Comparison         # stormy minus calm, 99% range, halves, clear
+def averages(tables) -> pd.DataFrame                     # by model and state
+def comparisons(tables) -> pd.DataFrame                  # by model and measure
+```
 
 ## Night experiments
 
@@ -616,5 +661,7 @@ Filings before the first or after the last calendar date are dropped. Stocks wit
 **ui/styles.py:** `page_css(mode)`; `menu_icons_css(icons)` draws one Material Symbols icon beneath each tab of the page menu, in the order of `PAGES` in `app.py`. The labels hold no icon, so addresses such as `?page=Stock` stay short.
 
 **app_pages/sidebar.py:** source, refresh, find a stock, watchlist with whole-list switching and saving, the tests' answers (`guide.answers`) and facts about the data.
+
+**app_pages/selected_stock.py:** one selection for the whole app, `ticker` in the session and the address. `picker(view) -> str` draws the choice on Stock, Valuation (real prices only) and Models; `current(view) -> str` reads it anywhere; `line(view, page)` names it beneath the menu and says what the page covers, from `APPLIES_TO`, which needs an entry for every page.
 
 **App:** pages Market, Today, Watchlist, Screener, Stock, Compare, Valuation, Models, Visualizations, Evidence, Equations; `REAL` first, then `DEMO`, at a local address; only `DEMO` anywhere else, with no downloads and nothing saved; `analyse` is cached and `recommend` reruns without refitting.

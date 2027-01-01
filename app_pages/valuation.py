@@ -6,7 +6,7 @@ from typing import NamedTuple
 import pandas as pd
 import streamlit as st
 
-from app_pages import loading
+from app_pages import loading, selected_stock
 from app_pages.view import View
 from stockrec import accounts, currency, exposure, synthetic, valuation
 from stockrec.accounts import SEC, YAHOO, Accounts
@@ -136,17 +136,9 @@ def render(view: View) -> None:
 def _pick_company(view: View) -> str:
     if view.data.synthetic:
         return "the example company"
-    ranked = view.data.stocks
-    first = next((ticker for ticker in view.watch if ticker in ranked), ranked[0])
-    return st.selectbox(
-        "Company",
-        [*ranked, *view.prices_only],
-        index=ranked.index(first),
-        key="valued",
-        width=260,
-        persist_state="session",
-        help="The stocks the app ranks, then your watchlist's other names. Funds have no accounts.",
-    )
+    ticker = selected_stock.picker(view)
+    st.caption("Funds, indexes and coins have no accounts, so they get no value.")
+    return ticker
 
 
 def _price(view: View, ticker: str) -> float:

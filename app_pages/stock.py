@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app_pages import ai_era, headlines, saving, shap_views
+from app_pages import ai_era, earnings_section, headlines, saving, selected_stock, shap_views
 from app_pages.view import SPANS, View, cut_to_span
 from stockrec import diagnostics, earnings, views
 from ui import charts
@@ -22,7 +22,9 @@ MAX_DAILY_BARS = 504  # longer windows are drawn as weekly bars
 
 
 def render(view: View) -> None:
-    ticker, beside_picker = _ticker_picker(view)
+    left, beside_picker = st.columns([1, 3], vertical_alignment="bottom")
+    with left:
+        ticker = selected_stock.picker(view)
     close = view.data.all_close[ticker].dropna()
     if close.empty:
         st.info("No price history for this stock.")
@@ -55,6 +57,7 @@ def _prices_only(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) 
         "tested on, so it has no rank, chances or warnings."
     )
     _price_chart(view, ticker, bars, close)
+    earnings_section.render(view, ticker, close)
     _similar_names(view, ticker)
     headlines.render(view, ticker)
 
@@ -72,31 +75,11 @@ def _tested_stock(
     _price_chart(view, ticker, bars, close)
     if row["frothy"]:
         st.caption(FROTH_NOTE)
+    earnings_section.render(view, ticker, close)
 
     _ranking_charts(view, ticker)
     _similar_names(view, ticker)
     headlines.render(view, ticker)
-
-
-def _ticker_picker(view: View):
-    """Return the chosen ticker and the empty column beside the picker."""
-    stocks = list(view.table.index.sort_values())
-    tickers = sorted({*stocks, *view.prices_only})
-    first = next((ticker for ticker in view.watch if ticker in stocks), stocks[0])
-    if st.session_state.get("ticker", first) not in tickers:
-        st.session_state["ticker"] = first
-    left, right = st.columns([1, 3], vertical_alignment="bottom")
-    # Session state, once set, wins; a second default would make Streamlit complain.
-    index = 0 if "ticker" in st.session_state else tickers.index(first)
-    ticker = left.selectbox(
-        "Ticker",
-        tickers,
-        index=index,
-        key="ticker",
-        bind="query-params",
-        persist_state="session",
-    )
-    return ticker, right
 
 
 def _formatted(value: float, form: str) -> str:
@@ -145,7 +128,7 @@ def _chance(row: pd.Series, column: str) -> str:
 def _model_answers(view: View, ticker: str, row: pd.Series) -> None:
     """The three models' answers for this stock, any warnings, and why."""
     analysis = view.data.analysis
-    st.subheader("What the models say")
+    st.subheader(f"What the models say about {ticker}")
     typical_jump = "" if analysis.jump is None else f" Typical: {analysis.jump.chance:.0%}."
     figures(
         Figure(
@@ -281,7 +264,7 @@ def _ranking_charts(view: View, ticker: str) -> None:
 
 
 def _similar_names(view: View, ticker: str) -> None:
-    st.subheader("Moves most like it")
+    st.subheader(f"Moves most like {ticker}")
     nearest = view.data.closest(ticker, 6)
     if nearest.empty:
         st.caption("Not enough shared history.")

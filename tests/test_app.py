@@ -12,7 +12,7 @@ from streamlit import config
 from streamlit.material_icon_names import ALL_MATERIAL_ICONS
 from streamlit.testing.v1 import AppTest
 
-from app_pages import loading, models, saving, visualizations
+from app_pages import loading, models, saving, selected_stock, visualizations
 from stockrec import (
     data,
     demo,
@@ -269,6 +269,60 @@ def test_page_and_ticker_round_trip():
     assert at.selectbox(key="ticker").value == "COST"
 
 
+def named(at):
+    """The stock named in the line beneath the menu."""
+    return next(m.value for m in at.markdown if "candlestick_chart" in m.value)
+
+
+def test_every_page_names_the_selected_stock_and_what_it_applies_to():
+    pages = [*PAGES, "Equations"]
+    assert set(selected_stock.APPLIES_TO) == set(pages)
+    at = start("Stock")
+    at.selectbox(key="ticker").set_value("COST")
+    ok(at.run())
+    for page in pages:
+        at.session_state["page"] = page
+        said = texts(ok(at.run()))
+        assert "COST" in named(at), page
+        applies = selected_stock.APPLIES_TO[page]
+        if page == "Valuation":  # simulated prices have no accounts
+            applies = "This page uses an invented example company instead."
+        assert applies in said
+    at.button(key="open_selected").click()
+    ok(at.run())
+    assert (at.session_state["page"], at.selectbox(key="ticker").value) == ("Stock", "COST")
+
+
+def test_pages_share_the_selected_stock(real):
+    for source, first, second, ticker in (
+        ("Real prices", "Valuation", "Stock", "MSFT"),
+        ("Simulated prices", "Models", "Stock", "COST"),
+    ):
+        at = start(first, source)
+        assert at.selectbox(key="ticker").value in named(at)
+        at.selectbox(key="ticker").set_value(ticker)
+        ok(at.run())
+        assert ticker in named(at)
+        at.session_state["page"] = second
+        assert ok(at.run()).selectbox(key="ticker").value == ticker
+
+
+def test_models_page_does_not_explain_a_name_it_never_tested():
+    at = start("Models")
+    at.selectbox(key="ticker").set_value("GDX")
+    assert "GDX is not among the stocks the models were tested on" in texts(ok(at.run()))
+
+
+def test_a_link_selects_its_stock_on_every_page():
+    for page in ("Market", "Stock"):
+        at = AppTest.from_file(APP, default_timeout=90)
+        at.query_params["page"], at.query_params["ticker"] = page, "COST"
+        assert "COST" in named(ok(at.run()))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.query_params["ticker"] = "NOT A STOCK"
+    assert "AAPL" in named(ok(at.run()))  # the first name on the starting watchlist
+
+
 def test_find_a_stock_opens_it_from_any_page():
     at = start("Equations")
     at.selectbox(key="find").set_value("COST")
@@ -354,6 +408,25 @@ def test_warnings(monkeypatch, fresh, value, words):
     for word in words:
         assert word in said
     assert ("From " in said) == (value is True)
+
+
+def test_stock_page_describes_the_moves_around_earnings():
+    at = start("Stock")
+    ticker = at.selectbox(key="ticker").value
+    assert f"How {ticker} moves around earnings" in [heading.value for heading in at.subheader]
+    shown = {figure.label: figure.value for figure in at.metric}
+    assert shown["Typical move"].endswith("%") and int(shown["Reports"]) >= 8
+    assert "it says nothing about direction" in texts(at)
+    at.selectbox(key="ticker").set_value(next(iter(demo.LINKED)))  # no filings of its own
+    assert not any("earnings" in heading.value for heading in ok(at.run()).subheader)
+
+
+def test_stock_page_says_when_there_are_too_few_reports(monkeypatch, fresh):
+    filed = demo.make_earnings()
+    few = filed.groupby("ticker").tail(3).reset_index(drop=True)
+    monkeypatch.setattr(demo, "make_earnings", lambda: few)
+    said = texts(start("Stock"))
+    assert "Too few reports with prices: 3, and 8 needed." in said
 
 
 def test_frothy_filter_and_no_match():
@@ -542,9 +615,9 @@ def test_watchlist_names_outside_the_universe_show_prices_only(real, monkeypatch
     at.session_state["page"], at.session_state["compare"] = "Compare", ["NEW.TO", "SPY"]
     assert len(ok(at.run()).get("plotly_chart")) == 3
     at.session_state["page"] = "Valuation"
-    assert ok(at.run()).selectbox(key="valued").value == "AAPL"  # a ranked name first
-    at.session_state["valued"] = "NEW.TO"
-    assert "could not be put into US dollars" in texts(ok(at.run()))  # no exchange rate loaded
+    ok(at.run())
+    assert at.selectbox(key="ticker").value == "NEW.TO"  # the choice made on the Stock page
+    assert "could not be put into US dollars" in texts(at)  # no exchange rate loaded
     at.session_state["page"] = "Screener"
     assert "NEW.TO" not in list(ok(at.run()).dataframe[0].value["ticker"])
 

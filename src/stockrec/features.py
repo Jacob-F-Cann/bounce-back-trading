@@ -107,3 +107,17 @@ def make_jump_labels(
     observed = close.shift(-(horizon + 1)).notna() & biggest.notna()
     jump = (biggest > size).astype("float64").where(observed)
     return _to_panel({"jump": jump}, calendar, close.columns)
+
+
+def make_range_labels(prices: pd.DataFrame, benchmark: str, horizon: int) -> pd.DataFrame:
+    """`move` and `vol` of the closes from t+1 to t+horizon. Looks ahead.
+
+    `move` is the log return from close[t]. `vol` is the root mean square daily log return,
+    a year's worth. A window with a missing close has neither.
+    """
+    calendar = get_calendar(prices, benchmark)
+    close = np.log(wide_close(prices, calendar).drop(columns=benchmark))
+    daily = close.diff()
+    vol = np.sqrt((daily**2).rolling(horizon).mean()).shift(-horizon) * ANNUAL
+    move = (close.shift(-horizon) - close).where(vol.notna())
+    return _to_panel({"move": move, "vol": vol}, calendar, close.columns)
