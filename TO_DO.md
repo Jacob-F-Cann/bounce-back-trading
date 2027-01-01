@@ -80,6 +80,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
 - ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
+- ~~Show the volatility search on the Visualizations page~~ 1 January 2027. A switch above the scores chooses between the two searches.
 - ~~Search models for high volatility~~ 1 January 2027, `docs/VOLATILITY_SEARCH.md`. 129 tries on 2006 to 2017 only. Best blend 0.9024 against 0.8873 for the app's model. Nothing is in the app.
 - ~~Put the quant ideas search into `dev`~~ 31 December 2026. Four groups of inputs kept, four removed. The Visualizations page now counts all 351 tries.
 - ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.

@@ -57,7 +57,7 @@ bounce-back-trading/
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
     quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
     model_search.py  scores many models on 2006 to 2017 and keeps a leaderboard per question
-    search_summary.py  reads the leaderboard for the Visualizations page
+    search_summary.py  summarises both leaderboards for the Visualizations page
     ranges.py      price ranges: inputs, the volatility model and its learned multiples
     range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
     market_states.py  the app's models in calm and stormy markets, for docs/CALM_AND_STORMY.md
