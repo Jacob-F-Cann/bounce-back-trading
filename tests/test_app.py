@@ -410,6 +410,25 @@ def test_warnings(monkeypatch, fresh, value, words):
     assert ("From " in said) == (value is True)
 
 
+def test_stock_page_describes_the_moves_around_earnings():
+    at = start("Stock")
+    ticker = at.selectbox(key="ticker").value
+    assert f"How {ticker} moves around earnings" in [heading.value for heading in at.subheader]
+    shown = {figure.label: figure.value for figure in at.metric}
+    assert shown["Typical move"].endswith("%") and int(shown["Reports"]) >= 8
+    assert "it says nothing about direction" in texts(at)
+    at.selectbox(key="ticker").set_value(next(iter(demo.LINKED)))  # no filings of its own
+    assert not any("earnings" in heading.value for heading in ok(at.run()).subheader)
+
+
+def test_stock_page_says_when_there_are_too_few_reports(monkeypatch, fresh):
+    filed = demo.make_earnings()
+    few = filed.groupby("ticker").tail(3).reset_index(drop=True)
+    monkeypatch.setattr(demo, "make_earnings", lambda: few)
+    said = texts(start("Stock"))
+    assert "Too few reports with prices: 3, and 8 needed." in said
+
+
 def test_frothy_filter_and_no_match():
     at = start("Screener")
     total = len(at.dataframe[0].value)

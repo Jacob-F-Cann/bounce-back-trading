@@ -1,4 +1,4 @@
-"""Charts about one stock: feature fingerprint, risk fifth and headline tone."""
+"""Charts about one stock: fingerprint, risk fifth, earnings moves and headline tone."""
 
 import html
 import textwrap
@@ -69,6 +69,40 @@ def risk_fifths(by_fifth, current, *, mode="light", synthetic=False) -> go.Figur
     fig.update_layout(bargap=0.35)
     fig.update_layout(margin={"b": 56, "r": 24})
     return finish(fig, mode, title, sub, synthetic, height=380)
+
+
+def earnings_moves(reports: pd.DataFrame, *, mode="light", synthetic=False) -> go.Figure:
+    """`reports`: size, usual and beat by filing date, as earnings_moves.two_day_moves."""
+    title = "The last reports"
+    sub = "Line: the usual range. Bright bars went past it."
+    reports = reports.dropna(subset=["size", "usual"])
+    if reports.empty:
+        return empty_figure("No reports to show.", mode, title, synthetic, sub)
+    t = TOKENS[mode]
+    labels = [f"{date:%d %b %Y}" for date in reports.index]
+    colours = [t["accent"] if beat else rgba(t["muted"], 0.45) for beat in reports["beat"]]
+    fig = go.Figure()
+    fig.add_bar(
+        x=reports["size"],
+        y=labels,
+        orientation="h",
+        marker={"color": colours, "cornerradius": 4},
+        hovertemplate="%{y}: moved %{x:.1%}<extra></extra>",
+    )
+    fig.add_scatter(
+        x=reports["usual"],
+        y=labels,
+        mode="markers",
+        marker={"symbol": "line-ns", "size": 11, "line": {"width": 3, "color": t["ink"]}},
+        hovertemplate="%{y}: usual range %{x:.1%}<extra></extra>",
+    )
+    for label, size in zip(labels, reports["size"], strict=True):
+        note(fig, f"{size:.1%}", t["ink"], 1, label, yref="y", xshift=8, yanchor="middle")
+    top = reports[["size", "usual"]].max().max()
+    fig.update_xaxes(tickformat=".0%", range=[0, top * 1.04 or 1], nticks=5, showspikes=False)
+    fig.update_yaxes(type="category", autorange="reversed", showgrid=False, ticksuffix="  ")
+    fig.update_layout(bargap=0.35, showlegend=False, hovermode="closest")
+    return finish(fig, mode, title, sub, synthetic, height=110 + 32 * len(reports))
 
 
 def _add_headlines(fig: go.Figure, part: pd.DataFrame, colour: str, t: dict) -> None:

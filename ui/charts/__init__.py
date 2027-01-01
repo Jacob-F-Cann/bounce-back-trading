@@ -17,7 +17,7 @@ from ui.charts.models import (
     shap_waterfall,
 )
 from ui.charts.price import price
-from ui.charts.stock import fingerprint, news_tone, risk_fifths
+from ui.charts.stock import earnings_moves, fingerprint, news_tone, risk_fifths
 from ui.charts.valuation import scenario_values, value_by_growth, value_grid
 
 __all__ = [
@@ -25,6 +25,7 @@ __all__ = [
     "calibration",
     "daily_moves",
     "dependence",
+    "earnings_moves",
     "fingerprint",
     "heatmap",
     "hit_rates",

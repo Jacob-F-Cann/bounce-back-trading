@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app_pages import ai_era, headlines, saving, selected_stock, shap_views
+from app_pages import ai_era, earnings_section, headlines, saving, selected_stock, shap_views
 from app_pages.view import SPANS, View, cut_to_span
 from stockrec import diagnostics, earnings, views
 from ui import charts
@@ -57,6 +57,7 @@ def _prices_only(view: View, ticker: str, bars: pd.DataFrame, close: pd.Series) 
         "tested on, so it has no rank, chances or warnings."
     )
     _price_chart(view, ticker, bars, close)
+    earnings_section.render(view, ticker, close)
     _similar_names(view, ticker)
     headlines.render(view, ticker)
 
@@ -74,6 +75,7 @@ def _tested_stock(
     _price_chart(view, ticker, bars, close)
     if row["frothy"]:
         st.caption(FROTH_NOTE)
+    earnings_section.render(view, ticker, close)
 
     _ranking_charts(view, ticker)
     _similar_names(view, ticker)

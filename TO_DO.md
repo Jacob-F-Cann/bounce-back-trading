@@ -54,13 +54,12 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Ready
 
-1. **Moves around earnings** (roadmap phase 3, item 1). For each stock with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction. *Done when:* it is on a page, tested and viewed.
-2. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
-3. **Chart titles on a phone.** On a narrow screen long titles run under the "SYNTHETIC DATA" tag and off the right edge, for example the SHAP waterfall on the Models page. *Done when:* titles and the tag are readable at 375 pixels wide.
+1. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
+2. **Chart titles on a phone.** On a narrow screen long titles run under the "SYNTHETIC DATA" tag and off the right edge, for example the SHAP waterfall on the Models page. *Done when:* titles and the tag are readable at 375 pixels wide.
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`. So far: the price range test on the Evidence page, and the selected stock shown on every page. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`. So far: the price range test on the Evidence page, the selected stock shown on every page, and moves around earnings on the Stock page. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -90,3 +89,4 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Show the selected stock on every page~~ 31 December 2026, [pull request 40](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/40). Stock, Valuation and Models now share one choice.
 - ~~Bring the prompt log up to date~~ 31 December 2026. `data/build_log.md` has all 151 prompts so far.
 - ~~Bring `docs/ROADMAP.md` up to date~~ 31 December 2026. It shows what was released, what is stopped and what is open.
+- ~~Moves around earnings~~ 31 December 2026. On the Stock page, for stocks with at least eight reports. On real prices all 239 stocks with filing dates typically move more around reports than at other times.
