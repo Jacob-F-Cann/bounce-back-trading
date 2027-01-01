@@ -68,3 +68,21 @@ def test_season_is_the_coming_week_of_last_year(prices, table):
     assert table.loc[(date, "SYN_001"), "season_max"] == pytest.approx(
         sizes.iloc[day - 251 : day - 245].max()
     )
+
+
+def test_expected_volatility_keeps_reports_apart():
+    """A stock that moves 1% a day, and 10% on both days of a yearly report."""
+    days = np.arange(700)
+    since = pd.DataFrame({"A": (days - 100) % 252}, dtype="float64").where(days[:, None] >= 100)
+    reaction = since["A"].eq(0) | since["A"].shift(-1).eq(0)
+    returns = pd.DataFrame({"A": np.where(reaction, 0.10, 0.01)})
+    found = {
+        name: table["A"] for name, table in quant_inputs._expected_inputs(returns, since).items()
+    }
+    # Reports react on days 352 and 604. On day 603 nobody knows yet that the jump is a report.
+    assert found["quiet_252"][604:].to_numpy() == pytest.approx(0.01)
+    assert found["quiet_63"][606] == pytest.approx(0.01)
+    with_report = np.sqrt((19 * 0.01**2 + 2 * 0.10**2) / 21)
+    # The month after day t holds the closes from t+2 to t+22.
+    due = np.isclose(found["expected_252"][400:640], with_report)
+    assert np.flatnonzero(due).tolist() == list(range(604 - 22 - 400, 604 - 1 - 400))

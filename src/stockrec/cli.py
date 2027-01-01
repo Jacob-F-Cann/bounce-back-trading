@@ -296,7 +296,8 @@ def _search_data(args, cfg: Config) -> model_search.SearchData:
     prices = data.read_cached_prices(data.read_tickers(args.universe), cfg, args.cache)
     vix = data.read_cached_prices([quant_inputs.VIX], cfg, args.cache)["close"]
     vix = vix.xs(quant_inputs.VIX, level="ticker")
-    return model_search.prepare(prices, earnings.read_earnings(), vix, cfg)
+    question = model_search.QUESTIONS[args.question]
+    return model_search.prepare(question, prices, earnings.read_earnings(), vix, cfg)
 
 
 def _search(args) -> None:
@@ -308,7 +309,8 @@ def _search(args) -> None:
     ready = _search_data(args, cfg)
     for row in model_search.run(candidates, ready, args.retrain, cfg, args.jobs):
         print(f"{row['name']}: {row['auc']:.4f}", flush=True)
-    print(model_search.read_results().head(args.top).to_string(float_format="{:.4f}".format))
+    board = model_search.read_results(ready.question.results)
+    print(board.head(args.top).to_string(float_format="{:.4f}".format))
 
 
 def _search_blend(args) -> None:
@@ -398,6 +400,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--repeat", action="store_true", help="design again, after a fix")
         if run in (_search, _search_blend):
             sub.add_argument("--retrain", type=int, default=252, help="trading days between fits")
+            sub.add_argument("--question", choices=list(model_search.QUESTIONS), default="jump")
         if run is _search_blend:
             sub.add_argument("name", help="a name for the blend")
             sub.add_argument("members", nargs="+", help="models already on the leaderboard")
