@@ -1,19 +1,19 @@
 # Next phases
 
-Written 29 December 2026, after v0.2.0. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
+Written 29 December 2026, after v0.2.0. Last updated 31 December 2026, after v0.7.0. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
 
-| Phase | Question it answers | Release |
+| Phase | Question it answers | Status |
 |---|---|---|
-| 0. Protect the tests | Will the data we need for 2027 exist, and be untouched? | none; due by 7 January 2027 |
-| 1. Know the watchlist | What do I really hold a view on? | v0.3.0, with the Valuation page |
-| 2. Better accounts | Are the valuation's figures current and complete? | v0.4.0 |
-| 3. Earnings and track record | How do these stocks behave around reports, and how have past rankings done? | v0.5.0 |
-| 4. New forecasts | Does anything new beat the simple rules? | v1.0.0, whatever the verdicts |
+| 0. Protect the tests | Will the data we need for 2027 exist, and be untouched? | Rules published; headlines being watched |
+| 1. Know the watchlist | What do I really hold a view on? | Released in v0.3.0 |
+| 2. Better accounts | Are the valuation's figures current and complete? | Released in v0.4.0 |
+| 3. Earnings and track record | How do these stocks behave around reports, and how have past rankings done? | Open; rankings are being saved |
+| 4. New forecasts | Does anything new beat the simple rules? | Open; the swing strategies are stopped |
 
 ## Phase 0: protect the tests
 
 1. **The 2027 test of the 5% day model: kept.** Its rules are rewritten for the current model in `JUMP_TEST_2027.md`, and no command or page can score 2027 dates before the final run in January 2028. The rules were on GitHub on 29 December, ten days before the first test date.
-2. **Headline collection: repaired, now being watched.** The 18:00 run of 29 December came two hours late, because the Mac's scheduler started before its time zone was set. The job now checks every hour and collects if that evening's run is still missing. The Today page warns about missed evenings.
+2. **Headline collection: repaired, now being watched.** The 18:00 run of 29 December came two hours late, because the Mac's scheduler started before its time zone was set. The job now checks every hour and collects if that evening's run is still missing. The Today page warns about missed evenings. The runs of 29, 30 and 31 December all arrived.
 
 Done when: headlines have arrived five evenings in a row.
 
@@ -37,8 +37,8 @@ Later, if wanted: separate models for banks and property companies, which are mo
 ## Phase 3: earnings and track record
 
 1. **Moves around earnings.** For each of the 239 stocks with filing dates: the usual size of the move, how often it beat its usual range, and the last eight. Size only, not direction.
-2. **Scorecard of saved rankings.** The app's database already has a `performance_since` view. It needs runs to compare, and none are saved on this computer yet: the app saves one when real prices are opened at a local address. Open it weekly from now on, or schedule it.
-3. **When do the models work?** Skill in calm and stormy markets, from results already saved. Define calm and stormy before looking.
+2. **Scorecard of saved rankings.** The app's database already has a `performance_since` view. It needs runs to compare. The app saves one when real prices are opened at a local address, if anything changed; the first was saved on 31 December 2026. Opening it once a week is enough.
+3. **When do the models work?** Skill in calm and stormy markets, from results already saved, up to 2017 only. Define calm and stormy before looking.
 
 Done when: the page shows these for every stock with enough reports, and at least 12 weekly rankings are saved before any scorecard is shown.
 
@@ -49,12 +49,16 @@ Each needs predeclared rules, and "no edge" is a valid end. In order:
 1. **A list of past index members, including failed companies.** This comes first. Without it, any test of returns is flattered by survivorship bias. If no free source is good enough, stop here and say so.
 2. **Does value predict returns?** Possible only after phase 2, using filing dates so that nothing is known early. SEC data starts around 2009, so there are about 13 years before the AI era. Uses the page's fixed starting assumptions, never ones tuned to past returns.
 3. **Ensemble score.** See `ENSEMBLE_PLAN.md`. Its target has to be chosen first.
-4. **Three swing strategies:** drift after earnings, breakouts, and dips. Rules in `STRATEGY_PLAN.md`. Work on dates up to 2017 may start before item 1 is done, but no profit figure is trusted until it is.
+4. **Three swing strategies: stopped.** Drift after earnings, breakouts and dips, under the rules in `STRATEGY_PLAN.md`. On 2006 to 2017 the plain rules showed no edge, and none of 84 model tries passed every mark. They reopen only once item 1 is done.
 5. **2027 test of the 5% day model, and headline tone** (`NEWS_TEST.md`). Both can be run in January 2028 at the earliest.
+
+## Price ranges
+
+How far a stock could move in the next week or month, tested on 2006 to 2017 under the rules in `PRICE_RANGES.md`. It passed nine of ten marks, so it is recorded as not proven. The Evidence page shows the test, and the app makes no such forecast.
 
 ## Model search
 
-Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 351 tries the best blend scores 0.8494, against 0.8316 for the app's model, and the last two rounds gave no gain that counts. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
 
 ## Night experiments
 
@@ -73,6 +77,8 @@ Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: a 
 
 ## Built
 
+- **Visualizations page.** How each kind of model works, and the model search's scores.
+- **One local database** for rankings and model results, `data/bounce_back.db`.
 - **Today page.** Which watchlist names moved unusually for them, new one-year highs and lows, filings due, and headlines for the biggest movers.
 - **Valuation page.** What a share is worth under assumptions the viewer sets, and the growth its price implies.
 - **Daily headline collection**, with the news test rules in `NEWS_TEST.md`.
