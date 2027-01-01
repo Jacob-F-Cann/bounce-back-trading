@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,7 @@ from stockrec.synthetic import CONFIG, make_earnings, make_prices
 
 LAST_DAY = "2026-03-31"
 LOGISTIC = LogisticRegression()
+JUMP, VOLATILITY = (model_search.QUESTIONS[name] for name in ("jump", "volatility"))
 
 
 def make_vix(prices):
@@ -20,23 +22,34 @@ def make_vix(prices):
     return pd.Series(18 + 6 * np.sin(np.arange(len(dates)) / 30), index=dates)
 
 
-@pytest.fixture(scope="module")
-def data():
+def prepare(question):
     prices = make_prices("jump", seed=0)
+    filed, vix = make_earnings(prices, 0), make_vix(prices)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(model_search, "LAST_DAY", LAST_DAY)
-        return model_search.prepare(prices, make_earnings(prices, 0), make_vix(prices), CONFIG)
+        return model_search.prepare(question, prices, filed, vix, CONFIG)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return prepare(JUMP)
+
+
+@pytest.fixture(scope="module")
+def month():
+    return prepare(VOLATILITY)
 
 
 @pytest.fixture
 def search(data, tmp_path, monkeypatch):
     monkeypatch.setattr(model_search, "SPLIT", "2025-01-01")
+    question = replace(JUMP, results=tmp_path / "results.csv", scores=tmp_path / "scores")
+    here = data._replace(question=question)
 
     def go(candidates, retrain=126):
-        places = {"results": tmp_path / "results.csv", "folder": tmp_path / "scores"}
-        return list(model_search.run(candidates, data, retrain, CONFIG, **places))
+        return list(model_search.run(candidates, here, retrain, CONFIG))
 
-    go.results, go.folder = tmp_path / "results.csv", tmp_path / "scores"
+    go.data, go.results, go.folder = here, question.results, question.scores
     return go
 
 
@@ -51,6 +64,7 @@ def test_inputs_are_complete_and_grouped(data):
     names = data.inputs.columns
     asked = ["current", "market", "all", "all+gaps", "all+everything"]
     groups = [set(model_search.input_columns(each, names)) for each in asked]
+    assert set(model_search.input_columns("risk", names)) < groups[2]
     assert all(small < large for small, large in zip(groups, groups[1:], strict=False))
     quant = (quant_inputs.RANKED | quant_inputs.RAW).values()
     new = {name for group in quant for name in group}
@@ -70,7 +84,19 @@ def test_level_counts_the_sizes_the_largest_move_passed(data):
     assert (jump.eq(1) == level.ge(3)).all()  # 5% is the third size
 
 
-def test_training_rows_end_before_each_block(data):
+def test_every_volatility_target_points_the_same_way(month):
+    """The month of `high_vol` starts a day later, so the four agree closely but not fully."""
+    targets = month.targets
+    assert targets["level"].between(0, len(model_search.CALM_TO_WILD)).all()
+    assert (targets["level"].ge(4) == targets["rank"].gt(0.8)).all()  # 80% is the fourth share
+    assert (targets["high_vol"].eq(1) == targets["rank"].gt(0.8)).mean() > 0.9
+    by_date = targets.groupby(level="date")[["size", "rank"]]
+    assert by_date.corr("spearman").xs("size", level=1)["rank"].min() == pytest.approx(1)
+
+
+@pytest.mark.parametrize(("name", "horizon"), [("data", 5), ("month", 21)])
+def test_training_rows_end_before_each_block(name, horizon, request):
+    data = request.getfixturevalue(name)
     last_days = []
 
     class Spy(LogisticRegression):
@@ -78,11 +104,12 @@ def test_training_rows_end_before_each_block(data):
             last_days.append(data.calendar.get_loc(X.index.get_level_values("date").max()))
             return super().fit(X, y)
 
-    scores = model_search.walk_forward(Candidate("spy", Spy()), data, 126, CONFIG)
+    spy = Candidate("spy", Spy(), target=data.question.outcome)
+    scores = model_search.walk_forward(spy, data, 126, CONFIG)
     assert scores.index.equals(data.inputs.index[data.tested])
     first = data.positions[data.tested].min()
     starts = first + 126 * np.arange(len(last_days))
-    assert (starts - np.array(last_days) > CONFIG.jump_horizon + CONFIG.embargo).all()
+    assert (starts - np.array(last_days) > horizon + CONFIG.embargo).all()
 
 
 def test_every_try_is_saved_once_and_ranked(search):
@@ -99,12 +126,11 @@ def test_every_try_is_saved_once_and_ranked(search):
 
 def test_a_blend_is_saved_once_like_any_other_try(search, data):
     search([Candidate("a", LOGISTIC), Candidate("b", LOGISTIC, "all")])
-    places = {"results": search.results, "folder": search.folder}
-    row = model_search.blend("mix", ["a", "b"], data, 126, CONFIG, **places)
+    row = model_search.blend("mix", ["a", "b"], search.data, 126, CONFIG)
     assert row["inputs"] == "a+b" and 0.5 < row["auc"] < 1
     assert "mix" in set(model_search.read_results(search.results)["name"])
     with pytest.raises(ValueError, match="has been tried"):
-        model_search.blend("mix", ["a", "b"], data, 126, CONFIG, **places)
+        model_search.blend("mix", ["a", "b"], search.data, 126, CONFIG)
 
 
 def test_averaging_uses_ranks_not_sizes():

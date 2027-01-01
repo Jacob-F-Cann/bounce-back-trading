@@ -56,8 +56,8 @@ bounce-back-trading/
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
     quant_inputs.py  inputs after published strategies: quant_inputs(history, benchmark, vix)
-    model_search.py  scores many models on 2006 to 2017 and keeps the leaderboard
-    search_summary.py  reads the leaderboard for the Visualizations page
+    model_search.py  scores many models on 2006 to 2017 and keeps a leaderboard per question
+    search_summary.py  summarises both leaderboards for the Visualizations page
     ranges.py      price ranges: inputs, the volatility model and its learned multiples
     range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
     market_states.py  the app's models in calm and stormy markets, for docs/CALM_AND_STORMY.md
@@ -219,7 +219,7 @@ def make_extra_prices(prices, seed=SEED) -> pd.DataFrame   # other yardsticks an
 
 # features.py   (all look-ahead lives in make_labels and make_jump_labels)
 def get_calendar(prices: pd.DataFrame, benchmark: str) -> pd.DatetimeIndex
-def wide_close(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame  # gaps stay NaN
+def wide_close(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame  # gaps stay NaN; tickers in order
 def compute_features(prices: pd.DataFrame, benchmark: str) -> pd.DataFrame
 def make_labels(prices: pd.DataFrame, benchmark: str, horizon: int) -> pd.DataFrame
 def make_jump_labels(prices, benchmark, horizon, size) -> pd.DataFrame  # column jump: 1.0/0.0/NaN
@@ -430,7 +430,8 @@ class Filings: amounts, year_ends                    # {label: {(start or None, 
     # .period_ends;  .balance(label, end);  .flow(label, end): the 12 months to `end`
 def parse_filings(company_facts) -> Filings
 def fetch_filings(cik) -> Filings
-def trusted_labels(filings, years) -> dict[str, list[labels]]
+class Choice(NamedTuple): labels, in_use            # in_use: those reported in the year compared
+def trusted_labels(filings, years) -> dict[str, list[Choice]]
 def add_filings(held, filings) -> Accounts           # fills blanks, adds newer periods
 def differences(held, filings) -> (year | None, pd.DataFrame)    # over 2%; cols Yahoo, SEC, gap
 class CheckedAccounts: accounts, compared, differences
@@ -506,8 +507,8 @@ stockrec recommend [--synthetic noise|signal|risk|jump] [--universe F] [--watchl
 stockrec update-earnings [--universe F]
 stockrec snapshot-news [--if-due] [--universe F] [--watchlist F]
 stockrec save-scores [--universe F]          # refits every past test; writes past_scores/
-stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
-stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
+stockrec search FILE [--question jump|volatility] [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
+stockrec search-blend NAME MEMBER ... [--question jump|volatility] [--retrain DAYS] [--cache DIR] [--universe F]
 stockrec compare-ranges [--jobs N] [--cache DIR] [--universe F]
 stockrec compare-markets [--cache DIR] [--universe F]   # needs past_scores/; refits nothing
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
@@ -523,20 +524,20 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Model search
 
-Rules and results: `docs/MODEL_SEARCH.md`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level`.
+Rules and results: `docs/MODEL_SEARCH.md` for 5% days and `docs/VOLATILITY_SEARCH.md` for high volatility. `QUESTIONS` holds one `Question(outcome, horizon, targets, results, scores)` for each, `jump` and `volatility`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `risk` (the app's volatility model), `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level` for 5% days, and `high_vol`, `size`, `rank` or `level` for volatility. Every model is scored on the question's `outcome`.
 
 ```python
-def prepare(prices, earnings, vix, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
+def prepare(question, prices, earnings, vix, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31
 def walk_forward(candidate, data, retrain, cfg) -> pd.Series
 def summarise(scores, data, cfg) -> dict  # auc, auc_early, auc_late, top_fifth
-def run(candidates, data, retrain, cfg, jobs=1, results=RESULTS, folder=SCORES) -> Iterator[dict]
-def blend(name, members, data, retrain, cfg, results=RESULTS, folder=SCORES) -> dict
-def read_results(path=RESULTS) -> pd.DataFrame  # best first
+def run(candidates, data, retrain, cfg, jobs=1) -> Iterator[dict]
+def blend(name, members, data, retrain, cfg) -> dict
+def read_results(path) -> pd.DataFrame  # best first
 ```
 
-- A name is scored once per `retrain`. `docs/search_results.csv` has `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit it.
+- A name is scored once per `retrain`. `docs/search_results.csv` and `docs/volatility_search_results.csv` have `name, retrain, inputs, target, auc, auc_early, auc_late, top_fifth`; for a blend, `inputs` lists its members. Never edit them.
 - `vix` is the VIX's daily close. The search commands read it from the price cache, as `^VIX`.
-- Each model's scores are kept in `data/search/`, which is not committed.
+- Each model's scores are kept in `data/search/` or `data/search_volatility/`, which are not committed.
 
 ## Price ranges
 

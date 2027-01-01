@@ -1,6 +1,6 @@
 # Next phases
 
-Written 29 December 2026, after v0.2.0. Last updated 31 December 2026, after v0.8.0. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
+Written 29 December 2026, after v0.2.0. Last updated 1 January 2027, after v0.9.0. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
 
 | Phase | Question it answers | Status |
 |---|---|---|
@@ -30,7 +30,7 @@ Measured on 29 December 2026:
 - 175 of the 240 stocks get a value, up from 161. One is refused for missing figures (D.R. Horton's interest), 7 for an operating loss, and the rest by industry.
 - Broadcom uses its year to October 2026.
 - For yearly figures, Yahoo and the filings agree within 2% on sales, profit before tax, tax, net income, operating cash and equity at least 99% of the time. They agree on operating profit 59% of the time and on debt 58%, mostly because they define them differently. So the filings add to Yahoo and do not replace it.
-- About 15 stocks still start from an older period, because the newest filing lacks a figure under a label that matches Yahoo. Deere, HP and Nvidia are among them.
+- Thirteen of the valued stocks started from an older period, because the newest filing lacks a figure under a label that matches Yahoo. More labels were added on 31 December, which leaves eight: Becton Dickinson, Deere, Dollar Tree, FedEx, General Mills, HPE, Kroger and Oracle. The labels tried for them did not match Yahoo closely enough.
 
 Later, if wanted: separate models for banks and property companies, which are most of the 57 refused by industry.
 
@@ -58,7 +58,9 @@ How far a stock could move in the next week or month, tested on 2006 to 2017 und
 
 ## Model search
 
-Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 351 tries the best blend scores 0.8494, against 0.8316 for the app's model, and the last two rounds gave no gain that counts. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 362 tries the best blend scores 0.8511, against 0.8316 for the app's model. The last gain came from inputs that keep earnings reactions apart from everyday volatility. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+
+A second search, for high volatility, is in `VOLATILITY_SEARCH.md`. After 129 tries the best blend scores 0.9024, against 0.8873 for the app's model. Logistic regression with six new inputs, which keep earnings reactions apart from everyday volatility, scores 0.8958.
 
 ## Night experiments
 
@@ -77,7 +79,7 @@ Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: a 
 
 ## Built
 
-- **Visualizations page.** How each kind of model works, and the model search's scores.
+- **Visualizations page.** How each kind of model works, and the scores of both model searches.
 - **One local database** for rankings and model results, `data/bounce_back.db`.
 - **Today page.** Which watchlist names moved unusually for them, new one-year highs and lows, filings due, and headlines for the biggest movers.
 - **Valuation page.** What a share is worth under assumptions the viewer sets, and the growth its price implies.

@@ -93,3 +93,32 @@ The leaders on the app's schedule, refitted every 63 trading days:
 - **The best blend went from 0.8488 to 0.8494** (`r8-blend`, refitted every 63 days). `r10-blend` has 0.8498, a step too small to count under the rules.
 - The VIX, trend and a stock's own part of its moves helped a little. The largest move in the same week of past years helped less than the mark, but with all three random seeds.
 - Two rounds in a row gave no gain, so the search stopped. More inputs from the same prices should add little.
+
+## One more round: earnings jumps kept apart
+
+Set out on 1 January 2027, before it was scored. This search had stopped after two rounds without a gain. The volatility search then found inputs that were never tried here: past volatility without the reactions to reports, and with the stock's usual reaction added back if a report is due (`VOLATILITY_SEARCH.md`, round 4). Jacob asked to continue, so this idea gets one round.
+
+- Two groups: `expected`, as in that search, looks a month ahead. `week` is the same for the coming week, and counts a report as due if it is expected within three days of it, because the date is an estimate.
+- Every member of `r10-blend` gets both groups and keeps its settings. So do the best trees with two more random seeds, and the app's own settings on the app's own inputs.
+- All are refitted every 63 days. The mark is `r10-blend`, 0.8498, and 0.8491 for the mean of the best trees' three seeds. A gain under 0.0005 counts as nothing.
+- These models already know the days to the next report and the stock's past reactions, so a small gain or none is likely.
+- The round is not repeated with other versions, whatever it shows.
+
+### Result, 1 January 2027
+
+11 more tries, 362 in all, refitted every 63 days.
+
+| Model | Before | With both groups | Gain |
+|---|---|---|---|
+| Blend, `r11-blend` | 0.8498 | **0.8511** | +0.0013 |
+| Its three networks | 0.8459 to 0.8471 | 0.8481 to 0.8485 | +0.0014 to +0.0022 |
+| Its forest | 0.8452 | 0.8461 | +0.0009 |
+| Best trees, mean of three seeds | 0.8491 | 0.8495 | +0.0004 |
+| The app's settings and inputs | 0.8316 | 0.8330 | +0.0015 |
+
+- **The blend's gain counts**, and it is the best score of this search so far. It rose in both halves: 0.8467 for 2006 to 2012 and 0.8572 for 2013 to 2017, from 0.8459 and 0.8551.
+- **The best trees alone did not gain enough to count.** All three seeds rose, by 0.0001 to 0.0006. Trees could already combine the report date with past reactions. The networks learned it less well, and gained most.
+- **The app's model is not clearly better.** Its average rose, but it fell in 2006 to 2012 (0.8326 to 0.8310), and its top fifth caught slightly fewer 5% days: 26.2 per 100 against 26.4.
+- **The practical gain is tiny:** the blend's top fifth caught 27.4 per 100, the same as before after rounding.
+
+The same warnings apply: the models were chosen on these dates, and nothing from 2018 on was scored. The round is not repeated.

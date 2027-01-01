@@ -142,13 +142,17 @@ def search_tries(
     )
     fig.update_layout(hovermode="closest", showlegend=False, margin={"l": 72, "r": 24, "b": 56})
     hidden = len(scores) - len(shown)
-    sub = f"Best score in bold. {hidden} tries under {lowest:.2f} not shown."
+    sub = "Best score in bold."
+    if hidden:
+        sub += f" {hidden} tries under {lowest:.2f} not shown."
     return finish(fig, mode, title, sub, synthetic, height=120 + 72 * len(best))
 
 
-def input_gains(gains: pd.Series, *, mode="light", synthetic=False) -> go.Figure:
-    """What each group of inputs added to the score, largest first."""
-    title = "What each group of new inputs added"
+def input_gains(
+    gains: pd.Series, model: str = "the best boosted trees", *, mode="light", synthetic=False
+) -> go.Figure:
+    """What new inputs added to the score of `model`, largest first."""
+    title = "What new inputs added"
     if gains.dropna().empty:
         return empty_figure("No inputs tried yet.", mode, title, synthetic)
     t = TOKENS[mode]
@@ -169,5 +173,5 @@ def input_gains(gains: pd.Series, *, mode="light", synthetic=False) -> go.Figure
     )
     fig.update_xaxes(visible=False)
     fig.update_layout(bargap=0.4, hovermode="closest", showlegend=False)
-    subtitle = "Added alone to the best boosted trees. Higher is better."
+    subtitle = f"Each bar: added to {model}. Higher is better."
     return finish(fig, mode, title, subtitle, synthetic, height=120 + 34 * len(gains))

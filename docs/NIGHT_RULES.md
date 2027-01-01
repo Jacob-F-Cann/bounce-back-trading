@@ -99,7 +99,7 @@ The 5% day model sets aside a random tenth of its training rows, picked by posit
 
 So a high t alone proves nothing here, and:
 
-- Rows are sorted by date, then ticker, before every fit, for the current model and the new one.
+- Rows are sorted by date, then ticker, before every fit, for the current model and the new one. Since 31 December 2026 `features.py` always returns them in that order.
 - If the new model averages several fits, it must also beat the current model averaged over as many shuffled copies, by the same marks. This applies to experiments 1 and 5.
 
 ## Each night
