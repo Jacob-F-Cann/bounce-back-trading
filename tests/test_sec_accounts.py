@@ -121,3 +121,36 @@ def test_yahoo_is_used_alone_when_the_sec_fails(monkeypatch):
         checked = sec_accounts.fetch_checked_accounts("A", cik)
         assert checked.compared is None and checked.differences.empty
         assert checked.accounts.years.equals(EXAMPLE.years)
+
+
+def under(label, rows):
+    """The same facts filed under another label."""
+    return [(label, fact) for _, fact in rows]
+
+
+def test_restructuring_is_added_back_as_yahoo_leaves_it_out():
+    reports = []
+    for year in (2024, 2025):
+        profit = EXAMPLE.years.loc[f"{year}-12-31", "operating_profit"]
+        charge = filed(f"{year}-12-31", {"operating_profit": 0.3 * profit})
+        reports += [yearly(year, operating_profit=0.7 * profit)]
+        reports += [under("RestructuringCharges", charge)]
+    filings = sec_accounts.parse_filings(document(*reports))
+    held = sec_accounts.add_filings(missing("operating_profit"), filings)
+    assert held.latest["operating_profit"] == pytest.approx(16e6)
+
+
+def test_debt_that_moves_to_a_new_label_still_counts():
+    """The loan is long-term in the year compared with Yahoo, and partly due soon in the next."""
+    yahoo = missing("debt")
+    yahoo.years.loc["2024-12-31", "debt"] = 50e6
+    filings = sec_accounts.parse_filings(
+        document(
+            [row for row in yearly(2024) if row[0] != "LongTermDebt"],
+            [row for row in yearly(2025) if row[0] != "LongTermDebt"],
+            under("LongTermDebtNoncurrent", filed("2024-12-31", {"debt": 50e6})),
+            under("LongTermDebtNoncurrent", filed("2025-12-31", {"debt": 30e6})),
+            under("DebtCurrent", filed("2025-12-31", {"debt": 20e6})),
+        )
+    )
+    assert sec_accounts.add_filings(yahoo, filings).latest["debt"] == 50e6

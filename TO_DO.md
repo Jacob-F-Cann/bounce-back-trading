@@ -92,3 +92,4 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~When do the models work?~~ 31 December 2026, `docs/CALM_AND_STORMY.md`. No clear difference between calm and stormy markets. A 5% day flag was right 14% of the time in calm markets and 50% in stormy ones, because big days are rarer in calm.
 - ~~Chart titles on a phone~~ 31 December 2026. The "SYNTHETIC DATA" tag has its own line above the title, long titles wrap, and legends sit beneath the charts.
 - ~~Release v0.8.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.8.0). The selected stock, moves around earnings, charts that fit a phone, and the price range test.
+- ~~Newer accounts on the Valuation page~~ 31 December 2026. Nvidia, HP, Best Buy, Marvell and Teradyne now start from their latest filing. Eight stocks still do not.
