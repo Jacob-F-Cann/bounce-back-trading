@@ -62,10 +62,13 @@ def test_summaries_match_the_search_results(question, app_score):
 
 
 def test_the_apps_kind_of_model_is_named_right():
-    kinds = {name: search_summary.tries(RESULTS[name], name).reset_index() for name in RESULTS}
-    own = {name: table.set_index("name")["approach"] for name, table in kinds.items()}
-    assert own["jump"]["app-current"] == teaching.BOOSTED
-    assert own["volatility"]["app-0"] == own["volatility"]["v4-app-expected"] == teaching.LINEAR
+    def approaches(question, name):
+        tries = search_summary.tries(RESULTS[question], question)
+        return set(tries.xs(name, level="name").index)
+
+    assert approaches("jump", "app-current") == {teaching.BOOSTED}
+    assert approaches("volatility", "app-0") == {teaching.LINEAR}
+    assert approaches("volatility", "v4-app-expected") == {teaching.LINEAR}
 
 
 def test_report_inputs_added_most_in_both_searches():
