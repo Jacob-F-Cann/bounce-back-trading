@@ -13,6 +13,7 @@ Will a stock move more than 5%, up or down, in a single day at any close from t+
 ## What is tested
 
 - **Model:** the one the app uses. It learns only from outcomes known before 30 November 2022 and never retrains on later dates. Inputs, settings and seed are in `config.py` and `jump.py`.
+- **Row order:** rows are sorted by date, then ticker. The model sets aside a tenth of its training rows by position to decide when to stop learning, so the order matters. Fixed on 31 December 2026: the order could change when later dates were hidden. No score changed on the full price history, which the app and this test use.
 - **Rivals:** vol_63; vol_63 x (1 + due5); vol_63 x (1 + 2 due5); max(2.5 daily sigmas, usual earnings move if due).
 - **Stocks:** the 240 names in `universe.txt` when these rules were committed. Later edits do not change the test.
 - **Software:** scikit-learn 1.10.0, pandas 3.1.2, numpy 2.6.0.
@@ -47,6 +48,7 @@ A pass shows that the gain is consistent, not that it is large. The report must 
 - Run once, after the close of 7 January 2028, with `universe.txt` and the code from the commit that holds these rules. Update prices and `earnings.csv` first. Every run is logged in `artifacts/trials.csv`.
 - No changes to the model, inputs, rivals, stocks or pass mark from 8 January 2027. A bug that changes scores is fixed and written down here, with the date.
 - A redesigned model is a new question and needs its own later dates.
+- Yahoo restates past prices after dividends and splits, which slightly changes what the model learns. Between 29 and 31 December 2026 this moved single chances by up to 0.19, half of them by less than 0.005, and the average AUC on 2006 to 2017 by 0.0002. So another run on newer prices will not match exactly. The one run counts, and its prices are kept.
 - If a stock stops trading, its rows count up to its last observed outcome. Keep `data/cache`, because Yahoo may drop its history.
 - Report the result whatever it is. After a fail, the app says so and its flags use the simple rule vol_63 x (1 + due5).
 - If the test cannot be run as written, report it as not completed, not as a pass.

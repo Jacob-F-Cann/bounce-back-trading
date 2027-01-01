@@ -60,7 +60,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 
 - [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Nothing is waiting after v0.8.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
-- [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
+- [ ] **Night experiment 8:** whether to add its outcome, next month's volatility as a number, to `make_labels`. It changes no score, but `past_scores/about.json` needs a new fingerprint. Simplest before the 2027 rules freeze on 8 January.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
 - [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on.
 - [ ] **The ensemble's target** (`docs/ENSEMBLE_PLAN.md`).
@@ -93,3 +93,4 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Chart titles on a phone~~ 31 December 2026. The "SYNTHETIC DATA" tag has its own line above the title, long titles wrap, and legends sit beneath the charts.
 - ~~Release v0.8.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.8.0). The selected stock, moves around earnings, charts that fit a phone, and the price range test.
 - ~~Newer accounts on the Valuation page~~ 31 December 2026. Nvidia, HP, Best Buy, Marvell and Teradyne now start from their latest filing. Eight stocks still do not.
+- ~~Row order of the 5% day model~~ 31 December 2026. Rows are now always sorted, also when later dates are hidden. No score in use changed. Noted in `docs/JUMP_TEST_2027.md`.
