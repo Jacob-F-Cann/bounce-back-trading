@@ -1,7 +1,7 @@
 """Inputs for the model search inspired by published quant strategies, in groups.
 
 The strategies trade. These inputs only help to forecast how much a stock will move. Sources are
-in docs/QUANT_IDEAS.md.
+in docs/QUANT_IDEAS.md and docs/VOLATILITY_SEARCH.md.
 """
 
 import numpy as np
@@ -11,13 +11,17 @@ from stockrec.features import ANNUAL, MAX_FILL, wide_close
 from stockrec.night import History
 
 VIX = "^VIX"
-YEAR = 252
+YEAR, QUARTER, MONTH = 252, 63, 21
 
 # Inputs that are ranked among the stocks of each date.
 RANKED = {
     "own": ["own_vol_21", "own_vol_63", "own_share", "own_stretch", "down_beta"],
     "trend": ["trend_21", "trend_63", "trend_252", "trend_size", "trend_clean"],
     "seasons": ["season_max", "season_excess"],
+    "expected": [
+        *(f"quiet_{days}" for days in (MONTH, QUARTER, YEAR)),
+        *(f"expected_{days}" for days in (MONTH, QUARTER, YEAR)),
+    ],
 }
 # Inputs that keep their size: one value per date.
 RAW = {"vix": ["vix_level", "vix_change", "vix_premium", "vix_to_high"]}
@@ -70,6 +74,50 @@ def _season_inputs(returns: pd.DataFrame) -> dict:
     return {"season_max": season, "season_excess": season / _rolling(returns, YEAR).std()}
 
 
+def _report_due(reported: pd.DataFrame) -> pd.DataFrame:
+    """1 if a report's reaction is expected in the month that starts after the next close.
+
+    Companies report at about the same time each year. Without a report in the past year's
+    window to go by, a stock in its first year is expected to report once a quarter.
+    """
+    yearly, quarterly = (
+        reported.shift(days - MONTH - 1).rolling(MONTH, min_periods=MONTH).max()
+        for days in (YEAR, QUARTER)
+    )
+    return yearly.where(reported.cumsum().shift(YEAR - MONTH - 1) > 0, quarterly).fillna(0.0)
+
+
+def _expected_inputs(returns: pd.DataFrame, since: pd.DataFrame) -> dict:
+    """Volatility without the reactions to reports, and with the next one if it is due.
+
+    Keeping such jumps apart follows Andersen, Bollerslev and Diebold (2007). `since` is 0 on
+    the second of the two closes that can hold a reaction, so both days are known by then.
+    """
+    squares = returns**2
+    reported = since.eq(0).astype("float64")
+    reactions = (squares + squares.shift(1)).where(since.eq(0))
+    usual = pd.DataFrame(
+        {
+            ticker: own.dropna().rolling(8, min_periods=2).mean().reindex(own.index)
+            for ticker, own in reactions.items()
+        }
+    ).ffill()
+    due = _report_due(reported)
+    out = {}
+    for days in (MONTH, QUARTER, YEAR):
+        # Both days of a reaction are inside the window if the second is not its first day.
+        in_reports = reactions.fillna(0.0).rolling(days - 1, min_periods=1).sum()
+        n_quiet = (
+            squares.rolling(days).count() - 2 * reported.rolling(days - 1, min_periods=1).sum()
+        )
+        total = _rolling(squares, days).mean() * squares.rolling(days).count()
+        quiet = (total - in_reports).clip(lower=0.0) / n_quiet.where(n_quiet > 0)
+        reaction = usual.fillna(2 * quiet)
+        month = ((MONTH - 2 * due) * quiet + due * reaction) / MONTH
+        out[f"quiet_{days}"], out[f"expected_{days}"] = np.sqrt(quiet), np.sqrt(month)
+    return out
+
+
 def _vix_inputs(vix: pd.Series, spy: pd.Series) -> pd.DataFrame:
     """The VIX, and its gap to SPY's actual volatility (Bollerslev, Tauchen and Zhou)."""
     level = np.log(vix / 100)
@@ -92,7 +140,9 @@ def quant_inputs(history: History, benchmark: str, vix: pd.Series) -> pd.DataFra
     spy = returns.pop(benchmark)
     close = close.drop(columns=benchmark)
 
+    since = history.features["since"].unstack("ticker").reindex(calendar)[close.columns]
     tables = _own_inputs(returns, spy) | _trend_inputs(close, returns) | _season_inputs(returns)
+    tables |= _expected_inputs(returns, since)
     vix = vix.reindex(calendar).ffill(limit=MAX_FILL)
     market = _vix_inputs(vix, spy)
     index = pd.MultiIndex.from_product([calendar, close.columns], names=["date", "ticker"])

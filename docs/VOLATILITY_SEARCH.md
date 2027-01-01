@@ -75,3 +75,29 @@ Round 3 refits the leaders every 63 trading days, as in the app, and averages th
 | `v3-blend-linear` | the same and `v1-linear-02` |
 
 Each blend is compared with the best single model on the same schedule: 0.9004 for yearly refits. The best model is also refitted with two other random seeds.
+
+### Round 3: blends, and is it luck?
+
+| Model | Refitted yearly | Every 63 days | High volatility per 100 in the top fifth |
+|---|---|---|---|
+| `v3-blend`: 3 boosted trees, 1 forest, 3 networks | 0.9009 | **0.9014** | 65.6 |
+| `v3-blend-linear`: the same and a linear model | 0.9008 | 0.9013 | 65.6 |
+| `v3-blend-trees`: the trees and forest alone | 0.9005 | 0.9008 | 65.6 |
+| Best single model, `v2-boosted-02` | 0.9004 | 0.9006 | 65.5 |
+| Best neural network, `v2-network-04` | 0.8980 | 0.8992 | 65.2 |
+| The app's settings with nine groups, `app-3` | 0.8936 | 0.8940 | 64.8 |
+| The app's model on its four inputs, `app-0` | 0.8871 | 0.8873 | 64.1 |
+
+The last column is for refits every 63 days.
+
+- **The blend gains 0.0007** over the best single model when refitted every 63 days, which counts. Yearly the gain is 0.0005 (0.00056).
+- **Round 2's gain was not one lucky seed.** Two more seeds of its best model scored 0.9003 and 0.9006. Its three seeds average 0.9004, against 0.8999 for the old settings.
+- Networks help the blend although each is worse alone. The linear model does not.
+
+Round 4 is the last one. It tries one new group of inputs, `expected`:
+
+- A stock's past volatility includes its jumps on earnings reports. They return next month only if a report falls in it.
+- So these inputs take the reactions to reports out of past volatility (1, 3 and 12 months), and add the stock's usual reaction back if its next report is expected within the month.
+- Keeping jumps apart follows Andersen, Bollerslev and Diebold, "Roughing It Up", 2007. The expected date is the one in `timing`: about a year after last year's report.
+
+All seven members of `v3-blend` get the group and keep their settings. The mark is 0.9014 for the blend, refitted every 63 days. The best single model is also run yearly with three seeds, against 0.9004 on average. Three logistic regressions show whether the app's simple kind of model gains from these inputs.
