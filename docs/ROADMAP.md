@@ -1,6 +1,6 @@
 # Next phases
 
-Written 29 December 2026, after v0.2.0. Last updated 1 January 2027. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
+Written 29 December 2026, after v0.2.0. Last updated 1 January 2027, after v0.9.0. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
 
 | Phase | Question it answers | Status |
 |---|---|---|

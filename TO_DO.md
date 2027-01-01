@@ -58,7 +58,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Waiting after v0.8.0: newer accounts on the Valuation page, sorted model rows, the volatility search and its scores on the Visualizations page, and one more round of the 5% day search. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Nothing is waiting after v0.9.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **Night experiment 8:** whether to add its outcome, next month's volatility as a number, to `make_labels`. It changes no score, but `past_scores/about.json` needs a new fingerprint. Simplest before the 2027 rules freeze on 8 January. The volatility search tried the idea another way, and plain yes or no did better, so it is hardly worth doing now.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -94,6 +94,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Moves around earnings~~ 31 December 2026. On the Stock page, for stocks with at least eight reports. On real prices all 239 stocks with filing dates typically move more around reports than at other times.
 - ~~When do the models work?~~ 31 December 2026, `docs/CALM_AND_STORMY.md`. No clear difference between calm and stormy markets. A 5% day flag was right 14% of the time in calm markets and 50% in stormy ones, because big days are rarer in calm.
 - ~~Chart titles on a phone~~ 31 December 2026. The "SYNTHETIC DATA" tag has its own line above the title, long titles wrap, and legends sit beneath the charts.
+- ~~Release v0.9.0~~ 1 January 2027, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.9.0). Newer company accounts, the volatility search and its scores on the Visualizations page, and one more round of the 5% day search.
 - ~~Release v0.8.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.8.0). The selected stock, moves around earnings, charts that fit a phone, and the price range test.
 - ~~Newer accounts on the Valuation page~~ 31 December 2026. Nvidia, HP, Best Buy, Marvell and Teradyne now start from their latest filing. Eight stocks still do not.
 - ~~Row order of the 5% day model~~ 31 December 2026. Rows are now always sorted, also when later dates are hidden. No score in use changed. Noted in `docs/JUMP_TEST_2027.md`.
