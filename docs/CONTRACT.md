@@ -15,6 +15,7 @@ bounce-back-trading/
   docs/NEWS_TEST.md  docs/ROADMAP.md
   docs/NIGHT_RULES.md  docs/NIGHT_LOG.md   rules and diary of unattended experiments
   docs/MARKET_VOLATILITY_TEST.md           rules of the one daytime test of experiment 4
+  docs/CALM_AND_STORMY.md             rules and result of calm against stormy markets; market_results.csv
   docs/RELEASE_TEST.md                rules and result of experiment 15, FinBERT on earnings releases
   docs/MODEL_SEARCH.md                rules and results of the model search
   docs/QUANT_IDEAS.md                 its rounds six to ten: ideas from published strategies
@@ -59,6 +60,7 @@ bounce-back-trading/
     search_summary.py  reads the leaderboard for the Visualizations page
     ranges.py      price ranges: inputs, the volatility model and its learned multiples
     range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
+    market_states.py  the app's models in calm and stormy markets, for docs/CALM_AND_STORMY.md
     teaching.py    one made-up problem with a known answer, learned by every approach
     networks.py    SizeNetwork, the search's neural network (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
@@ -507,6 +509,7 @@ stockrec save-scores [--universe F]          # refits every past test; writes pa
 stockrec search FILE [--retrain DAYS] [--jobs N] [--only NAME ...] [--top N] [--cache DIR] [--universe F]
 stockrec search-blend NAME MEMBER ... [--retrain DAYS] [--cache DIR] [--universe F]
 stockrec compare-ranges [--jobs N] [--cache DIR] [--universe F]
+stockrec compare-markets [--cache DIR] [--universe F]   # needs past_scores/; refits nothing
 stockrec experiment FILE --period design|validation [--version V] [--cache DIR] [--universe F]
 ```
 - `jump` uses the hgb model only; the other targets default to logit, and `risk` allows only logit.
@@ -550,6 +553,19 @@ def marks(summary, name) -> dict[str, bool]
 def read_results(path=RESULTS) -> pd.DataFrame
 ```
 - `prices` for `compare` include the VIX under `^VIX`. `docs/range_results.csv` is written by the command; never edit it.
+
+## Calm and stormy markets
+
+Rules and result: `docs/CALM_AND_STORMY.md`. `docs/market_results.csv` is written by the command; never edit it.
+```python
+# market_states.py   (describes finished tests; changes no model or gate)
+def market_states(benchmark_close) -> pd.Series          # calm, middle, stormy; only what was known that day
+def daily_measures(prices, earnings, saved, cfg) -> dict[str, pd.DataFrame]
+    # "jump", "risk": auc, gain, hit_rate, base_rate, state by date; nothing after LAST_DAY, 2017-12-31
+def compare(table, measure, block) -> Comparison         # stormy minus calm, 99% range, halves, clear
+def averages(tables) -> pd.DataFrame                     # by model and state
+def comparisons(tables) -> pd.DataFrame                  # by model and measure
+```
 
 ## Night experiments
 

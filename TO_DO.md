@@ -35,7 +35,7 @@ If nobody is at the computer, `docs/NIGHT_RULES.md` applies too, and the stricte
 | `README.md` | What the app does, and how to install, run and query it |
 | `docs/CONTRACT.md` | Schemas and function signatures. Change it in the same commit as an interface |
 | `docs/ROADMAP.md` | The phases, what is decided and what is ruled out |
-| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md` | What has been tried for the models, and the scores |
+| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md`, `docs/CALM_AND_STORMY.md` | What has been tried for the models, and the scores |
 | `docs/NIGHT_RULES.md` | Unattended work |
 | `docs/JUMP_TEST_2027.md`, `docs/NEWS_TEST.md` | Tests that are fixed in advance and must not be changed |
 | `docs/STRATEGY_PLAN.md`, `docs/ENSEMBLE_PLAN.md` | Plans that are on hold |
@@ -54,8 +54,7 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Ready
 
-1. **When do the models work?** (roadmap phase 3, item 3). Skill in calm and stormy markets, up to 2017 only. Write down what calm and stormy mean before looking. *Done when:* the result is recorded, whatever it is.
-2. **Chart titles on a phone.** On a narrow screen long titles run under the "SYNTHETIC DATA" tag and off the right edge, for example the SHAP waterfall on the Models page. *Done when:* titles and the tag are readable at 375 pixels wide.
+1. **Chart titles on a phone.** On a narrow screen long titles run under the "SYNTHETIC DATA" tag and off the right edge, for example the SHAP waterfall on the Models page. *Done when:* titles and the tag are readable at 375 pixels wide.
 
 ## Needs Jacob
 
@@ -90,3 +89,4 @@ Decisions that are easy to miss, for a chat without that memory:
 - ~~Bring the prompt log up to date~~ 31 December 2026. `data/build_log.md` has all 151 prompts so far.
 - ~~Bring `docs/ROADMAP.md` up to date~~ 31 December 2026. It shows what was released, what is stopped and what is open.
 - ~~Moves around earnings~~ 31 December 2026. On the Stock page, for stocks with at least eight reports. On real prices all 239 stocks with filing dates typically move more around reports than at other times.
+- ~~When do the models work?~~ 31 December 2026, `docs/CALM_AND_STORMY.md`. No clear difference between calm and stormy markets. A 5% day flag was right 14% of the time in calm markets and 50% in stormy ones, because big days are rarer in calm.
