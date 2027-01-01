@@ -138,3 +138,19 @@ Set out on 1 January 2027, before any of it was scored. Jacob asked for more exp
 An idea goes on to round 13 if a model gains at least 0.0005 on the mark of its kind. A gain seen only in one of the eight random settings must hold with new random seeds first.
 
 **Round 13** gives each idea that went on to the members of `r11-blend` it suits, refitted every 63 days. The mark is `r11-blend`, 0.8511, and a gain under 0.0005 counts as nothing. If neither idea goes on, round 13 is not run.
+
+### Round 12: every day helps, order does not
+
+18 more tries, 380 in all, refitted yearly.
+
+| Kind | Mark | Every day, same settings | Every day, adjusted | Gain |
+|---|---|---|---|---|
+| Boosted trees | 0.8486 | 0.8487 | **0.8495** | +0.0009 |
+| Forest | 0.8459 | 0.8463 | 0.8468 | +0.0008 |
+| Network | 0.8467 | 0.8377 | 0.8477 | +0.0010 |
+
+- **Every day goes on, with the adjusted settings.** All three kinds gained more than the mark, in 2006 to 2012 and by less in 2013 to 2017. The network was slightly worse in the later years: 0.8542 against 0.8546.
+- **The network shows why the adjustment matters.** With as many passes as before over five times the rows, it learned its training years too closely and fell to 0.8377.
+- **Order does not go on.** The same settings scored 0.8459, and the best of the eight new ones 0.8471, 0.0004 above the mark. Learning row by row costs nothing here.
+
+Round 13 gives every day, with the same adjustment, to all seven members of `r11-blend`. The best trees also get two more random seeds, against 0.8495 for the mean of three before.
