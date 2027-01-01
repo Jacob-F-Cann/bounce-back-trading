@@ -21,3 +21,24 @@ Started 31 December 2026, before any of these models was scored. Jacob asked for
 Predicting volatility as a number is the idea of night experiment 8. This search does it without changing `make_labels`.
 
 The best of many tries looks better than it is, and the stock list holds only today's survivors. A leader here is a reason to look closer. The app does not use it.
+
+## Results
+
+### Round 1: five kinds of model
+
+55 tries, refitted yearly. Five were repeats, because the draw gave the linear models the same settings twice and one equals the app's model on more inputs.
+
+| Model | AUC 2006 to 2017 | 2006 to 2012 | 2013 to 2017 | High volatility per 100 in the top fifth |
+|---|---|---|---|---|
+| Best boosted trees, `v1-boosted-08` | **0.8998** | 0.9089 | 0.8872 | 65.6 |
+| Best neural network, `v1-network-02` | 0.8984 | 0.9076 | 0.8856 | 65.1 |
+| Best forest, `v1-forest-02` | 0.8964 | 0.9071 | 0.8817 | 65.0 |
+| Best linear model, `v1-linear-02` | 0.8951 | 0.9066 | 0.8792 | 64.9 |
+| The app's settings with all nine groups, `app-3` | 0.8936 | 0.9055 | 0.8771 | 64.7 |
+| The app's model on its four inputs, `app-0` | 0.8871 | 0.9018 | 0.8670 | 64.2 |
+
+- **Every model beat the app's**, and the gain is larger in the later years.
+- **The best of every kind used the longest list of inputs.** With the app's own settings, the inputs give 0.0064 of the best model's 0.0126 gain.
+- **The best target is not known yet.** The three best models learned yes or no, but all three also had the longest list.
+
+Round 2 takes `v1-boosted-08` and changes one thing at a time: the random seed, the target, each group of inputs left out, and four groups not tried yet. It also draws new settings for trees, forests and networks on the longest list. The mark is 0.8998.
