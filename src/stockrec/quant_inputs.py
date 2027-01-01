@@ -11,7 +11,8 @@ from stockrec.features import ANNUAL, MAX_FILL, wide_close
 from stockrec.night import History
 
 VIX = "^VIX"
-YEAR, QUARTER, MONTH = 252, 63, 21
+YEAR, QUARTER, MONTH, WEEK = 252, 63, 21, 5
+SLACK = 3  # days that a report may miss its expected week by
 
 # Inputs that are ranked among the stocks of each date.
 RANKED = {
@@ -22,6 +23,7 @@ RANKED = {
         *(f"quiet_{days}" for days in (MONTH, QUARTER, YEAR)),
         *(f"expected_{days}" for days in (MONTH, QUARTER, YEAR)),
     ],
+    "week": [f"week_{days}" for days in (MONTH, QUARTER, YEAR)],
 }
 # Inputs that keep their size: one value per date.
 RAW = {"vix": ["vix_level", "vix_change", "vix_premium", "vix_to_high"]}
@@ -74,17 +76,16 @@ def _season_inputs(returns: pd.DataFrame) -> dict:
     return {"season_max": season, "season_excess": season / _rolling(returns, YEAR).std()}
 
 
-def _report_due(reported: pd.DataFrame) -> pd.DataFrame:
-    """1 if a report's reaction is expected in the month that starts after the next close.
+def _report_due(reported: pd.DataFrame, first: int, last: int) -> pd.DataFrame:
+    """1 if a report's reaction is expected from `first` to `last` trading days ahead.
 
     Companies report at about the same time each year. Without a report in the past year's
     window to go by, a stock in its first year is expected to report once a quarter.
     """
     yearly, quarterly = (
-        reported.shift(days - MONTH - 1).rolling(MONTH, min_periods=MONTH).max()
-        for days in (YEAR, QUARTER)
+        reported.shift(days - last).rolling(last - first + 1).max() for days in (YEAR, QUARTER)
     )
-    return yearly.where(reported.cumsum().shift(YEAR - MONTH - 1) > 0, quarterly).fillna(0.0)
+    return yearly.where(reported.cumsum().shift(YEAR - last) > 0, quarterly).fillna(0.0)
 
 
 def _expected_inputs(returns: pd.DataFrame, since: pd.DataFrame) -> dict:
@@ -102,7 +103,9 @@ def _expected_inputs(returns: pd.DataFrame, since: pd.DataFrame) -> dict:
             for ticker, own in reactions.items()
         }
     ).ffill()
-    due = _report_due(reported)
+    # Both outcomes start with the close two days ahead.
+    due_month = _report_due(reported, 2, MONTH + 1)
+    due_week = _report_due(reported, 2 - SLACK, WEEK + 1 + SLACK)
     out = {}
     for days in (MONTH, QUARTER, YEAR):
         # Both days of a reaction are inside the window if the second is not its first day.
@@ -113,8 +116,10 @@ def _expected_inputs(returns: pd.DataFrame, since: pd.DataFrame) -> dict:
         total = _rolling(squares, days).mean() * squares.rolling(days).count()
         quiet = (total - in_reports).clip(lower=0.0) / n_quiet.where(n_quiet > 0)
         reaction = usual.fillna(2 * quiet)
-        month = ((MONTH - 2 * due) * quiet + due * reaction) / MONTH
-        out[f"quiet_{days}"], out[f"expected_{days}"] = np.sqrt(quiet), np.sqrt(month)
+        month = ((MONTH - 2 * due_month) * quiet + due_month * reaction) / MONTH
+        week = ((WEEK - 2 * due_week) * quiet + due_week * reaction) / WEEK
+        out[f"quiet_{days}"] = np.sqrt(quiet)
+        out[f"expected_{days}"], out[f"week_{days}"] = np.sqrt(month), np.sqrt(week)
     return out
 
 

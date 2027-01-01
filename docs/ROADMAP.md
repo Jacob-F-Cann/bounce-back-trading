@@ -1,6 +1,6 @@
 # Next phases
 
-Written 29 December 2026, after v0.2.0. Last updated 31 December 2026, after v0.8.0. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
+Written 29 December 2026, after v0.2.0. Last updated 1 January 2027. `TO_DO.md` lists the open tasks. Each phase is one or more feature branches into `dev`, and ends in a release if it works. Descriptions of the past need no test. Anything that forecasts needs its own rules file, committed before the first run.
 
 | Phase | Question it answers | Status |
 |---|---|---|
@@ -58,7 +58,7 @@ How far a stock could move in the next week or month, tested on 2006 to 2017 und
 
 ## Model search
 
-Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 351 tries the best blend scores 0.8494, against 0.8316 for the app's model, and the last two rounds gave no gain that counts. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 362 tries the best blend scores 0.8511, against 0.8316 for the app's model. The last gain came from inputs that keep earnings reactions apart from everyday volatility. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
 
 A second search, for high volatility, is in `VOLATILITY_SEARCH.md`. After 129 tries the best blend scores 0.9024, against 0.8873 for the app's model. Logistic regression with six new inputs, which keep earnings reactions apart from everyday volatility, scores 0.8958.
 

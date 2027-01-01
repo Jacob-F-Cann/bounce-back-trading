@@ -350,3 +350,14 @@ r10-old-seed-2,63,all+timing+peers+reports+moves+gaps+own+trend+vix,jump,0.84846
 r10-seasons-seed-2,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons,jump,0.848907,0.844798,0.854505,27.2697
 r10-blend-trees,63,r10-without-sizes+r10-boosted-27+r10-boosted-22+r10-forest-00,blend,0.84933,0.844952,0.855295,27.3616
 r10-blend,63,r10-without-sizes+r10-boosted-27+r10-boosted-22+r10-forest-00+r10-network-05+r10-network-17+r10-network-08,blend,0.849815,0.84592,0.855122,27.3608
+r11-app,63,current+expected+week,jump,0.833035,0.831043,0.835749,26.1882
+r11-boosted-27,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons+expected+week,jump,0.849723,0.844514,0.85682,27.2451
+r11-without-sizes,63,all+reports+moves+gaps+volume+peers+timing+spy+crowd+own+trend+vix+seasons+expected+week,jump,0.849254,0.843476,0.857126,27.319
+r11-boosted-22,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons+expected+week,jump,0.849675,0.844862,0.856234,27.3314
+r11-network-05,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons+expected+week,level,0.848484,0.843874,0.854765,27.1342
+r11-network-17,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons+expected+week,level,0.848117,0.844007,0.853717,27.17
+r11-forest-00,63,all+timing+peers+own+trend+vix+seasons+expected+week,jump,0.846068,0.842106,0.851466,27.0849
+r11-network-08,63,all+timing+peers+reports+moves+gaps+volume+spy+crowd+own+trend+vix+seasons+expected+week,level,0.848135,0.844328,0.853323,27.2328
+r11-seasons-seed-1,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons+expected+week,jump,0.84932,0.844557,0.855809,27.2944
+r11-seasons-seed-2,63,all+timing+peers+reports+moves+gaps+own+trend+vix+seasons+expected+week,jump,0.8495,0.844569,0.85622,27.2328
+r11-blend,63,r11-without-sizes+r11-boosted-27+r11-boosted-22+r11-forest-00+r11-network-05+r11-network-17+r11-network-08,blend,0.851114,0.846674,0.857164,27.4426
