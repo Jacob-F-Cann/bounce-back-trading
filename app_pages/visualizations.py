@@ -1,5 +1,6 @@
 """Visualizations page: how each modelling approach works, on one made-up problem."""
 
+from collections.abc import Callable
 from typing import NamedTuple
 
 import pandas as pd
@@ -12,7 +13,6 @@ from stockrec.teaching import BLEND, BOOSTED, FOREST, LINEAR, NETWORK, TRUTH
 from ui import charts, diagrams
 from ui.components import Figure, chart, figures, pick
 
-RESULTS = loading.ROOT / model_search.QUESTIONS["jump"].results
 SIDE_BY_SIDE = "Side by side"
 SLICE = 80  # the curve follows a stock that moves more than this percentage of stocks
 APP_MISS = "points off the truth, on average"
@@ -25,6 +25,18 @@ class Approach(NamedTuple):
     diagram: str
     step: tuple[str, str] | None = None  # what the slider counts, one and many
     faint: str = ""  # what the curve's faint lines are
+
+
+class Search(NamedTuple):
+    """How the page shows one of the two model searches."""
+
+    question: str  # a name in model_search.QUESTIONS
+    asks: str
+    app_model: str
+    lowest: float  # where the chart of scores starts
+    gains: Callable[[pd.DataFrame], pd.Series]
+    gains_model: str  # what the new inputs were added to
+    gain_labels: dict[str, str]
 
 
 APPROACHES = {
@@ -83,6 +95,32 @@ GROUP_LABELS = {
     "volume": "Unusual volume",
 }
 
+SEARCHES = {
+    "5% day": Search(
+        "jump",
+        "Will a stock move more than 5% in one day next week?",
+        "Boosted trees on eight inputs.",
+        0.8,
+        search_summary.group_gains,
+        "the best boosted trees",
+        GROUP_LABELS,
+    ),
+    "High volatility": Search(
+        "volatility",
+        "Will a stock be among the fifth that swing most over the next month?",
+        "A linear model on four inputs.",
+        0.87,
+        search_summary.volatility_gains,
+        "the app's model",
+        {
+            "timing": "Days to and since reports",
+            "expected": "Report jumps kept apart",
+            "nine": "Nine groups of inputs",
+            "ten": "All of these together",
+        },
+    ),
+}
+
 lesson = st.cache_data(teaching.make_lesson, show_spinner="Teaching the models...")
 
 
@@ -110,26 +148,39 @@ def _side_by_side(mode: str) -> None:
     )
     st.caption("An approach is wrong where its map differs from the truth.")
     st.subheader("How they scored on real stocks")
-    results = model_search.read_results(RESULTS)
-    tries = search_summary.tries(results)
-    app_score = search_summary.app_score(results)
+    search = _pick_search()
+    results, tries, app_score = _scores(search)
     left, right = st.columns([3, 2], gap="medium")
     with left:
         chart(
-            charts.search_tries(tries, app_score, mode=mode),
+            charts.search_tries(tries, app_score, search.lowest, mode=mode),
             "search_tries",
             f"Best score by approach: the blend leads with {tries['auc'].max():.4f}, against "
             f"{app_score:.4f} for the app's model",
             tries.groupby(level="approach")["auc"].agg(tries="size", best="max", median="median"),
         )
     with right:
-        gains = search_summary.group_gains(results).rename(GROUP_LABELS)
+        gains = search.gains(results).rename(search.gain_labels)
         chart(
-            charts.input_gains(gains, mode=mode),
+            charts.input_gains(gains, search.gains_model, mode=mode),
             "input_gains",
             f"{gains.index[0]} added most, {gains.iloc[0]:+.4f}",
         )
     _score_note()
+
+
+def _pick_search() -> Search:
+    search = SEARCHES[pick("Warning", list(SEARCHES), next(iter(SEARCHES)), "searched")]
+    st.markdown(f"**The question:** {search.asks}")
+    return search
+
+
+def _scores(search: Search) -> tuple[pd.DataFrame, pd.DataFrame, float]:
+    """The search's results, its tries by approach, and the score of the app's model."""
+    path = loading.ROOT / model_search.QUESTIONS[search.question].results
+    results = model_search.read_results(path)
+    tries = search_summary.tries(results, search.question)
+    return results, tries, search_summary.app_score(results, search.question)
 
 
 def _misses(learned: teaching.Lesson) -> pd.DataFrame:
@@ -217,13 +268,13 @@ def _curves(name: str, stage: int, label: str, learned: teaching.Lesson) -> pd.D
 
 
 def _real_result(name: str) -> None:
-    results = model_search.read_results(RESULTS)
-    own = search_summary.tries(results)["auc"].loc[name]
-    app_score = search_summary.app_score(results)
     st.subheader("How it scored on real stocks")
+    search = _pick_search()
+    _, tries, app_score = _scores(search)
+    own = tries["auc"].loc[name]
     figures(
         Figure("Best AUC", f"{own.max():.4f}", "0.5 is guessing, 1.0 is perfect."),
-        Figure("App's model now", f"{app_score:.4f}", "Boosted trees on eight inputs."),
+        Figure("App's model now", f"{app_score:.4f}", search.app_model),
         Figure("Versions tried", f"{len(own)}"),
         key="approach",
     )

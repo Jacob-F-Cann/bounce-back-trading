@@ -79,7 +79,7 @@ Unattended work on the 5% day and volatility models follows `NIGHT_RULES.md`: a 
 
 ## Built
 
-- **Visualizations page.** How each kind of model works, and the model search's scores.
+- **Visualizations page.** How each kind of model works, and the scores of both model searches.
 - **One local database** for rankings and model results, `data/bounce_back.db`.
 - **Today page.** Which watchlist names moved unusually for them, new one-year highs and lows, filings due, and headlines for the biggest movers.
 - **Valuation page.** What a share is worth under assumptions the viewer sets, and the growth its price implies.

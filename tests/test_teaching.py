@@ -1,13 +1,11 @@
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
 from stockrec import search_summary, teaching
-from stockrec.model_search import read_results
+from stockrec.model_search import QUESTIONS, read_results
 from ui import diagrams
 
-RESULTS = read_results(Path("docs/search_results.csv"))
+RESULTS = {name: read_results(question.results) for name, question in QUESTIONS.items()}
 
 
 @pytest.fixture(scope="module")
@@ -47,9 +45,11 @@ def test_the_tree_diagram_has_every_node_and_asks_about_the_report_first(lesson)
     assert text.count("% chance") == 4
 
 
-def test_summaries_match_the_search_results():
-    tries = search_summary.tries(RESULTS)
-    assert len(tries) == len(RESULTS)
+@pytest.mark.parametrize(("question", "app_score"), [("jump", 0.8316), ("volatility", 0.8873)])
+def test_summaries_match_the_search_results(question, app_score):
+    results = RESULTS[question]
+    tries = search_summary.tries(results, question)
+    assert len(tries) == len(results)
     best = tries.groupby(level="approach")["auc"].max()
     assert best.idxmax() == teaching.BLEND and set(best.index) == {
         teaching.LINEAR,
@@ -58,6 +58,19 @@ def test_summaries_match_the_search_results():
         teaching.NETWORK,
         teaching.BLEND,
     }
-    assert search_summary.app_score(RESULTS) == pytest.approx(0.8316, abs=1e-4)
-    gains = search_summary.group_gains(RESULTS)
+    assert search_summary.app_score(results, question) == pytest.approx(app_score, abs=1e-4)
+
+
+def test_the_apps_kind_of_model_is_named_right():
+    kinds = {name: search_summary.tries(RESULTS[name], name).reset_index() for name in RESULTS}
+    own = {name: table.set_index("name")["approach"] for name, table in kinds.items()}
+    assert own["jump"]["app-current"] == teaching.BOOSTED
+    assert own["volatility"]["app-0"] == own["volatility"]["v4-app-expected"] == teaching.LINEAR
+
+
+def test_report_inputs_added_most_in_both_searches():
+    gains = search_summary.group_gains(RESULTS["jump"])
     assert gains.index[0] == "timing" and isinstance(gains, pd.Series) and len(gains) == 9
+    gains = search_summary.volatility_gains(RESULTS["volatility"])
+    assert list(gains.index) == ["ten", "expected", "nine", "timing"]
+    assert gains["expected"] == pytest.approx(0.0084, abs=1e-4)

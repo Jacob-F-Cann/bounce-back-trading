@@ -164,6 +164,18 @@ def test_visualizations_page_explains_every_approach():
         assert "Best AUC" in {metric.label for metric in at.metric}
 
 
+def test_visualizations_page_shows_both_searches():
+    at = start("Visualizations")
+    before = texts(at)
+    at.segmented_control(key="searched").set_value("High volatility")
+    ok(at.run())
+    assert "swing most over the next month" in texts(at) and texts(at) != before
+    assert len(at.get("plotly_chart")) == 3 and "does not use them" in texts(at)
+    at.segmented_control(key="approach").set_value("Blend")
+    shown = {metric.label: metric.value for metric in ok(at.run()).metric}
+    assert shown["Best AUC"] == "0.9024" and shown["App's model now"] == "0.8873"
+
+
 def test_visualizations_slider_changes_what_was_learned():
     at = start("Visualizations")
     at.segmented_control(key="approach").set_value("Boosted trees")
