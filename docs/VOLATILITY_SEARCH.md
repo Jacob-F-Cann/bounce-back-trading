@@ -42,3 +42,36 @@ The best of many tries looks better than it is, and the stock list holds only to
 - **The best target is not known yet.** The three best models learned yes or no, but all three also had the longest list.
 
 Round 2 takes `v1-boosted-08` and changes one thing at a time: the random seed, the target, each group of inputs left out, and four groups not tried yet. It also draws new settings for trees, forests and networks on the longest list. The mark is 0.8998.
+
+### Round 2: one change at a time
+
+42 tries, refitted yearly. The mark is `v1-boosted-08`, 0.8998.
+
+| Change to the best model | AUC | Gain |
+|---|---|---|
+| Two other random seeds | 0.8998 and 0.9000 | 0.0000 and +0.0002 |
+| Learns volatility as a number (`size`) | 0.8989 | -0.0009 |
+| Learns how many marks were passed (`level`) | 0.8987 | -0.0011 |
+| Learns the place among the stocks (`rank`) | 0.8981 | -0.0017 |
+| Without `timing` | 0.8960 | -0.0038 |
+| Without `gaps` | 0.8992 | -0.0006 |
+| Without `peers` | 0.8992 | -0.0006 |
+| Without any one of the six other groups | 0.8996 to 0.8999 | -0.0002 to +0.0002 |
+| With `crowd` | 0.9001 | +0.0003 |
+| With `volume`, `spy` or `seasons` | 0.8996 to 0.8999 | -0.0002 to +0.0001 |
+| Best new settings, `v2-boosted-02` | **0.9004** | +0.0006 |
+
+- **A small gain by the rule:** 0.00057, just over the 0.0005 mark. It is the best of 12 new settings, so part of it may be luck.
+- **Yes or no is the best target.** With the same inputs and settings, the other three were all worse. So the idea of night experiment 8 does not help these trees.
+- **The days until the next report matter most**, as they did for 5% days. The app's volatility model does not know them.
+- **More tuning did not help the other kinds.** The best new forest has 0.8971, up from 0.8964. The best new network has 0.8980, below round 1's 0.8984.
+
+Round 3 refits the leaders every 63 trading days, as in the app, and averages their ranks. The members were fixed before any average was scored:
+
+| Blend | Members |
+|---|---|
+| `v3-blend-trees` | `v1-boosted-08`, `v2-boosted-02`, `v2-boosted-04`, `v2-forest-00` |
+| `v3-blend` | the same and `v1-network-02`, `v1-network-05`, `v2-network-04` |
+| `v3-blend-linear` | the same and `v1-linear-02` |
+
+Each blend is compared with the best single model on the same schedule: 0.9004 for yearly refits. The best model is also refitted with two other random seeds.
