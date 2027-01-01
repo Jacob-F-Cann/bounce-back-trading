@@ -58,7 +58,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`. So far: the price range test on the Evidence page, the selected stock shown on every page, moves around earnings on the Stock page, and chart headings that fit a phone. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Nothing is waiting after v0.8.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **By 7 January 2027: decide on the row order in `make_labels`,** and with it night experiment 8. The order of rows slightly changes the 5% day scores. A fix means saving `past_scores/` again and noting it in `docs/JUMP_TEST_2027.md`, whose rules freeze on 8 January.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -91,3 +91,4 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Moves around earnings~~ 31 December 2026. On the Stock page, for stocks with at least eight reports. On real prices all 239 stocks with filing dates typically move more around reports than at other times.
 - ~~When do the models work?~~ 31 December 2026, `docs/CALM_AND_STORMY.md`. No clear difference between calm and stormy markets. A 5% day flag was right 14% of the time in calm markets and 50% in stormy ones, because big days are rarer in calm.
 - ~~Chart titles on a phone~~ 31 December 2026. The "SYNTHETIC DATA" tag has its own line above the title, long titles wrap, and legends sit beneath the charts.
+- ~~Release v0.8.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.8.0). The selected stock, moves around earnings, charts that fit a phone, and the price range test.
