@@ -15,6 +15,7 @@ from stockrec import (
     evaluate,
     features,
     jump,
+    market_states,
     model,
     model_search,
     news,
@@ -335,6 +336,21 @@ def _compare_ranges(args) -> None:
             print(f"- {horizon} days, {mark}: {'pass' if passed else 'FAIL'}")
 
 
+def _compare_markets(args) -> None:
+    """Split the saved scores into calm and stormy markets, on dates up to 2017."""
+    cfg = Config()
+    tickers = data.read_tickers(args.universe)
+    past = past_scores.load(Path(past_scores.FOLDER), tickers)
+    if past is None:
+        raise ValueError("no saved scores for this code and these stocks: run save-scores")
+    prices = data.read_cached_prices(tickers, cfg, args.cache)
+    tables = market_states.daily_measures(prices, earnings.read_earnings(), past.tables, cfg)
+    means = market_states.averages(tables)
+    means.to_csv(market_states.RESULTS, float_format="%.5g")
+    print(means.to_string(float_format="{:.3f}".format))
+    print(market_states.comparisons(tables).to_string(float_format="{:.4f}".format))
+
+
 def _test_candidate(args) -> None:
     """Run the one test in docs/MARKET_VOLATILITY_TEST.md."""
     cfg = Config()
@@ -358,6 +374,7 @@ def _parser() -> argparse.ArgumentParser:
         _search,
         _search_blend,
         _compare_ranges,
+        _compare_markets,
         _test_candidate,
     )  # no watchlist
     for run in (_evaluate, _recommend, _snapshot_news, *plain):
@@ -395,7 +412,14 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--run-once", action="store_true", help="run it; it cannot be repeated"
             )
-        if run in (_experiment, _search, _search_blend, _compare_ranges, _test_candidate):
+        if run in (
+            _experiment,
+            _search,
+            _search_blend,
+            _compare_ranges,
+            _compare_markets,
+            _test_candidate,
+        ):
             sub.add_argument("--cache", default="data/cache", help="folder of saved prices")
         if run is _snapshot_news:
             sub.add_argument("--if-due", action="store_true", help="only if today's is missing")
