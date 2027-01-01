@@ -6,7 +6,7 @@ import pytest
 from streamlit import config
 
 from ui import appearance
-from ui.theme import CONFIG, SCHEMES, TOKENS, finish
+from ui.theme import CONFIG, LINE, SCHEMES, TOKENS, finish
 
 TOML = tomllib.loads((Path(__file__).parents[1] / ".streamlit/config.toml").read_text())
 
@@ -63,7 +63,20 @@ def test_config_keys_exist():
 def test_finish_stamp_and_settings():
     fig = finish(go.Figure(go.Scatter(y=[1, 2])), "dark", "T <b>&", synthetic=True)
     assert "T &lt;b&gt;&amp;" in fig.layout.template.layout.title.text
-    assert [a.text for a in fig.layout.annotations] == ["SYNTHETIC DATA"]
+    assert fig.layout.template.layout.title.text.count("SYNTHETIC DATA") == 1
     assert fig.layout.template.layout.paper_bgcolor == TOKENS["dark"]["surface"]
-    assert not finish(go.Figure(), "light", "T").layout.annotations
+    plain = finish(go.Figure(), "light", "T")
+    assert "SYNTHETIC" not in plain.layout.template.layout.title.text
     assert CONFIG["toImageButtonOptions"]["scale"] == 3 and not CONFIG["displaylogo"]
+
+
+def test_a_longer_heading_gets_more_room():
+    short = finish(go.Figure(), "light", "T", "s", height=300)
+    assert (short.layout.height, short.layout.margin.t) == (300, 64)
+    long = finish(go.Figure(), "light", "word " * 12, "word " * 20, synthetic=True, height=300)
+    lines = long.layout.template.layout.title.text.count("<br>") + 1
+    assert lines == 5  # the tag, two lines of title and two of subtitle
+    added = LINE * (lines - 2)
+    assert (long.layout.height, long.layout.margin.t) == (300 + added, 64 + added)
+    own = go.Figure(layout={"margin": {"t": 100}})
+    assert finish(own, "light", "T", synthetic=True).layout.margin.t == 100
