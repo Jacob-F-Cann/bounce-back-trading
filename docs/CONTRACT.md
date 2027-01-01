@@ -554,9 +554,9 @@ def read_results(path=RESULTS) -> pd.DataFrame
 ```
 - `prices` for `compare` include the VIX under `^VIX`. `docs/range_results.csv` is written by the command; never edit it.
 
-## Night experiments
+## Calm and stormy markets
 
-Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 15) and `VERSIONS` (name -> `Version`, at most three).
+Rules and result: `docs/CALM_AND_STORMY.md`. `docs/market_results.csv` is written by the command; never edit it.
 ```python
 # market_states.py   (describes finished tests; changes no model or gate)
 def market_states(benchmark_close) -> pd.Series          # calm, middle, stormy; only what was known that day
@@ -565,7 +565,12 @@ def daily_measures(prices, earnings, saved, cfg) -> dict[str, pd.DataFrame]
 def compare(table, measure, block) -> Comparison         # stormy minus calm, 99% range, halves, clear
 def averages(tables) -> pd.DataFrame                     # by model and state
 def comparisons(tables) -> pd.DataFrame                  # by model and measure
+```
 
+## Night experiments
+
+Rules: `docs/NIGHT_RULES.md`. An experiment file defines `NUMBER` (1 to 15) and `VERSIONS` (name -> `Version`, at most three).
+```python
 # night.py: calculates only
 PERIODS, MIN_GAIN, MIN_TSTAT, RESULT_COLUMNS  # rival, auc_new, auc_rival, gain, tstat
 class History(NamedTuple): prices, earnings, calendar, features

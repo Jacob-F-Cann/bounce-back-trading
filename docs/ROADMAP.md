@@ -38,7 +38,7 @@ Later, if wanted: separate models for banks and property companies, which are mo
 
 1. **Moves around earnings: built, on the Stock page.** For each stock with at least eight reports: the typical size of the move, how often it beat its usual range, and the last eight. Size only, not direction.
 2. **Scorecard of saved rankings.** The app's database already has a `performance_since` view. It needs runs to compare. The app saves one when real prices are opened at a local address, if anything changed; the first was saved on 31 December 2026. Opening it once a week is enough.
-3. **When do the models work?** Skill in calm and stormy markets, from results already saved, up to 2017 only. Define calm and stormy before looking.
+3. **When do the models work? Answered:** no clear difference between calm and stormy markets, up to 2017. See `CALM_AND_STORMY.md`.
 
 Done when: the page shows these for every stock with enough reports, and at least 12 weekly rankings are saved before any scorecard is shown.
 

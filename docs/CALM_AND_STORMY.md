@@ -41,4 +41,28 @@ Otherwise the answer is "no clear difference".
 
 ## Result
 
-Not run yet.
+Run once, on 31 December 2026, after the rules were committed (`f67fd97`).
+
+**No clear difference.** Neither model ranks stocks clearly better in calm or in stormy markets, and neither gains clearly more over its simple rule.
+
+| Model | Market | Dates | AUC | Gain over the rule | Flagged stocks with the outcome | All stocks with it |
+|---|---|---|---|---|---|---|
+| 5% day | Calm | 220 | 0.830 | 0.014 | 14% | 5% |
+| | Middle | 215 | 0.830 | 0.013 | 22% | 8% |
+| | Stormy | 158 | 0.836 | 0.019 | 50% | 25% |
+| High volatility | Calm | 62 | 0.900 | 0.018 | 66% | 20% |
+| | Middle | 72 | 0.908 | 0.009 | 67% | 20% |
+| | Stormy | 111 | 0.924 | 0.012 | 71% | 20% |
+
+| Stormy minus calm | Difference | 99% range | First half | Second half | Clear? |
+|---|---|---|---|---|---|
+| 5% day, AUC | +0.006 | -0.025 to +0.037 | -0.003 | +0.021 | No |
+| 5% day, gain | +0.005 | -0.007 to +0.015 | -0.004 | +0.005 | No |
+| High volatility, AUC | +0.025 | +0.004 to +0.044 | -0.007 | +0.026 | No: the halves disagree |
+| High volatility, gain | -0.006 | -0.013 to +0.001 | +0.002 | -0.009 | No |
+
+- **Closest to clear:** the high volatility model's AUC is higher in storms and its range leaves out zero, but the first half of the dates points slightly the other way. By the rules, that is not clear.
+- **A 5% day flag means less in calm markets.** The ranking is about as good, but 5% days are rarer: 14% of flagged stocks had one in calm markets, against 50% in stormy ones. The flag marks the riskiest fifth of the day, not a fixed chance. The chance shown beside it is the number to read.
+- **Check:** averaged over all its dates, the 5% day model's AUC is 0.8316, the same as on the model search's leaderboard.
+
+**Limits:** the stock list holds only companies that exist today. These dates had been studied before, though not split this way. The range depends on a handful of long storms, such as 2008.
