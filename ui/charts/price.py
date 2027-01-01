@@ -136,7 +136,7 @@ def _set_date_axis(fig, days: list) -> None:
     labels = _iso(days)
     every = max(1, len(labels) // 7)
     ticks = list(range(every // 2, len(labels), every))
-    form = "%b %Y" if len(days) > 80 else "%d %b"
+    form = "%b<br>%Y" if len(days) > 80 else "%d<br>%b"  # two lines, to fit a phone
     fig.update_xaxes(
         type="category",
         categoryorder="array",
@@ -157,6 +157,7 @@ def _set_panes(fig, low: float, high: float, span: float, t: dict) -> None:
         yaxis2={"domain": [0.23, 0.36], "tickformat": "~s", "nticks": 3},
         yaxis3={"domain": [0, 0.17], "tickformat": ".0%", "nticks": 4, "rangemode": "tozero"},
         legend={"traceorder": "normal"},
+        margin={"t": 84, "b": 56},  # room for the typical range note, and for two-line dates
     )
     fig.update_yaxes(gridcolor=t["grid"], tickfont_size=12)
     for heading, y in (("Volume", 0.365), ("Drawdown from peak", 0.175)):

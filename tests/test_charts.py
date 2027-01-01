@@ -1,3 +1,4 @@
+import html
 import re
 
 import numpy as np
@@ -7,7 +8,7 @@ import pytest
 from stockrec import diagnostics, views
 from stockrec.synthetic import BENCHMARK, make_prices
 from ui import charts
-from ui.theme import TOKENS
+from ui.theme import SUBTITLE_WIDTH, TOKENS
 
 PRICES = make_prices("noise", n_tickers=26, n_days=400)
 CLOSE = views.close_table(PRICES, BENCHMARK)
@@ -161,8 +162,14 @@ def font_sizes(node, key=""):
             yield from font_sizes(v, key)
 
 
+def heading(fig):
+    """The lines of the heading, without their styling."""
+    text = fig.layout.template.layout.title.text
+    return [html.unescape(re.sub(r"<[^>]+>", "", line)) for line in text.split("<br>")]
+
+
 def stamps(fig):
-    return sum(a.text == "SYNTHETIC DATA" for a in fig.layout.annotations)
+    return heading(fig).count("SYNTHETIC DATA")
 
 
 @pytest.mark.parametrize("mode", TOKENS)
@@ -173,6 +180,8 @@ def test_builder(name, mode):
     fig = build(data, mode=mode, synthetic=True)
     assert min(font_sizes(fig.to_dict())) >= 12
     assert stamps(fig) == 1 and stamps(build(data, mode=mode)) == 0
+    assert heading(fig)[0] == "SYNTHETIC DATA"  # on its own line, so nothing can cover it
+    assert max(map(len, heading(fig))) <= SUBTITLE_WIDTH
     assert len(fig.data) > 0 and not any(t.type.endswith("gl") for t in fig.data)
     assert before.equals(data)
 
@@ -193,7 +202,7 @@ def test_empty_and_all_nan(name):
         nans = data * np.nan
     for case in (blank, nans):
         fig = build(case, synthetic=True)
-        assert not fig.data and stamps(fig) == 1 and len(fig.layout.annotations) == 2
+        assert not fig.data and stamps(fig) == 1 and len(fig.layout.annotations) == 1
 
 
 def test_untrusted_titles_are_escaped_and_wrapped():
@@ -251,10 +260,8 @@ def test_valuation_charts():
     fig = charts.value_by_growth(curve, 10.0, [0.0])
     assert fig.layout.xaxis.range == (-0.1, 0.0) and fig.data[1].text == ("<b>0.0%</b>",)
     grid = pd.DataFrame([[5.0, np.nan]], index=[0.08], columns=[0.02, 0.03])
-    labels = [
-        note.text for note in charts.value_grid(grid, 10.0, synthetic=True).layout.annotations
-    ]
-    assert "$5.00" in labels and "SYNTHETIC DATA" in " ".join(labels)
+    fig = charts.value_grid(grid, 10.0, synthetic=True)
+    assert "$5.00" in [note.text for note in fig.layout.annotations] and stamps(fig) == 1
     for empty in (
         charts.scenario_values(values[:0], 10.0),
         charts.value_by_growth(curve[:0], 10.0, []),

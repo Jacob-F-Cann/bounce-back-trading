@@ -1,6 +1,7 @@
 """Colour schemes, the one chart template and the Plotly toolbar settings."""
 
 import html
+import textwrap
 
 import plotly.graph_objects as go
 
@@ -105,19 +106,40 @@ CONFIG = {
 }
 
 
+TITLE_WIDTH, SUBTITLE_WIDTH = 38, 54  # letters that fit across a phone
+LINE = 21  # pixels from one line of the heading to the next
+
+
 def rgba(colour: str, alpha: float) -> str:
     red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
     return f"rgba({red},{green},{blue},{alpha})"
 
 
-def _heading(tokens: dict, title: str, subtitle: str, height: int) -> dict:
-    """Bold title with an optional muted subtitle, at the top left of the figure."""
-    text = f"<b>{html.escape(title, quote=False)}</b>"
-    if subtitle:
-        style = f"font-size:13px;font-weight:400;fill:{tokens['muted']}"
-        text += f'<br><span style="{style}">{html.escape(subtitle, quote=False)}</span>'
+def _styled(text: str, style: str) -> str:
+    return f'<span style="{style}">{text}</span>'
+
+
+def _heading_lines(tokens: dict, title: str, subtitle: str, synthetic: bool) -> list[str]:
+    """The SYNTHETIC DATA tag, the bold title and the muted subtitle, short enough for a phone.
+
+    The tag is part of the figure, so that exported images carry it.
+    """
+    lines = []
+    if synthetic:
+        style = f"font-size:12px;font-weight:600;fill:{tokens['warn_text']}"
+        lines.append(_styled("SYNTHETIC DATA", style))
+    for line in textwrap.wrap(title, TITLE_WIDTH):
+        lines.append(f"<b>{html.escape(line, quote=False)}</b>")
+    style = f"font-size:13px;font-weight:400;fill:{tokens['muted']}"
+    for line in textwrap.wrap(subtitle, SUBTITLE_WIDTH):
+        lines.append(_styled(html.escape(line, quote=False), style))
+    return lines
+
+
+def _heading(lines: list[str], height: int) -> dict:
+    """The heading at the top left of the figure."""
     return dict(
-        text=text,
+        text="<br>".join(lines),
         font={"size": 16, "weight": 600},
         x=0,
         xref="container",
@@ -129,7 +151,7 @@ def _heading(tokens: dict, title: str, subtitle: str, height: int) -> dict:
     )
 
 
-def _layout(tokens: dict, heading: dict, top: int, legend: bool) -> go.Layout:
+def _layout(tokens: dict, heading: dict, legend: bool) -> go.Layout:
     """The shared fonts, colours, axes, hover and legend."""
     axis = dict(
         linecolor=tokens["axis"],
@@ -151,7 +173,7 @@ def _layout(tokens: dict, heading: dict, top: int, legend: bool) -> go.Layout:
         paper_bgcolor=tokens["surface"],
         plot_bgcolor=tokens["surface"],
         colorway=tokens["series"],
-        margin={"l": 56, "r": 72, "t": top, "b": 40},
+        margin={"l": 56, "r": 72, "b": 40},
         xaxis=axis | crosshair | {"showgrid": False},
         yaxis=axis | {"gridcolor": tokens["grid"], "gridwidth": 1, "automargin": True},
         hovermode="x unified",
@@ -161,7 +183,15 @@ def _layout(tokens: dict, heading: dict, top: int, legend: bool) -> go.Layout:
             "bordercolor": tokens["axis"],
             "font": {"family": FONT, "size": 13, "color": tokens["ink"]},
         },
-        legend={"orientation": "h", "x": 0, "y": 1, "xanchor": "left", "yanchor": "bottom"},
+        legend={  # beneath the plot, where a phone can wrap it without covering the heading
+            "bgcolor": "rgba(0,0,0,0)",
+            "orientation": "h",
+            "x": 0,
+            "xanchor": "left",
+            "yref": "container",
+            "y": 0,
+            "yanchor": "bottom",
+        },
         modebar={
             "bgcolor": "rgba(0,0,0,0)",
             "color": tokens["muted"],
@@ -173,24 +203,6 @@ def _layout(tokens: dict, heading: dict, top: int, legend: bool) -> go.Layout:
     )
 
 
-def _stamp_synthetic(fig: go.Figure, tokens: dict, top: int) -> None:
-    """Mark the figure itself, so that exported images carry the label."""
-    fig.add_annotation(
-        name="synthetic",
-        text="SYNTHETIC DATA",
-        font={"size": 12, "color": tokens["warn_text"], "weight": 600},
-        showarrow=False,
-        xref="paper",
-        yref="paper",
-        x=1,
-        y=1,
-        xanchor="right",
-        yanchor="bottom",
-        xshift=(fig.layout.margin.r or 72) - 34,  # left of the toolbar
-        yshift=(fig.layout.margin.t or top) - 34,  # on the title line, clear of subtitles
-    )
-
-
 def finish(
     fig: go.Figure,
     mode: str,
@@ -199,7 +211,10 @@ def finish(
     synthetic: bool = False,
     height: int = 420,
 ) -> go.Figure:
-    """Apply the shared look to `fig` and return it. Settings made on `fig` itself win."""
+    """Apply the shared look to `fig` and return it. Settings made on `fig` itself win.
+
+    `height` and the top margin are for a heading of two lines. More lines make both larger.
+    """
     tokens = TOKENS[mode]
     named = [
         trace
@@ -207,10 +222,11 @@ def finish(
         if getattr(trace, "showlegend", False) is not False and trace.name
     ]
     legend = len(named) > 1 and fig.layout.showlegend is not False  # one series needs none
-    top = 88 if legend else 64
-    heading = _heading(tokens, title, subtitle, height)
-    template = go.layout.Template(layout=_layout(tokens, heading, top, legend))
-    fig.update_layout(template=template, height=height, modebar_orientation="v")
-    if synthetic:
-        _stamp_synthetic(fig, tokens, top)
+    lines = _heading_lines(tokens, title, subtitle, synthetic)
+    extra = LINE * max(len(lines) - 2, 0)
+    top = fig.layout.margin.t or 64
+    heading = _heading(lines, height + extra)
+    template = go.layout.Template(layout=_layout(tokens, heading, legend))
+    fig.update_layout(template=template, height=height + extra, modebar_orientation="v")
+    fig.update_layout(margin_t=top + extra)
     return fig

@@ -8,7 +8,7 @@ from ui.theme import TOKENS, finish
 
 FLAGGED_SHARE = 0.2  # the share of names the app warns about, marked on each curve
 # The legend sits in the corner of the plot that the curves leave empty.
-LEGEND = {"orientation": "v", "bgcolor": "rgba(0,0,0,0)"}
+LEGEND = {"orientation": "v", "yref": "paper", "bgcolor": "rgba(0,0,0,0)"}
 ROC_LEGEND = LEGEND | {"x": 1, "xanchor": "right", "y": 0.02, "yanchor": "bottom"}
 PRECISION_LEGEND = LEGEND | {"x": 1, "xanchor": "right", "y": 1, "yanchor": "top"}
 CURVE_MARGIN = {"l": 72, "r": 24, "b": 56, "t": 72}
