@@ -30,7 +30,7 @@ Measured on 29 December 2026:
 - 175 of the 240 stocks get a value, up from 161. One is refused for missing figures (D.R. Horton's interest), 7 for an operating loss, and the rest by industry.
 - Broadcom uses its year to October 2026.
 - For yearly figures, Yahoo and the filings agree within 2% on sales, profit before tax, tax, net income, operating cash and equity at least 99% of the time. They agree on operating profit 59% of the time and on debt 58%, mostly because they define them differently. So the filings add to Yahoo and do not replace it.
-- About 15 stocks still start from an older period, because the newest filing lacks a figure under a label that matches Yahoo. Deere, HP and Nvidia are among them.
+- Thirteen of the valued stocks started from an older period, because the newest filing lacks a figure under a label that matches Yahoo. More labels were added on 31 December, which leaves eight: Becton Dickinson, Deere, Dollar Tree, FedEx, General Mills, HPE, Kroger and Oracle. The labels tried for them did not match Yahoo closely enough.
 
 Later, if wanted: separate models for banks and property companies, which are most of the 57 refused by industry.
 

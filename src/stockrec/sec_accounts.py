@@ -8,6 +8,7 @@ import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from itertools import product
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -33,7 +34,29 @@ YEAR = pd.Timedelta(days=365)
 type Labels = tuple[str, ...]  # labels to add up; those a company does not use count as zero
 type Period = tuple[pd.Timestamp | None, pd.Timestamp]  # start (None for a balance) and end
 
+_CASH = "CashAndCashEquivalentsAtCarryingValue"
+_CONTINUING_CASH = "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
 _BEFORE_TAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
+
+
+def _operating_profit_labels() -> list[Labels]:
+    """As reported, or before restructuring and write-downs, which Yahoo leaves out."""
+    profit = "OperatingIncomeLoss"
+    restructuring = [
+        (),
+        ("RestructuringCharges",),
+        ("RestructuringSettlementAndImpairmentProvisions",),
+        ("RestructuringCostsAndAssetImpairmentCharges",),
+    ]
+    written_down = [
+        (),
+        ("GoodwillImpairmentLoss",),
+        ("GoodwillAndIntangibleAssetImpairment",),
+        ("AssetImpairmentCharges",),
+    ]
+    return [(profit, *first, *more) for first, more in product(restructuring, written_down)]
+
+
 FLOWS: dict[str, list[Labels]] = {
     "sales": [
         ("Revenues",),
@@ -41,7 +64,7 @@ FLOWS: dict[str, list[Labels]] = {
         ("RevenueFromContractWithCustomerIncludingAssessedTax",),
         ("SalesRevenueNet",),
     ],
-    "operating_profit": [("OperatingIncomeLoss",)],
+    "operating_profit": _operating_profit_labels(),
     "pretax": [
         (f"{_BEFORE_TAX}ExtraordinaryItemsNoncontrollingInterest",),
         (f"{_BEFORE_TAX}MinorityInterestAndIncomeLossFromEquityMethodInvestments",),
@@ -66,11 +89,13 @@ FLOWS: dict[str, list[Labels]] = {
         ("DepreciationAndAmortization",),
         ("Depreciation", "AmortizationOfIntangibleAssets"),
         ("DepreciationDepletionAndAmortization", "AmortizationOfIntangibleAssets"),
+        ("OtherDepreciationAndAmortization", "AmortizationOfIntangibleAssets"),
         ("Depreciation",),
     ],
     "operating_cash": [
         ("NetCashProvidedByUsedInOperatingActivities",),
-        ("NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",),
+        (_CONTINUING_CASH,),
+        (_CONTINUING_CASH, "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations"),
     ],
     "capital_spending": [
         ("PaymentsToAcquirePropertyPlantAndEquipment",),
@@ -99,7 +124,13 @@ def _debt_labels() -> list[Labels]:
     finance = ("FinanceLeaseLiabilityNoncurrent", "FinanceLeaseLiabilityCurrent")
     leases = [(*LEASES, *finance), LEASES, LEASES[:1], ()]
     borrowed = [(first, *rest) for first, rest in product(long_term, due)]
-    borrowed += [("LongTermDebt",), ("LongTermDebt", "CommercialPaper")]
+    borrowed += [
+        ("LongTermDebt",),
+        ("LongTermDebt", "CommercialPaper"),
+        ("ConvertibleDebtNoncurrent", "ConvertibleDebtCurrent"),
+        ("ConvertibleLongTermNotesPayable", "ConvertibleNotesPayableCurrent"),
+        ("ShortTermBorrowings",),
+    ]
     combined = [(*first, *more) for first, more in product(borrowed, leases)]
     return [*combined, LEASES]  # the last is for a company that has not borrowed
 
@@ -107,13 +138,14 @@ def _debt_labels() -> list[Labels]:
 BALANCES: dict[str, list[Labels]] = {
     "cash": [
         ("CashCashEquivalentsAndShortTermInvestments",),
-        ("CashAndCashEquivalentsAtCarryingValue", "ShortTermInvestments"),
-        ("CashAndCashEquivalentsAtCarryingValue", "MarketableSecuritiesCurrent"),
-        ("CashAndCashEquivalentsAtCarryingValue", "DebtSecuritiesCurrent"),
-        (
-            "CashAndCashEquivalentsAtCarryingValue",
-            "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
-        ),
+        (_CASH, "ShortTermInvestments"),
+        (_CASH, "OtherShortTermInvestments"),
+        (_CASH, "MarketableSecuritiesCurrent"),
+        (_CASH, "MarketableSecurities"),
+        (_CASH, "DebtSecuritiesCurrent"),
+        (_CASH, "DebtSecuritiesCurrent", "EquitySecuritiesFvNi"),
+        (_CASH, "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+        (_CASH, "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"),
     ],
     "debt": _debt_labels(),
     "leases": [LEASES],
@@ -142,7 +174,7 @@ class Filings:
     @property
     def period_ends(self) -> list[pd.Timestamp]:
         """The ends of all periods with a cash flow, oldest first."""
-        labels = [label for (label,) in FLOWS["operating_cash"]]
+        labels = [label for label, *_ in FLOWS["operating_cash"]]
         return sorted({end for label in labels for _, end in self.amounts.get(label, {})})
 
     def balance(self, label: str, end: pd.Timestamp) -> float | None:
@@ -204,12 +236,19 @@ def _parts(filings: Filings, column: str, labels: Labels, end: pd.Timestamp) -> 
     return {label: value for label, value in values.items() if value is not None}
 
 
-def _candidates(filings: Filings, column: str, end: pd.Timestamp) -> Iterator[tuple[Labels, float]]:
+class Choice(NamedTuple):
+    """Labels that add up to a figure, and those of them in use when they were compared."""
+
+    labels: Labels
+    in_use: Labels
+
+
+def _candidates(filings: Filings, column: str, end: pd.Timestamp) -> Iterator[tuple[Choice, float]]:
     """Each choice of labels whose first one is reported, with its total."""
     for labels in LABELS[column]:
         parts = _parts(filings, column, labels, end)
         if labels[0] in parts:
-            yield tuple(parts), sum(parts.values())
+            yield Choice(labels, tuple(parts)), sum(parts.values())
 
 
 def _gap(value: float, reference: float) -> float:
@@ -224,7 +263,7 @@ def _match_dates(filings: Filings, years: pd.DataFrame) -> dict[pd.Timestamp, pd
     return {end: own for end in years.index for own in filings.year_ends if _near(end, own)}
 
 
-def trusted_labels(filings: Filings, years: pd.DataFrame) -> dict[str, list[Labels]]:
+def trusted_labels(filings: Filings, years: pd.DataFrame) -> dict[str, list[Choice]]:
     """For each column, the labels that agree with Yahoo's `years`, the closest first.
 
     Judged on the latest year both have. Where Yahoo never has the figure, every label in use.
@@ -236,22 +275,26 @@ def trusted_labels(filings: Filings, years: pd.DataFrame) -> dict[str, list[Labe
             choices = dict(_candidates(filings, column, dates[end]))
             reference = years.loc[end, column]
             if choices and pd.notna(reference):
-                gaps = {labels: _gap(value, reference) for labels, value in choices.items()}
-                out[column] = sorted((g for g in gaps if gaps[g] <= TRUSTED), key=gaps.get)
+                gaps = {choice: _gap(value, reference) for choice, value in choices.items()}
+                out[column] = sorted((c for c in gaps if gaps[c] <= TRUSTED), key=gaps.get)
                 break
             out.setdefault(column, list(choices))
     return out
 
 
 def _figures(
-    filings: Filings, trusted: dict[str, list[Labels]], end: pd.Timestamp
+    filings: Filings, trusted: dict[str, list[Choice]], end: pd.Timestamp
 ) -> dict[str, float]:
-    """Trusted figures for the 12 months to `end`. A total needs all the parts it had before."""
+    """Trusted figures for the 12 months to `end`.
+
+    A total needs all the parts it had before. A part that is new, such as a loan that is now due
+    within a year, counts too.
+    """
     out = {}
     for column, choices in trusted.items():
-        for labels in choices:
-            parts = _parts(filings, column, labels, end)
-            if len(parts) == len(labels):
+        for choice in choices:
+            parts = _parts(filings, column, choice.labels, end)
+            if parts.keys() >= set(choice.in_use):
                 out[column] = sum(parts.values())
                 break
     return out

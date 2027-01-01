@@ -430,7 +430,8 @@ class Filings: amounts, year_ends                    # {label: {(start or None, 
     # .period_ends;  .balance(label, end);  .flow(label, end): the 12 months to `end`
 def parse_filings(company_facts) -> Filings
 def fetch_filings(cik) -> Filings
-def trusted_labels(filings, years) -> dict[str, list[labels]]
+class Choice(NamedTuple): labels, in_use            # in_use: those reported in the year compared
+def trusted_labels(filings, years) -> dict[str, list[Choice]]
 def add_filings(held, filings) -> Accounts           # fills blanks, adds newer periods
 def differences(held, filings) -> (year | None, pd.DataFrame)    # over 2%; cols Yahoo, SEC, gap
 class CheckedAccounts: accounts, compared, differences
