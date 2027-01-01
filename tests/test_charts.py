@@ -108,6 +108,12 @@ BUILDERS = {
     "fingerprint": (charts.fingerprint, FINGERPRINT),
     "heatmap": (charts.heatmap, CORR),
     "risk_fifths": (lambda d, **k: charts.risk_fifths(d, 4, **k), FIFTHS),
+    "earnings_moves": (
+        charts.earnings_moves,
+        pd.DataFrame(
+            {"size": [0.08, 0.02], "usual": [0.05, 0.04], "beat": [True, False]}, BARS.index[:2]
+        ),
+    ),
     "ic_history": (charts.ic_history, BY_DATE),
     "hit_rates": (lambda d, **k: charts.hit_rates(d, 0.2, "T", "s", **k), RATES),
     "range_shares": (

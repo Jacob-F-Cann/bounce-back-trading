@@ -29,6 +29,7 @@ bounce-back-trading/
     selected_stock.py                 the one stock selected, and the line that names it on every page
     saving.py                         when and where the app saves real runs
     shap_views.py  ai_era.py          sections shared by pages
+    earnings_section.py               the Stock page's moves around earnings
   ui/
     theme.py  colour schemes and the shared chart look
     appearance.py  dark mode and colour scheme controls
@@ -49,6 +50,7 @@ bounce-back-trading/
     evaluate.py  return-model metrics, gate and report text; helpers shared by all gates
     risk.py  volatility-risk gate, report and flags
     earnings.py  SEC filing dates and earnings features
+    earnings_moves.py  size of past moves around filings, for display
     jump.py  one-day-move gate, report and flags
     night.py  fair comparison of a new model with the current one, on dates up to 2017
     extra_inputs.py  more inputs for the search, in groups: extra_inputs(history, benchmark)
@@ -309,6 +311,13 @@ def read_earnings(path="earnings.csv") -> pd.DataFrame      # ticker, date; empt
 def update_earnings(tickers, ciks_path="ciks.csv", path="earnings.csv") -> pd.DataFrame
 def earnings_features(prices, earnings, benchmark, horizon) -> pd.DataFrame  # (date, ticker): due5, esize, since
 def upcoming(earnings, calendar, days=14) -> pd.DataFrame        # ticker, date, estimated (always True)
+
+# earnings_moves.py   (display only)
+class MoveSummary(NamedTuple): reports, typical, typical_other, beat, beat_other
+def two_day_moves(close, filings) -> pd.DataFrame
+    # by date, from the close before to the close after; cols size, usual, beat, report, near
+    # usual = 1.2816 x sqrt(2) x std of the 63 daily changes up to the close before
+def summary(moves) -> MoveSummary                                # medians and shares; "other" excludes `near`
 
 # jump.py
 @dataclass(frozen=True)

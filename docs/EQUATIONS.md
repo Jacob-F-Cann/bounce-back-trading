@@ -386,6 +386,22 @@ $$
 
 **Assumptions:** no trend, log returns that are independent and bell-shaped, and unchanged volatility. Real returns have more extreme days. The cone is a range, not a forecast.
 
+### Moves around earnings on the Stock page
+
+**Size of the move:** from the close before filing day $f$ to the close after it, because results may come before the open or after the close.
+
+$$
+m_f = \left| \frac{P_{f+1}}{P_{f-1}} - 1 \right|
+$$
+
+**Usual range:** the 80% range for two ordinary days, from the 63 daily returns up to the close before. The report beat it if $m_f$ is larger.
+
+$$
+U_f = z_{80\%}\, s_{63}(r_{f-1}, \dots, r_{f-63})\, \sqrt{2}
+$$
+
+**Assumptions:** returns that are independent and bell-shaped, so about one ordinary move in five is larger than $U_f$. Filing days can be later than the announcement, and then part of the move is missed. Size only, not direction, and not a forecast.
+
 ### Unusual moves on the Today page
 
 **Times usual:** today's return over the usual daily swing of the 63 days before it. 2 or more, up or down, counts as unusual.
