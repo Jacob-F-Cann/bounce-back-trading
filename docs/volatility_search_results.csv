@@ -114,3 +114,17 @@ v2-forest-00,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend,high_vol
 v3-blend-trees,63,v1-boosted-08+v2-boosted-02+v2-boosted-04+v2-forest-00,blend,0.900787,0.910126,0.887908,65.6205
 v3-blend,63,v1-boosted-08+v2-boosted-02+v2-boosted-04+v2-forest-00+v1-network-02+v1-network-05+v2-network-04,blend,0.90138,0.910677,0.88856,65.6355
 v3-blend-linear,63,v1-boosted-08+v2-boosted-02+v2-boosted-04+v2-forest-00+v1-network-02+v1-network-05+v2-network-04+v1-linear-02,blend,0.901296,0.910796,0.888195,65.6299
+v4-seed-1,252,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.90101,0.910295,0.888206,65.51
+v4-from-v2-boosted-02,252,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.901021,0.909995,0.888646,65.4811
+v4-seed-2,252,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.901235,0.910221,0.888842,65.4563
+v4-app-timing,63,risk+timing,high_vol,0.891545,0.905129,0.872811,64.7747
+v4-app-expected,63,risk+expected,high_vol,0.895775,0.907649,0.879401,64.944
+v4-app-all,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.898362,0.909105,0.883548,65.039
+v4-from-v2-boosted-02,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.901258,0.910273,0.888827,65.4976
+v4-from-v1-boosted-08,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.901008,0.91035,0.888124,65.6215
+v4-from-v2-boosted-04,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.901097,0.91002,0.888792,65.6091
+v4-from-v1-network-02,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,level,0.901252,0.91046,0.888553,65.386
+v4-from-v1-network-05,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,level,0.90119,0.909958,0.889099,65.3613
+v4-from-v2-network-04,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,level,0.900838,0.909149,0.889377,65.4935
+v4-from-v2-forest-00,63,all+sizes+moves+gaps+own+vix+timing+reports+peers+trend+expected,high_vol,0.898887,0.909352,0.884455,65.163
+v4-blend,63,v4-from-v1-boosted-08+v4-from-v2-boosted-02+v4-from-v2-boosted-04+v4-from-v2-forest-00+v4-from-v1-network-02+v4-from-v1-network-05+v4-from-v2-network-04,blend,0.902448,0.911731,0.889648,65.6042

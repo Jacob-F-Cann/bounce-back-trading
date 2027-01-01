@@ -101,3 +101,32 @@ Round 4 is the last one. It tries one new group of inputs, `expected`:
 - Keeping jumps apart follows Andersen, Bollerslev and Diebold, "Roughing It Up", 2007. The expected date is the one in `timing`: about a year after last year's report.
 
 All seven members of `v3-blend` get the group and keep their settings. The mark is 0.9014 for the blend, refitted every 63 days. The best single model is also run yearly with three seeds, against 0.9004 on average. Three logistic regressions show whether the app's simple kind of model gains from these inputs.
+
+### Round 4: reports kept apart from everyday volatility
+
+| Model | Refitted | Before | With `expected` | Gain |
+|---|---|---|---|---|
+| Blend | every 63 days | 0.9014 | **0.9024** | +0.0011 |
+| Best single model, `v2-boosted-02` | every 63 days | 0.9006 | 0.9013 | +0.0006 |
+| The same, mean of three seeds | yearly | 0.9004 | 0.9011 | +0.0007 |
+| Network `v1-network-02` | every 63 days | 0.8991 | 0.9013 | +0.0021 |
+| The app's settings with all nine groups | every 63 days | 0.8940 | 0.8984 | +0.0044 |
+| The app's model on its four inputs | every 63 days | 0.8873 | 0.8958 | +0.0084 |
+
+- **A gain that counts.** All seven members of the blend improved, and with each of the three seeds the trees beat every old one.
+- **The app's simple model gains most.** Logistic regression on its four inputs and the six new ones gets 0.0084 of the blend's 0.0151 gain over the app's model. The `timing` group alone gives it 0.0042: a linear model cannot combine a date with a stock's usual reaction by itself.
+
+## Conclusion
+
+129 tries in four rounds, the most the rules allow. The last round still gave a gain, so the search ended at its limit, not because ideas ran out.
+
+| Model, refitted every 63 days | AUC 2006 to 2017 | 2006 to 2012 | 2013 to 2017 | High volatility per 100 in the top fifth |
+|---|---|---|---|---|
+| `v4-blend`: 3 boosted trees, 1 forest, 3 networks | **0.9024** | 0.9117 | 0.8896 | 65.6 |
+| Best single model, `v4-from-v2-boosted-02` | 0.9013 | 0.9103 | 0.8888 | 65.5 |
+| Logistic regression with `expected`, `v4-app-expected` | 0.8958 | 0.9076 | 0.8794 | 64.9 |
+| The app's model on its four inputs, `app-0` | 0.8873 | 0.9021 | 0.8670 | 64.1 |
+
+- **The practical gain is small:** about 1.5 more correct flags per 100 for the blend, and 0.8 for the simple model. The ranking of all stocks improves more than the top fifth does.
+- **The most useful finding is the simple one.** Whether a report is due next month, and how the stock usually reacts, is what the app's volatility model misses.
+- The models, inputs and blend members were chosen on these same dates, and the stock list holds only today's survivors, so the scores are flattering. Nothing from 2018 on was scored, and the app is unchanged.

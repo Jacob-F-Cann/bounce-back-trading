@@ -35,7 +35,7 @@ If nobody is at the computer, `docs/NIGHT_RULES.md` applies too, and the stricte
 | `README.md` | What the app does, and how to install, run and query it |
 | `docs/CONTRACT.md` | Schemas and function signatures. Change it in the same commit as an interface |
 | `docs/ROADMAP.md` | The phases, what is decided and what is ruled out |
-| `docs/MODEL_SEARCH.md`, `docs/NIGHT_LOG.md`, `docs/CALM_AND_STORMY.md` | What has been tried for the models, and the scores |
+| `docs/MODEL_SEARCH.md`, `docs/VOLATILITY_SEARCH.md`, `docs/NIGHT_LOG.md`, `docs/CALM_AND_STORMY.md` | What has been tried for the models, and the scores |
 | `docs/NIGHT_RULES.md` | Unattended work |
 | `docs/JUMP_TEST_2027.md`, `docs/NEWS_TEST.md` | Tests that are fixed in advance and must not be changed |
 | `docs/STRATEGY_PLAN.md`, `docs/ENSEMBLE_PLAN.md` | Plans that are on hold |
@@ -60,9 +60,9 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 
 - [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Nothing is waiting after v0.8.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
-- [ ] **Night experiment 8:** whether to add its outcome, next month's volatility as a number, to `make_labels`. It changes no score, but `past_scores/about.json` needs a new fingerprint. Simplest before the 2027 rules freeze on 8 January.
+- [ ] **Night experiment 8:** whether to add its outcome, next month's volatility as a number, to `make_labels`. It changes no score, but `past_scores/about.json` needs a new fingerprint. Simplest before the 2027 rules freeze on 8 January. The volatility search tried the idea another way, and plain yes or no did better, so it is hardly worth doing now.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
-- [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on.
+- [ ] **Whether a model from the search should replace the app's,** or be tested on dates from 2018 on. For volatility the simplest choice is the app's model with the `expected` inputs: 0.8958 against 0.8873 on 2006 to 2017.
 - [ ] **The ensemble's target** (`docs/ENSEMBLE_PLAN.md`).
 - [ ] **Whether to delete the old `stock-recommender` branch** on GitHub. Everything in it is in v0.6.0.
 - [ ] **GIFs of the app with real prices,** for Jacob's website.
@@ -80,6 +80,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
 - ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
+- ~~Search models for high volatility~~ 1 January 2027, `docs/VOLATILITY_SEARCH.md`. 129 tries on 2006 to 2017 only. Best blend 0.9024 against 0.8873 for the app's model. Nothing is in the app.
 - ~~Put the quant ideas search into `dev`~~ 31 December 2026. Four groups of inputs kept, four removed. The Visualizations page now counts all 351 tries.
 - ~~Finish the quant ideas search~~ 31 December 2026. Best blend 0.8494 against 0.8488 before, on 2006 to 2017 only. Rounds nine and ten gave no gain, so it stopped.
 - ~~Release v0.7.0~~ 31 December 2026, [release](https://github.com/Jacob-F-Cann/bounce-back-trading/releases/tag/v0.7.0). Icons, sidebar options, one database, the longer watchlist and the finished search.
