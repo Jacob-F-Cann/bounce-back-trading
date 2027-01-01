@@ -15,9 +15,18 @@ def get_calendar(prices: pd.DataFrame, benchmark: str) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(dates, name="date").sort_values()
 
 
+def _unstacked(column: pd.Series, calendar: pd.DatetimeIndex) -> pd.DataFrame:
+    """One price column as dates x tickers, always in alphabetical order.
+
+    The order matters: the 5% day model sets training rows aside by position. `unstack` alone
+    orders the stocks by first appearance if a cut in the dates left one of them without rows.
+    """
+    return column.unstack("ticker").sort_index(axis=1).reindex(calendar)
+
+
 def wide_close(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame:
     """Close as dates x tickers on `calendar`; gaps stay NaN."""
-    return prices["close"].unstack("ticker").reindex(calendar)
+    return _unstacked(prices["close"], calendar)
 
 
 def _wide(prices: pd.DataFrame, calendar: pd.DatetimeIndex):
@@ -25,9 +34,9 @@ def _wide(prices: pd.DataFrame, calendar: pd.DatetimeIndex):
     raw = wide_close(prices, calendar)
     close = raw.ffill(limit=MAX_FILL)
     filled = raw.isna() & close.notna()
-    volume = prices["volume"].unstack("ticker").reindex(calendar).mask(filled, 0.0)
+    volume = _unstacked(prices["volume"], calendar).mask(filled, 0.0)
     spread = np.log(prices["high"] / prices["low"]) ** 2
-    spread = spread.unstack("ticker").reindex(calendar).mask(filled, 0.0)
+    spread = _unstacked(spread, calendar).mask(filled, 0.0)
     return close, volume, spread
 
 

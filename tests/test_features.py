@@ -266,3 +266,16 @@ def test_missing_price_risk_labels_are_nan():
     labels = risk_labels({"BM": walk(40, 0), "A": stock}, 2)[["high_vol", "dropped"]]
     assert labels.iloc[15:21].isna().all().all()
     assert labels.iloc[:5].notna().all().all()
+
+
+def test_rows_stay_in_order_when_later_dates_are_cut_off():
+    """The 5% day model sets rows aside by position, so their order must not depend on the cut."""
+    first_day = {"AAA": 5, "BBB": 25, "CCC": 0, BENCHMARK: 0}  # the cut leaves BBB without rows
+    closes = {name: walk(30, seed=day) for name, day in first_day.items()}
+    for name, day in first_day.items():
+        closes[name][:day] = np.nan
+    prices = panel(closes)
+    dates = prices.index.get_level_values("date")
+    for known in (prices, prices[dates <= dates.unique()[20]]):
+        assert compute_features(known, BENCHMARK).index.is_monotonic_increasing
+        assert make_labels(known, BENCHMARK, 5).index.is_monotonic_increasing

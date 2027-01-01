@@ -219,7 +219,7 @@ def make_extra_prices(prices, seed=SEED) -> pd.DataFrame   # other yardsticks an
 
 # features.py   (all look-ahead lives in make_labels and make_jump_labels)
 def get_calendar(prices: pd.DataFrame, benchmark: str) -> pd.DatetimeIndex
-def wide_close(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame  # gaps stay NaN
+def wide_close(prices: pd.DataFrame, calendar: pd.DatetimeIndex) -> pd.DataFrame  # gaps stay NaN; tickers in order
 def compute_features(prices: pd.DataFrame, benchmark: str) -> pd.DataFrame
 def make_labels(prices: pd.DataFrame, benchmark: str, horizon: int) -> pd.DataFrame
 def make_jump_labels(prices, benchmark, horizon, size) -> pd.DataFrame  # column jump: 1.0/0.0/NaN
