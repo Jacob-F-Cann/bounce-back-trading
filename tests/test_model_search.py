@@ -112,6 +112,24 @@ def test_training_rows_end_before_each_block(name, horizon, request):
     assert (starts - np.array(last_days) > horizon + CONFIG.embargo).all()
 
 
+def test_a_candidate_can_learn_from_every_day(data):
+    dates = []
+
+    class Spy(LogisticRegression):
+        def fit(self, X, y):
+            dates.append(data.calendar.get_indexer(X.index.unique("date")))
+            return super().fit(X, y)
+
+    for every in (None, 1):
+        spy = Candidate("spy", Spy(), train_every=every)
+        scores = model_search.walk_forward(spy, data, 10_000, CONFIG)
+        assert scores.index.equals(data.inputs.index[data.tested])
+    usual, daily = dates
+    assert set(np.diff(usual)) == {CONFIG.train_step} and set(np.diff(daily)) == {1}
+    last_known = data.positions[data.tested].min() - CONFIG.jump_horizon - CONFIG.embargo
+    assert usual.max() <= daily.max() < last_known
+
+
 def test_every_try_is_saved_once_and_ranked(search):
     regressor = HistGradientBoostingRegressor(max_iter=20, random_state=0)
     models = [Candidate("a", LOGISTIC), Candidate("b", regressor, "all", "level")]

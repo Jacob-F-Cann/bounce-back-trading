@@ -122,3 +122,19 @@ Set out on 1 January 2027, before it was scored. This search had stopped after t
 - **The practical gain is tiny:** the blend's top fifth caught 27.4 per 100, the same as before after rounding.
 
 The same warnings apply: the models were chosen on these dates, and nothing from 2018 on was scored. The round is not repeated.
+
+## Two more rounds: how the models learn
+
+Set out on 1 January 2027, before any of it was scored. Jacob asked for more experiments. So far the search changed inputs and settings. These rounds change how the models learn, with the same prices and inputs.
+
+- **Every day.** All models so far learned from one trading day in five, to save time. Learning from each day gives five times the rows. Their weeks overlap, so the rows repeat much of each other, but a model sees the same move from one day before it and from five.
+- **Order.** The score asks only whether the stocks that moved were ranked above the others of the same date. The models learned row by row, so they also had to learn how wild each week was overall. `OrderNetwork` learns from pairs of stocks on the same date instead: the one with the larger move should score higher. Every date counts equally, as in the score.
+
+**Round 12** is refitted yearly to save time. It starts with one model of each kind from `r11-blend`, scored again on the yearly schedule. Each of these three is the mark for its own kind.
+
+- Every day: the three with the same settings, and again adjusted for the extra rows. The trees and forest then need five times the rows in a leaf. The network makes a fifth of the passes, rounded up to two.
+- Order: the network with the same settings, and eight new settings drawn at random.
+
+An idea goes on to round 13 if a model gains at least 0.0005 on the mark of its kind. A gain seen only in one of the eight random settings must hold with new random seeds first.
+
+**Round 13** gives each idea that went on to the members of `r11-blend` it suits, refitted every 63 days. The mark is `r11-blend`, 0.8511, and a gain under 0.0005 counts as nothing. If neither idea goes on, round 13 is not run.

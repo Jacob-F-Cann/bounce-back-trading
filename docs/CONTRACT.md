@@ -62,7 +62,7 @@ bounce-back-trading/
     range_search.py  compares range models on dates up to 2017, for docs/PRICE_RANGES.md
     market_states.py  the app's models in calm and stormy markets, for docs/CALM_AND_STORMY.md
     teaching.py    one made-up problem with a known answer, learned by every approach
-    networks.py    SizeNetwork, the search's neural network (PyTorch)
+    networks.py    SizeNetwork and OrderNetwork, the search's neural networks (PyTorch)
     night_runs.py  runs an experiment file, refuses what the rules forbid, saves results
     diagnostics.py  ROC, precision-recall and calibration tables from finished tests
     news.py  fetch, score, snapshot
@@ -524,7 +524,7 @@ stockrec experiment FILE --period design|validation [--version V] [--cache DIR] 
 
 ## Model search
 
-Rules and results: `docs/MODEL_SEARCH.md` for 5% days and `docs/VOLATILITY_SEARCH.md` for high volatility. `QUESTIONS` holds one `Question(outcome, horizon, targets, results, scores)` for each, `jump` and `volatility`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump")`. `inputs` is `risk` (the app's volatility model), `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level` for 5% days, and `high_vol`, `size`, `rank` or `level` for volatility. Every model is scored on the question's `outcome`.
+Rules and results: `docs/MODEL_SEARCH.md` for 5% days and `docs/VOLATILITY_SEARCH.md` for high volatility. `QUESTIONS` holds one `Question(outcome, horizon, targets, results, scores)` for each, `jump` and `volatility`. A search file defines `CANDIDATES`, a list of `Candidate(name, model, inputs="current", target="jump", train_every=None)`. `train_every` is the number of trading days between training dates; None means `cfg.train_step`. `inputs` is `risk` (the app's volatility model), `current`, `market` or `all`, and may add groups of `extra_inputs.py` and `quant_inputs.py`, as in `all+timing+vix`; `target` is `jump` or `level` for 5% days, and `high_vol`, `size`, `rank` or `level` for volatility. Every model is scored on the question's `outcome`.
 
 ```python
 def prepare(question, prices, earnings, vix, cfg) -> SearchData  # nothing after LAST_DAY, 2017-12-31

@@ -41,6 +41,7 @@ class Candidate:
     model: Any
     inputs: str = "current"  # see input_columns
     target: str = "jump"  # one of the question's targets
+    train_every: int | None = None  # trading days between training dates; None: cfg.train_step
 
 
 @dataclass(frozen=True)
@@ -187,7 +188,7 @@ def walk_forward(candidate: Candidate, data: SearchData, retrain: int, cfg: Conf
     columns = input_columns(candidate.inputs, data.inputs.columns)
     X, y = data.inputs[columns], data.targets[candidate.target]
     first = data.positions[data.tested].min()
-    learnable = data.positions % cfg.train_step == 0
+    learnable = data.positions % (candidate.train_every or cfg.train_step) == 0
     parts = []
     horizon = data.question.horizon(cfg)
     blocks = test_blocks(data.calendar, first, horizon, replace(cfg, test_size=retrain))
