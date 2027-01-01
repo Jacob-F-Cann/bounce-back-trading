@@ -12,7 +12,7 @@ from stockrec.teaching import BLEND, BOOSTED, FOREST, LINEAR, NETWORK, TRUTH
 from ui import charts, diagrams
 from ui.components import Figure, chart, figures, pick
 
-RESULTS = loading.ROOT / model_search.RESULTS
+RESULTS = loading.ROOT / model_search.QUESTIONS["jump"].results
 SIDE_BY_SIDE = "Side by side"
 SLICE = 80  # the curve follows a stock that moves more than this percentage of stocks
 APP_MISS = "points off the truth, on average"
