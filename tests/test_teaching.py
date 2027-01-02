@@ -61,12 +61,16 @@ def test_summaries_match_the_search_results(question, app_score):
     assert search_summary.app_score(results, question) == pytest.approx(app_score, abs=1e-4)
 
 
-def test_the_apps_kind_of_model_is_named_right():
+def test_each_kind_of_model_is_named_right():
     def approaches(question, name):
         tries = search_summary.tries(RESULTS[question], question)
         return set(tries.xs(name, level="name").index)
 
     assert approaches("jump", "app-current") == {teaching.BOOSTED}
+    assert approaches("jump", "r12-daily-trees") == {teaching.BOOSTED}
+    assert approaches("jump", "r12-daily-forest") == {teaching.FOREST}
+    assert approaches("jump", "r12-daily-network") == {teaching.NETWORK}
+    assert approaches("jump", "r12-order-00") == {teaching.NETWORK}
     assert approaches("volatility", "app-0") == {teaching.LINEAR}
     assert approaches("volatility", "v4-app-expected") == {teaching.LINEAR}
 

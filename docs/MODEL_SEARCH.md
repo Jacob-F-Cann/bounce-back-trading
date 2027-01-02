@@ -122,3 +122,54 @@ Set out on 1 January 2027, before it was scored. This search had stopped after t
 - **The practical gain is tiny:** the blend's top fifth caught 27.4 per 100, the same as before after rounding.
 
 The same warnings apply: the models were chosen on these dates, and nothing from 2018 on was scored. The round is not repeated.
+
+## Two more rounds: how the models learn
+
+Set out on 1 January 2027, before any of it was scored. Jacob asked for more experiments. So far the search changed inputs and settings. These rounds change how the models learn, with the same prices and inputs.
+
+- **Every day.** All models so far learned from one trading day in five, to save time. Learning from each day gives five times the rows. Their weeks overlap, so the rows repeat much of each other, but a model sees the same move from one day before it and from five.
+- **Order.** The score asks only whether the stocks that moved were ranked above the others of the same date. The models learned row by row, so they also had to learn how wild each week was overall. `OrderNetwork` learns from pairs of stocks on the same date instead: the one with the larger move should score higher. Every date counts equally, as in the score.
+
+**Round 12** is refitted yearly to save time. It starts with one model of each kind from `r11-blend`, scored again on the yearly schedule. Each of these three is the mark for its own kind.
+
+- Every day: the three with the same settings, and again adjusted for the extra rows. The trees and forest then need five times the rows in a leaf. The network makes a fifth of the passes, rounded up to two.
+- Order: the network with the same settings, and eight new settings drawn at random.
+
+An idea goes on to round 13 if a model gains at least 0.0005 on the mark of its kind. A gain seen only in one of the eight random settings must hold with new random seeds first.
+
+**Round 13** gives each idea that went on to the members of `r11-blend` it suits, refitted every 63 days. The mark is `r11-blend`, 0.8511, and a gain under 0.0005 counts as nothing. If neither idea goes on, round 13 is not run.
+
+### Round 12: every day helps, order does not
+
+18 more tries, 380 in all, refitted yearly.
+
+| Kind | Mark | Every day, same settings | Every day, adjusted | Gain |
+|---|---|---|---|---|
+| Boosted trees | 0.8486 | 0.8487 | **0.8495** | +0.0009 |
+| Forest | 0.8459 | 0.8463 | 0.8468 | +0.0008 |
+| Network | 0.8467 | 0.8377 | 0.8477 | +0.0010 |
+
+- **Every day goes on, with the adjusted settings.** All three kinds gained more than the mark, in 2006 to 2012 and by less in 2013 to 2017. The network was slightly worse in the later years: 0.8542 against 0.8546.
+- **The network shows why the adjustment matters.** With as many passes as before over five times the rows, it learned its training years too closely and fell to 0.8377.
+- **Order does not go on.** The same settings scored 0.8459, and the best of the eight new ones 0.8471, 0.0004 above the mark. Learning row by row costs nothing here.
+
+Round 13 gives every day, with the same adjustment, to all seven members of `r11-blend`. The best trees also get two more random seeds, against 0.8495 for the mean of three before.
+
+### Round 13: the best blend learns from every day
+
+10 more tries, 390 in all, refitted every 63 days.
+
+| Model | Before | Every day | Gain |
+|---|---|---|---|
+| Blend, `r13-blend` | 0.8511 | **0.8520** | +0.0009 |
+| Best trees, mean of three seeds | 0.8495 | 0.8506 | +0.0011 |
+| Its two other sets of trees | 0.8493 and 0.8497 | 0.8508 and 0.8503 | +0.0016 and +0.0006 |
+| Its forest | 0.8461 | 0.8475 | +0.0014 |
+| Its three networks | 0.8481 to 0.8485 | 0.8486 to 0.8493 | +0.0004 to +0.0010 |
+
+- **A gain that counts**, and the best score of this search so far. All nine models improved, and each of the three seeds did.
+- **Most of it is in the earlier years.** The blend rose from 0.8467 to 0.8479 in 2006 to 2012, and from 0.8572 to 0.8576 in 2013 to 2017, which alone is under the mark. Two of the three networks fell slightly in the later years. More rows may help most while the history is still short. That was not tested.
+- **The practical gain is tiny:** the blend's top fifth caught 27.5 per 100 stocks with a 5% day, against 27.4.
+- **It costs time:** five times the rows, and a few hours for nine models on a laptop.
+
+The same warnings apply: the models were chosen on these dates, the stock list holds only today's survivors, and nothing from 2018 on was scored. Nothing is in the app.
