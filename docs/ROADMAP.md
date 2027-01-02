@@ -58,7 +58,7 @@ How far a stock could move in the next week or month, tested on 2006 to 2017 und
 
 ## Model search
 
-Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 362 tries the best blend scores 0.8511, against 0.8316 for the app's model. The last gain came from inputs that keep earnings reactions apart from everyday volatility. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
+Many tuned models for 5% days, ranked on 2006 to 2017: see `MODEL_SEARCH.md`. After 390 tries the best blend scores 0.8520, against 0.8316 for the app's model. The last gains came from inputs that keep earnings reactions apart from everyday volatility, and from learning from every trading day instead of one in five. 2018 onward stays held out until there is an approach worth checking and Jacob asks. Nothing from it is in the app.
 
 A second search, for high volatility, is in `VOLATILITY_SEARCH.md`. After 129 tries the best blend scores 0.9024, against 0.8873 for the app's model. Logistic regression with six new inputs, which keep earnings reactions apart from everyday volatility, scores 0.8958.
 

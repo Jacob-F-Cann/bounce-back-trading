@@ -7,7 +7,8 @@ import pandas as pd
 from stockrec.extra_inputs import RANKED, RAW
 from stockrec.teaching import BLEND, BOOSTED, FOREST, LINEAR, NETWORK
 
-NAMED_KINDS = {"-forest-": FOREST, "-linear-": LINEAR, "-network-": NETWORK}
+# By a part of the try's name. The "order" tries are networks that learn to rank.
+NAMED_KINDS = {"forest": FOREST, "linear": LINEAR, "network": NETWORK, "order": NETWORK}
 APP_RETRAIN = 63  # trading days between fits of the app's models
 GROUPS_BASE = "r1-boosted-03"  # round four added each group of inputs to this model
 
@@ -34,9 +35,10 @@ def _approach(row: pd.Series, app: AppModel) -> str:
     """Every try that names no kind, and is not the app's kind of model, is boosted trees."""
     if row["target"] == "blend":
         return BLEND
-    if "app" in row["name"].split("-"):
+    parts = row["name"].split("-")
+    if "app" in parts:
         return app.approach
-    return next((kind for part, kind in NAMED_KINDS.items() if part in row["name"]), BOOSTED)
+    return next((kind for part, kind in NAMED_KINDS.items() if part in parts), BOOSTED)
 
 
 def tries(results: pd.DataFrame, question: str) -> pd.DataFrame:

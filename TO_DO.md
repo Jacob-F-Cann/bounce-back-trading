@@ -54,11 +54,11 @@ Decisions that are easy to miss, for a chat without that memory:
 
 ## Ready
 
-Nothing at the moment. The other open tasks need Jacob or are waiting.
+- [ ] **Does learning from every day help the app's own 5% day model?** Same settings and inputs as the app, with five times the rows in a leaf, refitted every 63 days on 2006 to 2017. Write the rule in `docs/MODEL_SEARCH.md` first. Done when the score is recorded against 0.8316. It changes nothing in the app.
 
 ## Needs Jacob
 
-- [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. Nothing is waiting after v0.9.0. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
+- [ ] **Release what is in `dev`** through a pull request into `main`, once there is something new worth releasing. After v0.9.0 only search results and a label fix on the Visualizations page are waiting. Before it: raise the version in `pyproject.toml` and `uv.lock`, and write the notes. After it: check the online app, reboot it if it still shows the old version, and prune released branches. *Ask first, every time.*
 - [ ] **Switch "Lock Main" and "Lock Releases" back on** in the GitHub rulesets. Jacob is leaving them off for now.
 - [ ] **Night experiment 8:** whether to add its outcome, next month's volatility as a number, to `make_labels`. It changes no score, but `past_scores/about.json` needs a new fingerprint. Simplest before the 2027 rules freeze on 8 January. The volatility search tried the idea another way, and plain yes or no did better, so it is hardly worth doing now.
 - [ ] **Whether pages should open at the top** after "Open" is clicked on a Market tile. Jacob was not sure yet.
@@ -80,6 +80,7 @@ Nothing at the moment. The other open tasks need Jacob or are waiting.
 - ~~Icons beneath the page titles, and more sidebar options~~ 31 December 2026, [pull request 33](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/33).
 - ~~One database instead of two~~ 31 December 2026, [pull request 34](https://github.com/Jacob-F-Cann/bounce-back-trading/pull/34).
 - ~~Remove the nested `stock-recommender/` folder~~ 31 December 2026. It held only caches and an old copy of `.venv`. It is in the Trash on Jacob's computer.
+- ~~Change how the 5% day models learn~~ 1 January 2027, `docs/MODEL_SEARCH.md`, rounds 12 and 13. Learning from every day took the best blend from 0.8511 to 0.8520. Learning the order within a date gave no gain.
 - ~~Try the earnings inputs on 5% days~~ 1 January 2027, `docs/MODEL_SEARCH.md`. Best blend 0.8511 against 0.8498. The best trees alone did not gain enough to count.
 - ~~Show the volatility search on the Visualizations page~~ 1 January 2027. A switch above the scores chooses between the two searches.
 - ~~Search models for high volatility~~ 1 January 2027, `docs/VOLATILITY_SEARCH.md`. 129 tries on 2006 to 2017 only. Best blend 0.9024 against 0.8873 for the app's model. Nothing is in the app.

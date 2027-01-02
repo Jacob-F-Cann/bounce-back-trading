@@ -154,3 +154,22 @@ An idea goes on to round 13 if a model gains at least 0.0005 on the mark of its 
 - **Order does not go on.** The same settings scored 0.8459, and the best of the eight new ones 0.8471, 0.0004 above the mark. Learning row by row costs nothing here.
 
 Round 13 gives every day, with the same adjustment, to all seven members of `r11-blend`. The best trees also get two more random seeds, against 0.8495 for the mean of three before.
+
+### Round 13: the best blend learns from every day
+
+10 more tries, 390 in all, refitted every 63 days.
+
+| Model | Before | Every day | Gain |
+|---|---|---|---|
+| Blend, `r13-blend` | 0.8511 | **0.8520** | +0.0009 |
+| Best trees, mean of three seeds | 0.8495 | 0.8506 | +0.0011 |
+| Its two other sets of trees | 0.8493 and 0.8497 | 0.8508 and 0.8503 | +0.0016 and +0.0006 |
+| Its forest | 0.8461 | 0.8475 | +0.0014 |
+| Its three networks | 0.8481 to 0.8485 | 0.8486 to 0.8493 | +0.0004 to +0.0010 |
+
+- **A gain that counts**, and the best score of this search so far. All nine models improved, and each of the three seeds did.
+- **Most of it is in the earlier years.** The blend rose from 0.8467 to 0.8479 in 2006 to 2012, and from 0.8572 to 0.8576 in 2013 to 2017, which alone is under the mark. Two of the three networks fell slightly in the later years. More rows may help most while the history is still short. That was not tested.
+- **The practical gain is tiny:** the blend's top fifth caught 27.5 per 100 stocks with a 5% day, against 27.4.
+- **It costs time:** five times the rows, and a few hours for nine models on a laptop.
+
+The same warnings apply: the models were chosen on these dates, the stock list holds only today's survivors, and nothing from 2018 on was scored. Nothing is in the app.
